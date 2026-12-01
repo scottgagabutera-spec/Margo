@@ -22,6 +22,12 @@ import { buildPromoteQueueMoment } from '@/lib/promote/build-queue-moment'
 import { publishQueueMomentVideo } from '@/lib/promote/publish-client'
 import { clearMomentVideoCache } from '@/lib/moment-export/video/moment-video-cache'
 import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
+import {
+  PromotePublishPrivacySection,
+  promotePublishPrivacyDefaults,
+} from '@/components/promote/promote-publish-privacy-section'
+import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privacy'
+import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 import { hasPublishableSelection } from '@/lib/promote/queue-item-platforms'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import { getPromotePlatformDef } from '@/lib/promote/platforms'
@@ -80,6 +86,12 @@ export function PromoteQueueCard({
     item.targets.filter((t) => t.status === 'pending' || t.status === 'publishing').map((t) => t.platform),
   )
   const [platformRows, setPlatformRows] = useState<QueueItemPlatformRow[]>([])
+  const [youtubePrivacy, setYoutubePrivacy] = useState<YouTubePublishPrivacy>(
+    promotePublishPrivacyDefaults.youtube,
+  )
+  const [tiktokPrivacy, setTiktokPrivacy] = useState<TikTokPrivacyLevel>(
+    promotePublishPrivacyDefaults.tiktok,
+  )
 
   const publishInFlightRef = useRef(false)
   const actionLockRef = useRef(false)
@@ -291,6 +303,7 @@ export function PromoteQueueCard({
         moment,
         (msg) => setBusy(msg),
         ac.signal,
+        { youtubePrivacy, tiktokPrivacy },
       )
       setPublishResult(result)
       setLocalStatus('published')
@@ -310,7 +323,7 @@ export function PromoteQueueCard({
       publishInFlightRef.current = false
       if (publishAbortRef.current === ac) publishAbortRef.current = null
     }
-  }, [item.id, saveOverrides, buildMomentForPublish, onUpdated])
+  }, [item.id, saveOverrides, buildMomentForPublish, onUpdated, youtubePrivacy, tiktokPrivacy])
 
   async function approve() {
     if (actionLockRef.current || publishInFlightRef.current || busy) return
@@ -577,6 +590,18 @@ export function PromoteQueueCard({
           )}
         </div>
       )}
+
+      {canEdit ? (
+        <PromotePublishPrivacySection
+          showYouTube={selectedPlatforms.includes('youtube')}
+          showTikTok={selectedPlatforms.includes('tiktok')}
+          youtubePrivacy={youtubePrivacy}
+          tiktokPrivacy={tiktokPrivacy}
+          onYouTubePrivacy={setYoutubePrivacy}
+          onTikTokPrivacy={setTiktokPrivacy}
+          disabled={actionsLocked}
+        />
+      ) : null}
 
       {!canEdit && item.targets.length > 0 && (
         <div style={{ marginBottom: '12px' }}>

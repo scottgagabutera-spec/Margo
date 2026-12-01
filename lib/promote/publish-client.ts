@@ -19,11 +19,17 @@ function sessionUserIdFromMemoryToken(): string | null {
   }
 }
 
+export type PromotePublishPrivacyPayload = {
+  youtubePrivacy?: 'public' | 'unlisted' | 'private'
+  tiktokPrivacy?: string
+}
+
 export async function publishQueueMomentVideo(
   queueId: string,
   moment: MargoMoment,
   onProgress?: (message: string) => void,
   signal?: AbortSignal,
+  privacy?: PromotePublishPrivacyPayload,
 ): Promise<{ videoUrl: string; videoId: string }> {
   if (signal?.aborted) throw new DOMException('Publish cancelled', 'AbortError')
 
@@ -104,7 +110,11 @@ export async function publishQueueMomentVideo(
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ stagingKey: presigned.key }),
+      body: JSON.stringify({
+        stagingKey: presigned.key,
+        youtubePrivacy: privacy?.youtubePrivacy,
+        tiktokPrivacy: privacy?.tiktokPrivacy,
+      }),
       signal,
     })
   } catch (err) {

@@ -13,5 +13,5 @@ test('queue publish route passes unlisted privacy', () => {
     path.join(process.cwd(), 'app/api/promote/queue/[id]/publish/route.ts'),
     'utf8',
   )
-  assert.match(route, /privacyStatus:\s*YOUTUBE_PROMOTE_DEFAULT_PRIVACY/)
+  assert.match(route, /privacyStatus: target\.platform === 'youtube' \? youtubePrivacy/)
 })
