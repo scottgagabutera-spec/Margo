@@ -1,4 +1,4 @@
 /**
- * Flip to false when Shorts returns (e.g. R2 audio). Keeps pager, shelf, and hooks in tree.
+ * @deprecated import from `lib/feed-shorts-enabled` instead.
  */
-export const FEED_SHORTS_COMING_SOON = true
+export { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
