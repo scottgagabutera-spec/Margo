@@ -12,7 +12,9 @@ import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { MomentExportCustomizeBar } from '@/components/moment-export-customize-bar'
 import { MomentExportPreviewFrame } from '@/components/moment-export-preview-frame'
 import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
-import { playSnippet } from '@/lib/audio-engine'
+import { playSnippet, toggleMute } from '@/lib/audio-engine'
+import { useAudioEngine } from '@/hooks/useAudioEngine'
+import { validatePromoteMomentAudio } from '@/lib/promote/moment-audio-ready'
 import { useSnippetPlaybackUi } from '@/hooks/useAudioEngine'
 import { useSongAtmosphere } from '@/hooks/useSongAtmosphere'
 import { livingAtmosphereOrNull } from '@/lib/atmosphere'
@@ -168,6 +170,11 @@ export function PromoteQueueCard({
     canPlayInline ? playbackSongId : null,
     canPlayInline ? item.lyricText : null,
   )
+  const { muted } = useAudioEngine()
+  const audioReady = useMemo(
+    () => validatePromoteMomentAudio(previewMoment),
+    [previewMoment],
+  )
 
   const startPreviewPlayback = useCallback(() => {
     if (!canPlayInline || !audioUrl || resolvedStart == null || resolvedEnd == null) return
@@ -272,6 +279,8 @@ export function PromoteQueueCard({
 
       clearMomentVideoCache()
       const moment = buildMomentForPublish()
+      const gate = validatePromoteMomentAudio(moment)
+      if (!gate.ok) throw new Error(gate.message)
 
       setBusy('Rendering and uploading to connected platforms…')
       const result = await publishQueueMomentVideo(
@@ -302,10 +311,13 @@ export function PromoteQueueCard({
 
   async function approve() {
     if (actionLockRef.current || publishInFlightRef.current || busy) return
+    if (!audioReady.ok) {
+      setError(audioReady.message)
+      return
+    }
     actionLockRef.current = true
     setBusy('Approving…')
     setError(null)
-    setLocalStatus('approved')
     try {
       await saveOverrides()
       const res = await fetch(`/api/promote/queue/${item.id}/approve`, {
@@ -313,6 +325,7 @@ export function PromoteQueueCard({
         credentials: 'include',
       })
       if (!res.ok) throw new Error('Approve failed')
+      setLocalStatus('approved')
       actionLockRef.current = false
       setBusy(null)
       await onUpdated({ silent: true })
@@ -341,6 +354,10 @@ export function PromoteQueueCard({
 
   function requestPublish() {
     if (actionLockRef.current || publishInFlightRef.current || busy) return
+    if (!audioReady.ok) {
+      setError(audioReady.message)
+      return
+    }
     setError(null)
     setConfirmPublish(true)
   }
@@ -466,6 +483,29 @@ export function PromoteQueueCard({
       )}
 
       <div style={{ maxWidth: 280, margin: '0 auto 16px' }}>
+        {canPlayInline && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+            <button
+              type="button"
+              onClick={() => toggleMute()}
+              style={{
+                fontFamily: font,
+                fontSize: TYPE.label,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                padding: '8px 12px',
+                minHeight: '44px',
+                borderRadius: '999px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-2)',
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              {muted ? 'Unmute preview' : 'Mute preview'}
+            </button>
+          </div>
+        )}
         <MomentExportPreviewFrame shapeId={shapeId}>
           <StageMomentCard
             lyric={previewMoment.lines[0]?.lyric || ''}
