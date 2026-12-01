@@ -199,10 +199,12 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const useAuthorScopedPosts = isOwnKeepaliveProfile
   const { posts: feedPosts } = usePosts({ enabled: postsLive && !useAuthorScopedPosts })
   const ownAuthorId = isOwnKeepaliveProfile ? (user?.id ?? null) : null
-  const { posts: authorScopedPosts } = useProfileAuthorPosts(
-    ownAuthorId,
-    postsLive && useAuthorScopedPosts,
-  )
+  const {
+    posts: authorScopedPosts,
+    hasMoreOlder: authorHasMoreOlder,
+    loadingOlder: authorLoadingOlder,
+    loadOlder: loadAuthorOlder,
+  } = useProfileAuthorPosts(ownAuthorId, postsLive && useAuthorScopedPosts)
   const posts = useAuthorScopedPosts ? authorScopedPosts : feedPosts
   const cached = username ? peekProfileCache(username) : null
   const [profile, setProfile] = useState<ProfileData | null>(cached?.profile ?? null)
@@ -1203,6 +1205,14 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                         onExport={handleExport}
                       />
                     ))}
+                    {isOwnKeepaliveProfile && authorHasMoreOlder ? (
+                      <MargoCtaButton
+                        variant="outline"
+                        onClick={() => void loadAuthorOlder()}
+                      >
+                        {authorLoadingOlder ? 'Loading…' : 'Load more'}
+                      </MargoCtaButton>
+                    ) : null}
                   </div>
                 )
               ) : contentTab === 'reposts' ? (
