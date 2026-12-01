@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { nowMs, perfLog, perfRequested } from '@/lib/perf-trace'
 import { userNeedsTermsAcceptance } from '@/lib/legal/consent'
+import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
+import { OPERATOR_SESSION_COOKIE } from '@/lib/operator-session-cookie'
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options'
 
 /**
  * Auth core — bootstrap memory access token from httpOnly cookies.
@@ -71,6 +74,11 @@ export async function GET(request: Request) {
   }
 
   const res = NextResponse.json(body)
+  const isOperator = await profileIsAdminByUserId(user.id)
+  res.cookies.set(OPERATOR_SESSION_COOKIE, isOperator ? '1' : '0', {
+    ...supabaseCookieOptions,
+    maxAge: 60 * 60 * 24 * 14,
+  })
   if (wantPerf) {
     res.headers.set(
       'Server-Timing',
