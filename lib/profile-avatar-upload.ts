@@ -1,34 +1,14 @@
 import { createClient } from '@/lib/supabase/client'
-import {
-  PROFILE_AVATAR_BUCKET,
-  profileAvatarObjectPath,
-} from '@/lib/profile-avatar-upload-path'
+import { uploadProfileAvatar as uploadProfileAvatarR2, uploadProfileCover } from '@/lib/profile-media-client-upload'
 
 const supabase = createClient()
 
 export { PROFILE_AVATAR_BUCKET, profileAvatarObjectPath } from '@/lib/profile-avatar-upload-path'
+export { uploadProfileCover } from '@/lib/profile-media-client-upload'
 
-/** Same storage path + profiles.avatar_url write as Edit Profile (`AvatarUpload`). */
+/** Presigned R2 upload; updates `profiles.avatar_url`. Legacy Supabase URLs keep working. */
 export async function uploadProfileAvatar(userId: string, file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please choose an image file.')
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image must be under 5MB.')
-  }
-  const path = profileAvatarObjectPath(userId, file.name)
-  const { error: uploadError } = await supabase.storage
-    .from(PROFILE_AVATAR_BUCKET)
-    .upload(path, file, { upsert: true, cacheControl: '3600' })
-  if (uploadError) throw uploadError
-  const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
-  const freshUrl = `${urlData.publicUrl}?t=${Date.now()}`
-  const { error: updateError } = await supabase
-    .from('profiles')
-    .update({ avatar_url: freshUrl })
-    .eq('id', userId)
-  if (updateError) throw updateError
-  return freshUrl
+  return uploadProfileAvatarR2(userId, file)
 }
 
 export async function clearProfileAvatar(userId: string): Promise<void> {
