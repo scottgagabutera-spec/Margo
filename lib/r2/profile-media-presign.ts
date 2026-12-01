@@ -24,13 +24,6 @@ function r2Client(): S3Client {
   })
 }
 
-function extForContentType(contentType: string): string {
-  if (contentType === 'image/png') return 'png'
-  if (contentType === 'image/webp') return 'webp'
-  if (contentType === 'image/jpeg') return 'jpg'
-  return 'jpg'
-}
-
 export async function presignProfileMediaUpload(opts: {
   profileId: string
   kind: ProfileMediaKind
@@ -50,8 +43,7 @@ export async function presignProfileMediaUpload(opts: {
     throw new Error('Image must be under 5 MB')
   }
 
-  const ext = extForContentType(opts.contentType)
-  const key = profileMediaObjectKey(opts.profileId, opts.kind, ext)
+  const key = profileMediaObjectKey(opts.profileId, opts.kind)
   const expiresInSec = catalogUploadPutExpirySec()
   const command = new PutObjectCommand({
     Bucket: r2BucketName(),
