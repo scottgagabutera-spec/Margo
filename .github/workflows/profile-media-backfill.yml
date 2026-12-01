@@ -1,0 +1,66 @@
+name: Profile media backfill (Supabase → R2)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run lists URLs and sizes; apply copies to R2 and updates profiles
+        required: true
+        type: choice
+        options:
+          - dry-run
+          - apply
+      batch:
+        description: Rows per apply batch (apply mode only)
+        required: false
+        default: '5'
+      limit:
+        description: Max media items to process (optional)
+        required: false
+        default: ''
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          NEXT_PUBLIC_MARGO_MEDIA_PUBLIC_HOST: ${{ secrets.NEXT_PUBLIC_MARGO_MEDIA_PUBLIC_HOST }}
+        run: |
+          ARGS=()
+          if [ "${{ inputs.mode }}" = "dry-run" ]; then
+            ARGS+=(--dry-run)
+          else
+            ARGS+=(--apply --batch="${{ inputs.batch }}" --backup=profile-media-migrate.jsonl)
+          fi
+          if [ -n "${{ inputs.limit }}" ]; then
+            ARGS+=(--limit="${{ inputs.limit }}")
+          fi
+          node scripts/migrate-profile-media-supabase-to-r2.mjs "${ARGS[@]}"
+
+      - name: Upload mapping artifact
+        if: inputs.mode == 'apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-media-migrate-${{ github.run_id }}
+          path: |
+            profile-media-migrate.jsonl
+            profile-media-migrate.summary.json
+          if-no-files-found: warn
