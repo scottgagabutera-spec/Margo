@@ -9,7 +9,7 @@ import { mergeLegalConsentIntoSettings, legalConsentFromUserMetadata } from '@/l
 import type { ArtistApplicationLinks } from '@/lib/artist-music-group'
 import { warmProfile } from '@/lib/profile-warm'
 import { validateDisplayNameChoice, validateUsernameChoice } from '@/lib/username-validator'
-import { warmFeedPosts } from '@/lib/primary-tab-prefetch'
+import { warmFeedPostsPrefetch } from '@/lib/primary-tab-prefetch'
 import { providerAvatarFromUser, providerFullNameFromUser } from '@/lib/oauth-profile-name'
 import { createTemporaryMemberHandle } from '@/lib/temporary-member-handle'
 
@@ -253,7 +253,7 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
         const row = await ensureProfile(supabaseUser)
         if (row) {
           void warmProfile(row.username)
-          void warmFeedPosts()
+          void warmFeedPostsPrefetch()
         }
         if (active) {
           setProfileLoading(false)

@@ -134,10 +134,15 @@ const postsCache: CacheEntry<Post[]> = { data: null, loadedAt: 0, inflight: null
 bindFeedPostsCache(postsCache)
 export { evictFeedPostFromCache }
 
+/** Initial feed mount + scroll / Realtime (full page). */
 export const FEED_PAGE_SIZE = 200
 export const FEED_OLDER_PAGE_SIZE = 40
+/** Cross-tab prefetch only — does not populate the feed cache shown on /feed. */
+export const FEED_WARM_PREFETCH_SIZE = 40
 
-export async function fetchFeedPosts(): Promise<Post[]> {
+const postsPrefetchCache: CacheEntry<Post[]> = { data: null, loadedAt: 0, inflight: null }
+
+async function fetchFeedPostsWithLimit(limit: number): Promise<Post[]> {
   const { data, error } = await supabase
     .from('posts')
     .select(POST_SELECT)
@@ -145,13 +150,17 @@ export async function fetchFeedPosts(): Promise<Post[]> {
     .is('content_removed_at', null)
     .not('status', 'in', '("hidden","private","sent")')
     .order('created_at', { ascending: false })
-    .limit(FEED_PAGE_SIZE)
+    .limit(limit)
 
   if (error) {
     console.error('fetchFeedPosts: failed', error)
     return []
   }
   return filterOutDeletedPosts((data ?? []).map(mapPostRow))
+}
+
+export async function fetchFeedPosts(): Promise<Post[]> {
+  return fetchFeedPostsWithLimit(FEED_PAGE_SIZE)
 }
 
 /** Older page for feed “ocean” — cursor is ISO timestamp strictly before the oldest visible post. */
@@ -204,6 +213,35 @@ export function warmFeedPosts(opts?: { force?: boolean }): Promise<Post[]> {
     throw err
   })
   postsCache.inflight = p
+  return p
+}
+
+/**
+ * Lighter cross-tab warm (Discover / You / profile peek). Uses a separate cache so
+ * /feed still loads FEED_PAGE_SIZE (200) on first paint via warmFeedPosts / usePosts.
+ */
+export function warmFeedPostsPrefetch(opts?: { force?: boolean }): Promise<Post[]> {
+  const force = opts?.force === true
+  const fresh =
+    postsPrefetchCache.data &&
+    Date.now() - postsPrefetchCache.loadedAt <= PRIMARY_TAB_STALE_MS
+  if (!force && fresh && postsPrefetchCache.data) {
+    return Promise.resolve(postsPrefetchCache.data)
+  }
+  if (!force && postsPrefetchCache.inflight) return postsPrefetchCache.inflight
+
+  const p = fetchFeedPostsWithLimit(FEED_WARM_PREFETCH_SIZE)
+    .then((rows) => {
+      postsPrefetchCache.data = rows
+      postsPrefetchCache.loadedAt = Date.now()
+      postsPrefetchCache.inflight = null
+      return rows
+    })
+    .catch((err) => {
+      postsPrefetchCache.inflight = null
+      throw err
+    })
+  postsPrefetchCache.inflight = p
   return p
 }
 
@@ -717,21 +755,21 @@ export function warmPrimaryTab(href: string): void {
   if (href === '/discover') {
     void warmSongsDiscoverHome()
     void warmLyricMomentsDiscoverHome()
-    void warmFeedPosts()
+    void warmFeedPostsPrefetch()
     return
   }
   if (href.startsWith('/discover')) {
-    void warmFeedPosts()
+    void warmFeedPostsPrefetch()
     return
   }
   if (href === '/you') {
-    void warmFeedPosts()
+    void warmFeedPostsPrefetch()
     return
   }
   const profileMatch = href.match(/^\/profile\/([^/?#]+)$/)
   if (profileMatch) {
     void warmProfile(decodeURIComponent(profileMatch[1]))
-    void warmFeedPosts()
+    void warmFeedPostsPrefetch()
   }
   // Notifications list is owned by NotificationsProvider (auth-gated); no public warm.
 }
