@@ -1398,7 +1398,7 @@ function SignupSparkline({ days }: { days: { date: string; count: number }[] }) 
 
 // ── Main Admin Page ──
 function AdminShell() {
-  const { loading: authLoading } = useAuthGate()
+  const { user, loading: authLoading } = useAuthGate()
   const serverAdminVerified = useAdminShellGateVerified()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -1446,6 +1446,12 @@ function AdminShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading])
 
+  useEffect(() => {
+    if (authLoading || !sessionChecked || isAdmin || serverAdminVerified) return
+    const signedIn = !!user?.id && !user.is_anonymous
+    router.replace(signedIn ? '/feed' : '/signin')
+  }, [authLoading, sessionChecked, isAdmin, serverAdminVerified, user?.id, user?.is_anonymous, router])
+
   const setSection = useCallback((next: AdminSection) => {
     if (next !== 'overview') setOverviewInitial(null)
     const params = new URLSearchParams(searchParams.toString())
@@ -1471,6 +1477,13 @@ function AdminShell() {
   }
 
   if (!isAdmin) {
+    if (!serverAdminVerified) {
+      return (
+        <div style={{ ...ADMIN_PAGE_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.3)' }}>Redirecting…</p>
+        </div>
+      )
+    }
     return (
       <LoginForm
         onSuccess={(overview) => {

@@ -105,7 +105,7 @@ Legacy vanilla (`js/`, root `api/*.js`, `index.html`) was removed in hygiene cle
 | `primary-tab-shell.tsx` | Keepalive panes + swipe host |
 | `mini-player.tsx` | Global snippet player bar |
 | `audio-engine-provider.tsx` | Mounts audio engine context |
-| `admin-trigger.tsx` | Hidden B+G / long-press admin entry |
+| `admin-trigger.tsx` | Hidden B+G admin entry (desktop) |
 | `margo-search-input.tsx`, `margo-skeletons.tsx` | Search + loading skeletons |
 | `pull-to-refresh.tsx`, `loading-ring.tsx`, `new-items-pill.tsx` | Feed/Discover chrome |
 | `keyboard-safe-cta-bar.tsx` | Keyboard-aware CTA bar |

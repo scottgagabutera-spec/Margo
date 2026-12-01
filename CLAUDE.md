@@ -44,7 +44,7 @@ components/
   post-card-suggested-reply.tsx — On-demand Suggested Lyric Back
   mini-player.tsx          — Global snippet mini player
   card-export-modal.tsx    — Lyric card export
-  admin-trigger.tsx        — Hidden admin entry (B+G desktop, 10s press mobile)
+  admin-trigger.tsx        — Hidden admin entry (B+G desktop only)
 
 hooks/
   usePosts.ts / usePost.ts — Feed posts (Supabase Realtime)
@@ -119,7 +119,7 @@ Backticks inside node -e are interpreted by bash as command substitution. Use st
 
 ### 8. Admin access
 - Desktop: press B + G simultaneously
-- Mobile: press and hold anywhere for 10 seconds
+- Mobile: no hidden gesture (server blocks non-admin /admin)
 - Implemented in `components/admin-trigger.tsx`, wired via `app/layout.tsx`
 
 ### 9. Styling rules
