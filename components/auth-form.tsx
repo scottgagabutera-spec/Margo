@@ -33,6 +33,14 @@ import {
   TermsCompletionIntro,
 } from '@/components/signup-legal-notice'
 import { TYPE, UI_FONT } from '@/lib/fonts'
+import {
+  CHECK_EMAIL_RESEND_LABEL,
+  CHECK_EMAIL_TITLE,
+  checkEmailBody,
+  PENDING_SIGNUP_EMAIL_KEY,
+  SIGNUP_ALREADY_HAVE_ACCOUNT,
+} from '@/lib/auth-email-confirm-copy'
+import { SIGNUP_ALREADY_CONFIRMED_CODE } from '@/lib/auth-signup-duplicate'
 import { LoadingRing } from '@/components/loading-ring'
 
 const ui = UI_FONT
@@ -319,6 +327,7 @@ export function AuthForm({
   const [resendBusy, setResendBusy] = useState(false)
   const [resendStatus, setResendStatus] = useState<string | null>(null)
   const [cooldownTick, setCooldownTick] = useState(0)
+  const [signupAccountExists, setSignupAccountExists] = useState(false)
 
   useEffect(() => {
     if (!isSignup) {
@@ -422,10 +431,16 @@ export function AuthForm({
       })
       const body = await res.json().catch(() => ({})) as {
         error?: string
+        code?: string
         access_token?: string
         needs_confirmation?: boolean
       }
       if (!res.ok) {
+        if (isSignup && res.status === 409 && body.code === SIGNUP_ALREADY_CONFIRMED_CODE) {
+          setSignupAccountExists(true)
+          setPendingEmail(null)
+          return
+        }
         const msg = body.error || 'Something went wrong.'
         if (!isSignup) {
           setPasswordError(msg === SIGN_IN_UNKNOWN_EMAIL_MESSAGE ? msg : SIGN_IN_NEUTRAL_MESSAGE)
@@ -463,7 +478,11 @@ export function AuthForm({
       }
 
       if (isSignup && body.needs_confirmation) {
-        setPendingEmail(email.trim())
+        const trimmed = email.trim()
+        setPendingEmail(trimmed)
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.setItem(PENDING_SIGNUP_EMAIL_KEY, trimmed)
+        }
         return
       }
 
@@ -491,34 +510,89 @@ export function AuthForm({
     window.location.assign(`/api/auth/oauth/${provider}?${params.toString()}`)
   }
 
+  if (signupAccountExists) {
+    return (
+      <div style={{ width: '100%' }} data-margo-auth-signup-exists="1">
+        <AuthSuccessIcon />
+        <header style={{ textAlign: 'center' }}>
+          <p style={{
+            fontFamily: ui,
+            fontSize: TYPE.body,
+            lineHeight: 1.5,
+            color: 'var(--text-secondary)',
+            margin: '0 0 16px',
+          }}>
+            {SIGNUP_ALREADY_HAVE_ACCOUNT}
+          </p>
+          <Link
+            href="/signin?mode=signin"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 'var(--margo-touch-min)',
+              padding: '10px 22px',
+              borderRadius: '50px',
+              background: 'var(--gold)',
+              color: 'var(--text-on-gold, var(--bg))',
+              fontFamily: ui,
+              fontWeight: 600,
+              fontSize: TYPE.meta,
+              textDecoration: 'none',
+            }}
+          >
+            Sign in
+          </Link>
+        </header>
+      </div>
+    )
+  }
+
   if (pendingEmail) {
     return (
       <div style={{ width: '100%' }} data-margo-auth-check-email="signup">
         <AuthSuccessIcon />
         <header style={{ textAlign: 'center' }}>
-          <h1 className="margo-auth-form-title">Check email</h1>
+          <h1 className="margo-auth-form-title">{CHECK_EMAIL_TITLE}</h1>
           <p style={{
             fontFamily: ui,
             fontSize: TYPE.secondary,
             lineHeight: 1.5,
             color: 'var(--text-secondary)',
-            margin: 0,
+            margin: '0 0 16px',
             wordBreak: 'break-word',
           }}>
-            Link sent to <span style={{ color: 'var(--text)' }}>{pendingEmail}</span>. Open it, then{' '}
-            <Link
-              href="/signin?mode=signin"
-              style={{
-                color: 'var(--gold)',
-                fontSize: TYPE.secondary,
-                fontWeight: 600,
-                textDecoration: 'underline',
-              }}
-            >
-              sign in
-            </Link>
-            .
+            {checkEmailBody(pendingEmail)}
           </p>
+          <button
+            type="button"
+            disabled={resendCooldownActive || resendBusy}
+            onClick={() => void handleResendConfirmation()}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontFamily: ui,
+              fontSize: TYPE.secondary,
+              fontWeight: 600,
+              color: resendCooldownActive ? 'var(--text-muted)' : 'var(--gold)',
+              cursor: resendCooldownActive || resendBusy ? 'not-allowed' : 'pointer',
+              opacity: resendCooldownActive ? 0.55 : 1,
+              minHeight: 'var(--margo-touch-min)',
+              padding: '4px 8px',
+            }}
+          >
+            {resendBusy ? 'Sending…' : resendCooldownActive ? 'Resend in 1 min' : CHECK_EMAIL_RESEND_LABEL}
+          </button>
+          {resendStatus ? (
+            <p role="status" style={{
+              fontFamily: ui,
+              fontSize: TYPE.secondary,
+              color: 'var(--text-secondary)',
+              margin: '12px 0 0',
+            }}>
+              {resendStatus}
+            </p>
+          ) : null}
         </header>
       </div>
     )

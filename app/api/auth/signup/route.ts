@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { buildLegalConsentSettings } from '@/lib/legal/consent'
-import { resolveAuthEmailRedirectOrigin, signInAfterConfirmUrl } from '@/lib/auth-email-redirect'
+import { emailConfirmLandingUrl, resolveAuthEmailRedirectOrigin } from '@/lib/auth-email-redirect'
 import { parsePasswordErrorMessage, validatePassword } from '@/lib/auth-password-policy'
-import { signupEmailInUseMessage, SIGN_UP_EMAIL_IN_USE_MESSAGE } from '@/lib/auth-login-errors'
+import { signupEmailInUseMessage } from '@/lib/auth-login-errors'
+import { SIGNUP_ALREADY_HAVE_ACCOUNT } from '@/lib/auth-email-confirm-copy'
+import {
+  SIGNUP_ALREADY_CONFIRMED_CODE,
+  resendSignupIndicatesConfirmedAccount,
+} from '@/lib/auth-signup-duplicate'
 
 /**
  * Auth core — password sign-up on the server (httpOnly cookies when a
@@ -42,7 +47,7 @@ export async function POST(req: NextRequest) {
     email,
     password,
     options: {
-      emailRedirectTo: signInAfterConfirmUrl(origin),
+      emailRedirectTo: emailConfirmLandingUrl(origin),
       data: {
         terms_accepted_at: legal.termsAcceptedAt,
         terms_version: legal.termsVersion,
@@ -52,7 +57,28 @@ export async function POST(req: NextRequest) {
   if (error) {
     const inUse = signupEmailInUseMessage(error.message)
     if (inUse) {
-      return NextResponse.json({ error: SIGN_UP_EMAIL_IN_USE_MESSAGE }, { status: 400 })
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: emailConfirmLandingUrl(origin) },
+      })
+      if (!resendErr) {
+        return NextResponse.json({
+          needs_confirmation: true,
+          user: {
+            id: '',
+            email,
+            is_anonymous: false,
+          },
+        })
+      }
+      if (resendSignupIndicatesConfirmedAccount(resendErr.message)) {
+        return NextResponse.json(
+          { error: SIGNUP_ALREADY_HAVE_ACCOUNT, code: SIGNUP_ALREADY_CONFIRMED_CODE },
+          { status: 409 },
+        )
+      }
+      return NextResponse.json({ error: inUse }, { status: 400 })
     }
     return NextResponse.json({ error: parsePasswordErrorMessage(error.message) }, { status: 400 })
   }

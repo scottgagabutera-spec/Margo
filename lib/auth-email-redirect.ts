@@ -35,6 +35,11 @@ export function signInAfterConfirmUrl(origin: string): string {
   return `${origin.replace(/\/$/, '')}/signin?confirmed=1`
 }
 
+/** Landing page with explicit confirm button (mitigates email link scanners). */
+export function emailConfirmLandingUrl(origin: string): string {
+  return `${origin.replace(/\/$/, '')}/auth/confirm-email`
+}
+
 export function resetPasswordRedirectUrl(origin: string): string {
   return `${origin.replace(/\/$/, '')}/reset-password`
 }
