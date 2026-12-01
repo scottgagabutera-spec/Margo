@@ -1,4 +1,4 @@
-import type { BrowserOptions, EdgeOptions, NodeOptions } from '@sentry/nextjs'
+import type { BrowserOptions, EdgeOptions, NodeOptions, ErrorEvent } from '@sentry/nextjs'
 
 function readDsn(): string | undefined {
   const dsn =
@@ -40,10 +40,25 @@ function sharedIntegrationsDefaults() {
   }
 }
 
+function clientBeforeSend(event: ErrorEvent): ErrorEvent | null {
+  if (typeof window !== 'undefined') {
+    const path = window.location.pathname || '(unknown)'
+    event.tags = { ...event.tags, margo_path: path }
+    event.request = { ...event.request, url: window.location.href.split('?')[0] }
+  }
+  const exc = event.exception?.values?.[0]
+  if (exc?.type === 'Event' || exc?.value?.includes('Event `Event`')) {
+    event.level = 'warning'
+    event.tags = { ...event.tags, margo_non_error_event: '1' }
+  }
+  return event
+}
+
 export function getSentryClientOptions(): BrowserOptions {
   return {
     ...baseOptions(),
     ...sharedIntegrationsDefaults(),
+    beforeSend: clientBeforeSend,
   }
 }
 

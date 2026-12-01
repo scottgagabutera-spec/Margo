@@ -21,6 +21,7 @@
  */
 
 import { trackEvent } from '@/lib/analytics/track'
+import { clampHtmlMediaVolume } from '@/lib/audio-volume'
 import {
   type AudioEngineListener,
   type AudioEngineState,
@@ -563,8 +564,8 @@ function beginCrossfade(generation: number, durationMs: number): void {
     // immediately instead of waiting for the fade to finish.
     const liveTarget = _state.muted ? 0 : _state.volume
     const t = Math.min(1, (now - startTime) / durationMs)
-    outgoing.volume = Math.cos((t * Math.PI) / 2) * liveTarget
-    incoming.volume = Math.sin((t * Math.PI) / 2) * liveTarget
+    outgoing.volume = clampHtmlMediaVolume(Math.cos((t * Math.PI) / 2) * liveTarget)
+    incoming.volume = clampHtmlMediaVolume(Math.sin((t * Math.PI) / 2) * liveTarget)
     if (t < 1) {
       _crossfadeRAF = requestAnimationFrame(step)
     } else {
