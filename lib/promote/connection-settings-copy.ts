@@ -21,7 +21,7 @@ export function connectionSettingsNotice(connection: SocialConnectionPublic): st
   if (!lastError?.trim()) return null
 
   if (status === 'connected' && isStalePromoteAttemptError(lastError)) {
-    return 'Connected — a recent Auto-Promote post did not finish. Retry from Studio → Promote (queue shows details).'
+    return 'Connected. A recent Auto-Promote post did not finish. Retry from Studio → Promote (queue shows details).'
   }
 
   if (status === 'expired' || status === 'error') {
@@ -32,7 +32,7 @@ export function connectionSettingsNotice(connection: SocialConnectionPublic): st
   }
 
   if (status === 'connected') {
-    return 'Connected — if posting fails, check Studio → Promote for this platform.'
+    return 'Connected. If posting fails, check Studio → Promote for this platform.'
   }
 
   return null

@@ -121,20 +121,20 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         setMessage('YouTube connected.')
         oauthReturn = true
       }
-      if (promote === 'youtube_error') setMessage('YouTube connection failed — try again.')
+      if (promote === 'youtube_error') setMessage('YouTube connection failed. Try again.')
       if (promote === 'youtube_denied') setMessage('YouTube connection was cancelled.')
       if (promote === 'youtube_invalid') {
-        setMessage('YouTube link expired — tap Connect YouTube again in the same browser.')
+        setMessage('YouTube link expired. Tap Connect YouTube again in the same browser.')
       }
       if (promote === 'facebook_connected') {
         setPlatformHighlight('facebook')
         setMessage('Facebook Page connected.')
         oauthReturn = true
       }
-      if (promote === 'facebook_error') setMessage('Facebook connection failed — try again.')
+      if (promote === 'facebook_error') setMessage('Facebook connection failed. Try again.')
       if (promote === 'facebook_denied') setMessage('Facebook connection was cancelled.')
-      if (promote === 'facebook_invalid') setMessage('Facebook connection expired — try again.')
-      if (promote === 'facebook_no_pages') setMessage('No Facebook Pages found — you must admin a Page to connect.')
+      if (promote === 'facebook_invalid') setMessage('Facebook connection expired. Try again.')
+      if (promote === 'facebook_no_pages') setMessage('No Facebook Pages found. You must admin a Page to connect.')
       if (promote === 'facebook_pick_page') setShowFacebookPagePicker(true)
       if (promote === 'tiktok_connected') {
         setPlatformHighlight('tiktok')
@@ -142,14 +142,14 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         oauthReturn = true
       }
       if (promote === 'tiktok_error') {
-        setMessage('TikTok connection failed — check sandbox credentials in Vercel, then try Connect again.')
+        setMessage('TikTok connection failed. Check sandbox credentials in Vercel, then try Connect again.')
       }
       if (promote === 'tiktok_denied') setMessage('TikTok connection was cancelled.')
       if (promote === 'tiktok_invalid') {
-        setMessage('TikTok link expired — tap Connect TikTok again (stay in the same browser if you can).')
+        setMessage('TikTok link expired. Tap Connect TikTok again (stay in the same browser if you can).')
       }
       if (promote === 'server_error') {
-        setMessage('Connection could not finish — server configuration may be missing. Try again or contact support.')
+        setMessage('Connection could not finish. Server configuration may be missing. Try again or contact support.')
       }
       if (promote === 'denied') setMessage('Auto-Promote is available to active verified artists only.')
 
@@ -191,14 +191,14 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         const res = await fetch('/api/promote/oauth/facebook/pages', { credentials: 'include' })
         if (cancelled) return
         if (!res.ok) {
-          setMessage('Could not load your Facebook Pages — try connecting again.')
+          setMessage('Could not load your Facebook Pages. Try connecting again.')
           setShowFacebookPagePicker(false)
           return
         }
         const json = await res.json()
         const pages = (json.pages || []) as FacebookPageOption[]
         if (pages.length === 0) {
-          setMessage('Page selection expired — connect Facebook again.')
+          setMessage('Page selection expired. Connect Facebook again.')
           setShowFacebookPagePicker(false)
           return
         }
@@ -268,7 +268,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
       scrollToAutoPromoteSettings('smooth')
     } else {
       const json = await res.json().catch(() => ({}))
-      setMessage(typeof json.error === 'string' ? json.error : 'Could not disconnect — try again.')
+      setMessage(typeof json.error === 'string' ? json.error : 'Could not disconnect. Try again.')
       scrollToAutoPromoteSettings('smooth')
     }
   }
@@ -297,7 +297,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         lineHeight: 1.45,
       }}>
         Connect YouTube and TikTok here for auto-promote (Shorts / 9:16). In the export sheet, pick
-        any size — Feed, Shorts, or Wide — and use Export, Share, or download; queue auto-promote
+        any size (Feed, Shorts, or Wide) and use Export, Share, or download. Queue auto-promote
         when Shorts is selected.
       </p>
 
@@ -445,7 +445,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
                   )}
                   {connection?.status === 'expired' && (
                     <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', marginTop: '8px', lineHeight: 1.45 }}>
-                      Session expired — reconnect to publish again.
+                      Session expired. Reconnect to publish again.
                       {connectionNotice && (
                         <>
                           {' '}
@@ -490,7 +490,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
               >
                 <Icon size={16} color="var(--text-muted)" />
                 <span style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-                  {def?.label ?? connection.platform} — connected as {connection.externalUsername || 'linked account'}
+                  {def?.label ?? connection.platform} connected as {connection.externalUsername || 'linked account'}
                 </span>
                 <button
                   type="button"
