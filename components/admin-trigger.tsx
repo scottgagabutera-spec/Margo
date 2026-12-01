@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
+import { keyboardEventKey } from '@/lib/keyboard-event-key'
 import { usePathname, useRouter } from 'next/navigation'
 
 function isAdminTriggerExemptPath(pathname: string | null): boolean {
@@ -32,13 +33,17 @@ export function AdminTrigger() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isAdminTriggerExemptPath(pathnameRef.current)) return
-      pressedKeys.current.add(e.key.toLowerCase())
+      const k = keyboardEventKey(e)
+      if (!k) return
+      pressedKeys.current.add(k)
       if (pressedKeys.current.has('b') && pressedKeys.current.has('g')) {
         goAdmin()
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
-      pressedKeys.current.delete(e.key.toLowerCase())
+      const k = keyboardEventKey(e)
+      if (!k) return
+      pressedKeys.current.delete(k)
     }
     const onBlur = () => {
       pressedKeys.current.clear()
