@@ -18,7 +18,10 @@ import { isPromotePlatformLive } from '@/lib/promote/platforms'
 import { publishVideoToPlatform } from '@/lib/promote/publish-to-platform'
 import { resolveQueueStatusFromTargets } from '@/lib/promote/resolve-queue-status'
 import { resolveQueueVisualPrefs, type PromotePlatform } from '@/lib/promote/types'
-import { YOUTUBE_PROMOTE_DEFAULT_PRIVACY } from '@/lib/promote/youtube-promote-privacy'
+import {
+  parseTikTokPublishPrivacyServer,
+  parseYouTubePublishPrivacy,
+} from '@/lib/promote/promote-publish-privacy'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -28,16 +31,31 @@ async function readPublishVideoBuffer(
   admin: SupabaseClient,
   userId: string,
   queueId: string,
-): Promise<{ buffer: Buffer; stagingKey: string } | { error: string; status: number }> {
+): Promise<
+  | {
+      buffer: Buffer
+      stagingKey: string
+      youtubePrivacy?: ReturnType<typeof parseYouTubePublishPrivacy>
+      tiktokPrivacy?: ReturnType<typeof parseTikTokPublishPrivacyServer>
+    }
+  | { error: string; status: number }
+> {
   const contentType = request.headers.get('content-type') || ''
 
   if (contentType.includes('application/json')) {
-    let body: { stagingKey?: unknown; storagePath?: unknown }
+    let body: {
+      stagingKey?: unknown
+      storagePath?: unknown
+      youtubePrivacy?: unknown
+      tiktokPrivacy?: unknown
+    }
     try {
       body = await request.json()
     } catch {
       return { error: 'Invalid JSON body — expected { stagingKey }', status: 400 }
     }
+    const youtubePrivacy = parseYouTubePublishPrivacy(body.youtubePrivacy)
+    const tiktokPrivacy = parseTikTokPublishPrivacyServer(body.tiktokPrivacy)
     const stagingKey =
       (typeof body.stagingKey === 'string' ? body.stagingKey.trim() : '')
       || (typeof body.storagePath === 'string' ? body.storagePath.trim() : '')
@@ -80,7 +98,7 @@ async function readPublishVideoBuffer(
     }
     try {
       const buffer = await getPromoteVideoBytesFromR2(stagingKey)
-      return { buffer, stagingKey }
+      return { buffer, stagingKey, youtubePrivacy, tiktokPrivacy }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not read staged video'
       return { error: msg, status: 400 }
@@ -142,6 +160,12 @@ export async function POST(
   }
   const videoBuffer = videoResult.buffer
   const stagingKeyForCleanup = videoResult.stagingKey
+  const youtubePrivacy = parseYouTubePublishPrivacy(
+    'youtubePrivacy' in videoResult ? videoResult.youtubePrivacy : undefined,
+  )
+  const tiktokPrivacy = parseTikTokPublishPrivacyServer(
+    'tiktokPrivacy' in videoResult ? videoResult.tiktokPrivacy : undefined,
+  )
 
   const { data: queue, error: queueErr } = await admin
     .from('promote_queue')
@@ -344,7 +368,8 @@ export async function POST(
           lyricText: queue.lyric_text,
           artistName: queue.artist_name,
           publisherUsername: publisher?.username,
-          privacyStatus: YOUTUBE_PROMOTE_DEFAULT_PRIVACY,
+          privacyStatus: target.platform === 'youtube' ? youtubePrivacy : undefined,
+          tiktokPrivacyLevel: target.platform === 'tiktok' ? tiktokPrivacy : undefined,
           videoPublicUrl,
         },
       )
