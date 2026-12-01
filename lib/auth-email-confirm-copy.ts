@@ -8,13 +8,15 @@ export function checkEmailBody(email: string): string {
 
 export const CHECK_EMAIL_RESEND_LABEL = 'Resend email'
 
-export const CONFIRM_EMAIL_TITLE = 'Confirm your email'
+export const CONFIRM_EMAIL_TITLE = 'Almost there'
 
 export const CONFIRM_EMAIL_READY_LINE = 'One tap to finish.'
 
 export const CONFIRM_EMAIL_BUTTON = 'Confirm my email'
 
-export const CONFIRM_EMAIL_BUSY = 'Confirming…'
+export const CONFIRM_EMAIL_BUSY = 'Confirming'
+
+export const CONFIRM_NAVIGATING_LABEL = 'Setting up your account'
 
 export const CONFIRM_LINK_BAD_TITLE = 'This link no longer works'
 

@@ -7,6 +7,8 @@ test('confirm page hides confirm button on invalid link', () => {
   const page = fs.readFileSync(path.join(process.cwd(), 'app/auth/confirm-email/page.tsx'), 'utf8')
   assert.match(page, /showReady/)
   assert.match(page, /showBadLink/)
+  assert.match(page, /Almost there|CONFIRM_EMAIL_TITLE/)
+  assert.match(page, /navigating/)
   assert.doesNotMatch(page, /scanner/i)
   assert.doesNotMatch(page, /missing a token/i)
 })
@@ -15,6 +17,14 @@ test('confirm uses server route and welcome navigation', () => {
   const page = fs.readFileSync(path.join(process.cwd(), 'app/auth/confirm-email/page.tsx'), 'utf8')
   assert.match(page, /\/api\/auth\/confirm-email/)
   assert.match(page, /completeAuthNavigation/)
+})
+
+test('confirm success keeps busy state until navigation', () => {
+  const page = fs.readFileSync(path.join(process.cwd(), 'app/auth/confirm-email/page.tsx'), 'utf8')
+  const confirmFn =
+    page.match(/const confirm = useCallback\(async \(\) => \{[\s\S]*?\n  \}, \[pageState/)?.[0] ?? ''
+  assert.match(confirmFn, /setNavigating\(true\)/)
+  assert.doesNotMatch(confirmFn, /finally/)
 })
 
 test('auth form check email title and resend', () => {

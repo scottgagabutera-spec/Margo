@@ -11,6 +11,7 @@ import {
   CONFIRM_EMAIL_BUSY,
   CONFIRM_EMAIL_READY_LINE,
   CONFIRM_EMAIL_TITLE,
+  CONFIRM_NAVIGATING_LABEL,
   CONFIRM_GENERIC_FAIL,
   CONFIRM_LINK_BAD_LINE,
   CONFIRM_LINK_BAD_TITLE,
@@ -28,6 +29,8 @@ import { completeAuthAfterProfileReady } from '@/lib/auth-welcome-redirect'
 import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
 import { setBrowserAccessToken } from '@/lib/supabase/client'
 import { TYPE, UI_FONT } from '@/lib/fonts'
+import { AuthBrandedLoading } from '@/components/auth-branded-loading'
+import { LoadingRing } from '@/components/loading-ring'
 import '../../signin/auth-layout.css'
 
 const ui = UI_FONT
@@ -76,6 +79,7 @@ function ConfirmEmailInner() {
   const { waitUntilReady } = useIdentity()
   const [pageState, setPageState] = useState<EmailConfirmPageState | null>(null)
   const [busy, setBusy] = useState(false)
+  const [navigating, setNavigating] = useState(false)
   const [confirmFailed, setConfirmFailed] = useState(false)
   const [resendBusy, setResendBusy] = useState(false)
   const [resendNote, setResendNote] = useState<string | null>(null)
@@ -87,7 +91,7 @@ function ConfirmEmailInner() {
   }, [])
 
   const confirm = useCallback(async () => {
-    if (!pageState || pageState.kind !== 'ready' || busy) return
+    if (!pageState || pageState.kind !== 'ready' || busy || navigating) return
     setBusy(true)
     setConfirmFailed(false)
     try {
@@ -105,8 +109,10 @@ function ConfirmEmailInner() {
       if (!res.ok || !body.access_token) {
         setConfirmFailed(true)
         setPageState({ kind: 'invalid_link' })
+        setBusy(false)
         return
       }
+      setNavigating(true)
       setBrowserAccessToken(body.access_token)
       await rehydrate({ force: true })
       const row = await waitUntilReady()
@@ -115,10 +121,10 @@ function ConfirmEmailInner() {
     } catch {
       setConfirmFailed(true)
       setPageState({ kind: 'invalid_link' })
-    } finally {
       setBusy(false)
+      setNavigating(false)
     }
-  }, [pageState, busy, rehydrate, waitUntilReady])
+  }, [pageState, busy, navigating, rehydrate, waitUntilReady])
 
   const sendNewLink = useCallback(async () => {
     if (resendBusy) return
@@ -145,23 +151,28 @@ function ConfirmEmailInner() {
     }
   }, [resendBusy, router])
 
-  const showReady = pageState?.kind === 'ready' && !confirmFailed
+  const showReady = pageState?.kind === 'ready' && !confirmFailed && !navigating
   const showBadLink = pageState?.kind === 'invalid_link' || pageState?.kind === 'url_error' || confirmFailed
+  const showNavigating = navigating
 
   return (
     <div className="margo-auth-sheet-page">
       <AuthViewportKeyboardInset />
       <div className="margo-auth-sheet-page__scrim">
         <AuthSheetCard onClose={() => router.push('/signin')} aria-label="Confirm email">
+          {showNavigating ? (
+            <AuthBrandedLoading label={CONFIRM_NAVIGATING_LABEL} />
+          ) : null}
+
           {showReady ? (
             <>
               <h1 style={titleStyle()}>{CONFIRM_EMAIL_TITLE}</h1>
               <p style={bodyStyle()}>{CONFIRM_EMAIL_READY_LINE}</p>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || navigating}
                 onClick={() => void confirm()}
-                style={primaryButtonStyle(!busy)}
+                style={primaryButtonStyle(!busy && !navigating)}
               >
                 {busy ? CONFIRM_EMAIL_BUSY : CONFIRM_EMAIL_BUTTON}
               </button>
@@ -207,9 +218,30 @@ function ConfirmEmailInner() {
   )
 }
 
+function ConfirmEmailSuspenseFallback() {
+  return (
+    <div className="margo-auth-sheet-page">
+      <div className="margo-auth-sheet-page__scrim">
+        <div
+          className="margo-auth-sheet-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '220px',
+            background: 'var(--bg)',
+          }}
+        >
+          <LoadingRing size={40} strokeWidth={2} state="spinning" color="var(--gold)" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function ConfirmEmailPage() {
   return (
-    <Suspense fallback={<div className="margo-auth-sheet-page" style={{ background: 'var(--bg)' }} />}>
+    <Suspense fallback={<ConfirmEmailSuspenseFallback />}>
       <ConfirmEmailInner />
     </Suspense>
   )
