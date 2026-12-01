@@ -5,10 +5,12 @@ import { userNeedsTermsAcceptance } from '@/lib/legal/consent'
 import { isConsentEnforcementExemptPath } from '@/lib/legal/consent-paths'
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
 import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
+import { resolveAdminAppProxyGate } from '@/lib/admin-proxy-gate'
 import {
   ADMIN_OPERATOR_HOME,
   shouldProxyRedirectAdminFromConsumerPage,
 } from '@/lib/admin-operator-routes'
+import { isAdminAppPath } from '@/lib/admin-path'
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -45,6 +47,17 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
+
+  if (isAdminAppPath(pathname)) {
+    const isOperator = user ? await profileIsAdminByUserId(user.id) : false
+    const adminGate = resolveAdminAppProxyGate(pathname, !!user, isOperator)
+    if (adminGate.action === 'redirect') {
+      const url = request.nextUrl.clone()
+      url.pathname = adminGate.destination
+      url.search = ''
+      return NextResponse.redirect(url)
+    }
+  }
 
   if (user && shouldProxyRedirectAdminFromConsumerPage(pathname)) {
     const isOperator = await profileIsAdminByUserId(user.id)

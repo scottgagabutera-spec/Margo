@@ -6,6 +6,11 @@ import {
   oauthCallbackClientReturnTo,
 } from './oauth-callback-navigation.ts'
 
+test('sanitizeAuthReturnPath blocks admin return targets', () => {
+  assert.equal(sanitizeAuthReturnPath('/admin'), null)
+  assert.equal(sanitizeAuthReturnPath('/admin?section=artists'), null)
+})
+
 test('sanitizeAuthReturnPath strips OAuth terms hand-off (root cause of /feed crash)', () => {
   assert.equal(sanitizeAuthReturnPath('/signin?step=terms'), null)
 })

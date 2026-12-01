@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 import { AdminShellGateProvider } from '@/components/admin-shell-gate'
 import { getServerAdminVerified } from '@/lib/admin-page-gate'
+import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = {
   title: { absolute: 'Internal' },
@@ -9,6 +11,11 @@ export const metadata: Metadata = {
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const serverAdminVerified = await getServerAdminVerified()
+  if (!serverAdminVerified) {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    redirect(user ? '/feed' : '/signin')
+  }
   return (
     <AdminShellGateProvider serverAdminVerified={serverAdminVerified}>
       {children}
