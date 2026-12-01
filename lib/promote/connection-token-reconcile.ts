@@ -27,6 +27,42 @@ type OAuthConnectionRow = {
 const CONNECTION_SELECT =
   'id, profile_id, platform, status, access_token_enc, refresh_token_enc, token_expires_at, external_account_id, external_username, scopes, connected_at, last_publish_at, last_error'
 
+/** One refresh per connection id per runtime — avoids TikTok refresh-token rotation races. */
+const refreshInFlight = new Map<string, Promise<void>>()
+
+function toTokenRow(row: OAuthConnectionRow) {
+  return {
+    ...row,
+    external_account_id: row.external_account_id ?? null,
+    external_username: row.external_username ?? null,
+    scopes: row.scopes ?? null,
+    connected_at: row.connected_at ?? new Date(0).toISOString(),
+    last_publish_at: row.last_publish_at ?? null,
+    last_error: row.last_error ?? null,
+  }
+}
+
+async function refreshStaleConnection(admin: SupabaseClient, connectionId: string): Promise<void> {
+  const { data: fresh, error } = await admin
+    .from('artist_social_connections')
+    .select(CONNECTION_SELECT)
+    .eq('id', connectionId)
+    .maybeSingle()
+
+  if (error || !fresh) return
+  const row = fresh as OAuthConnectionRow
+  if (row.status !== 'connected') return
+  if (!LIVE_OAUTH_PLATFORMS.has(row.platform)) return
+  if (!isPromoteAccessTokenStale(row.token_expires_at)) return
+
+  const tokenRow = toTokenRow(row)
+  if (row.platform === 'youtube') {
+    await getValidYouTubeAccessToken(admin, tokenRow)
+    return
+  }
+  await getValidTikTokAccessToken(admin, tokenRow)
+}
+
 /**
  * Refresh OAuth access tokens before publish/UI when stale.
  * Updates artist_social_connections via getValid* helpers on success or failure.
@@ -39,23 +75,17 @@ export async function reconcilePromoteConnectionTokens(
   if (!LIVE_OAUTH_PLATFORMS.has(row.platform)) return
   if (!isPromoteAccessTokenStale(row.token_expires_at)) return
 
-  const tokenRow = {
-    ...row,
-    external_account_id: row.external_account_id ?? null,
-    external_username: row.external_username ?? null,
-    scopes: row.scopes ?? null,
-    connected_at: row.connected_at ?? new Date(0).toISOString(),
-    last_publish_at: row.last_publish_at ?? null,
-    last_error: row.last_error ?? null,
-  }
-
-  if (row.platform === 'youtube') {
-    await getValidYouTubeAccessToken(admin, tokenRow)
+  const inFlight = refreshInFlight.get(row.id)
+  if (inFlight) {
+    await inFlight
     return
   }
-  if (row.platform === 'tiktok') {
-    await getValidTikTokAccessToken(admin, tokenRow)
-  }
+
+  const work = refreshStaleConnection(admin, row.id).finally(() => {
+    refreshInFlight.delete(row.id)
+  })
+  refreshInFlight.set(row.id, work)
+  await work
 }
 
 export async function reconcilePromoteConnectionsForProfile(
@@ -73,7 +103,7 @@ export async function reconcilePromoteConnectionsForProfile(
     try {
       await reconcilePromoteConnectionTokens(admin, row)
     } catch {
-      /* getValid* already persisted last_error / status */
+      /* getValid* already persisted last_error / status (e.g. invalid_grant → expired) */
     }
   }
 }
