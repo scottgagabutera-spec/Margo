@@ -5,6 +5,7 @@ import { userNeedsTermsAcceptance } from '@/lib/legal/consent'
 import { isConsentEnforcementExemptPath } from '@/lib/legal/consent-paths'
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
 import { resolveAdminAppProxyGate } from '@/lib/admin-proxy-gate'
+import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
 import { resolveProxyOperator } from '@/lib/resolve-proxy-operator'
 import {
   ADMIN_OPERATOR_HOME,
@@ -49,7 +50,7 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   if (isAdminAppPath(pathname)) {
-    const isOperator = user ? await resolveProxyOperator(request, user.id) : false
+    const isOperator = user ? await profileIsAdminByUserId(user.id) : false
     const adminGate = resolveAdminAppProxyGate(pathname, !!user, isOperator)
     if (adminGate.action === 'redirect') {
       const url = request.nextUrl.clone()

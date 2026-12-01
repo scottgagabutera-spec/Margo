@@ -10,7 +10,10 @@ export async function resolveProxyOperator(
   request: NextRequest,
   userId: string,
 ): Promise<boolean> {
-  const hinted = parseOperatorSessionHint(request.cookies.get(OPERATOR_SESSION_COOKIE)?.value)
+  const hinted = parseOperatorSessionHint(
+    request.cookies.get(OPERATOR_SESSION_COOKIE)?.value,
+    userId,
+  )
   if (hinted !== null) return hinted
   return profileIsAdminByUserId(userId)
 }

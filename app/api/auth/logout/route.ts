@@ -11,6 +11,6 @@ export async function POST() {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
   const res = NextResponse.json({ ok: true })
-  res.cookies.set(OPERATOR_SESSION_COOKIE, '0', { ...supabaseCookieOptions, maxAge: 0 })
+  res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
   return res
 }

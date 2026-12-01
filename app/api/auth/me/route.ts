@@ -3,7 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import { nowMs, perfLog, perfRequested } from '@/lib/perf-trace'
 import { userNeedsTermsAcceptance } from '@/lib/legal/consent'
 import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
-import { OPERATOR_SESSION_COOKIE } from '@/lib/operator-session-cookie'
+import {
+  OPERATOR_SESSION_COOKIE,
+  formatOperatorSessionCookie,
+} from '@/lib/operator-session-cookie'
 import { supabaseCookieOptions } from '@/lib/supabase/cookie-options'
 
 /**
@@ -24,6 +27,7 @@ export async function GET(request: Request) {
 
   if (userError || !user) {
     const res = NextResponse.json({ user: null }, { status: 401 })
+    res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
     if (wantPerf) {
       const _perf = { getUserMs, getSessionMs: 0, totalMs: Math.round(nowMs() - t0), outcome: 'no_user' }
       perfLog('auth/me', _perf)
@@ -38,6 +42,7 @@ export async function GET(request: Request) {
 
   if (!session?.access_token) {
     const res = NextResponse.json({ user: null }, { status: 401 })
+    res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
     if (wantPerf) {
       const _perf = { getUserMs, getSessionMs, totalMs: Math.round(nowMs() - t0), outcome: 'no_session' }
       perfLog('auth/me', _perf)
@@ -75,7 +80,7 @@ export async function GET(request: Request) {
 
   const res = NextResponse.json(body)
   const isOperator = await profileIsAdminByUserId(user.id)
-  res.cookies.set(OPERATOR_SESSION_COOKIE, isOperator ? '1' : '0', {
+  res.cookies.set(OPERATOR_SESSION_COOKIE, formatOperatorSessionCookie(user.id, isOperator), {
     ...supabaseCookieOptions,
     maxAge: 60 * 60 * 24 * 14,
   })
