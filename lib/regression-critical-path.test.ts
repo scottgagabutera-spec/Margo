@@ -3,6 +3,7 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { resolveAuthUiPhase } from './auth-ui-phase.ts'
 import { parseOperatorSessionHint, formatOperatorSessionCookie } from './operator-session-cookie.ts'
 import { resolveAdminAppProxyGate } from './admin-proxy-gate.ts'
 import { canMountYouKeepalivePane } from './feed-list-ready.ts'
@@ -11,6 +12,10 @@ import { oauthCallbackClientReturnTo } from './oauth-callback-navigation.ts'
 const USER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 /** Mirrors `FEED_PAGE_SIZE` in lib/primary-tab-prefetch.ts (avoid importing client bundle in node:test). */
 const FEED_PAGE_SIZE_CONTRACT = 200
+
+test('auth tri-state unknown while session loading', () => {
+  assert.equal(resolveAuthUiPhase(true, null), 'unknown')
+})
 
 test('operator cookie bound to user id', () => {
   const v = formatOperatorSessionCookie(USER, false)
