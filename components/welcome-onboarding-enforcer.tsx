@@ -25,15 +25,15 @@ export function WelcomeOnboardingEnforcer() {
   const router = useRouter()
   const { user, loading: authLoading } = useAuthGate()
   const { identity, loading: identityLoading } = useIdentity()
-  const ranThisLoad = useRef(false)
+  const lastEnforcedPathRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (authLoading || identityLoading) return
     if (!user?.id || user.is_anonymous) return
     if (isWelcomeOnboardingExemptPath(pathname)) return
-    if (ranThisLoad.current) return
-
-    ranThisLoad.current = true
+    const pathKey = pathname?.split('?')[0] ?? ''
+    if (lastEnforcedPathRef.current === pathKey) return
+    lastEnforcedPathRef.current = pathKey
 
     void (async () => {
       if (identityLoading) return
