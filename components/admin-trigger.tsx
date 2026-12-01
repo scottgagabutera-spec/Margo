@@ -22,6 +22,8 @@ export function AdminTrigger() {
   pathnameRef.current = pathname
 
   useEffect(() => {
+    if (isAdminTriggerExemptPath(pathname)) return undefined
+
     const goAdmin = () => {
       if (isAdminTriggerExemptPath(pathnameRef.current)) return
       if (typeof window !== 'undefined') {
@@ -62,7 +64,7 @@ export function AdminTrigger() {
       document.removeEventListener('visibilitychange', onBlur)
       pressedKeys.current.clear()
     }
-  }, [router])
+  }, [router, pathname])
 
   return null
 }

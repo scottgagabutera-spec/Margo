@@ -221,8 +221,16 @@ function notify(): void {
   _listeners.forEach(fn => fn(snapshot))
 }
 
+function mediaVolumeFromState(): number {
+  return _state.muted ? 0 : clampHtmlMediaVolume(_state.volume)
+}
+
 function patch(partial: Partial<AudioEngineState>): void {
-  _state = { ..._state, ...partial }
+  const next: Partial<AudioEngineState> = { ...partial }
+  if (partial.volume !== undefined) {
+    next.volume = clampHtmlMediaVolume(partial.volume)
+  }
+  _state = { ..._state, ...next }
   if (
     partial.currentTime !== undefined ||
     partial.duration !== undefined ||
@@ -244,7 +252,7 @@ function patch(partial: Partial<AudioEngineState>): void {
 function releaseSeekHold(audio: HTMLAudioElement | null): void {
   if (!_holdVolumeForSeek) return
   _holdVolumeForSeek = false
-  if (audio) audio.volume = _state.muted ? 0 : _state.volume
+  if (audio) audio.volume = mediaVolumeFromState()
 }
 
 function bumpSession(): number {
@@ -436,7 +444,7 @@ function promotePooledToActive(audioUrl: string): boolean {
   if (!active) return false
 
   pooled.muted = false
-  pooled.volume = _state.muted ? 0 : _state.volume
+  pooled.volume = mediaVolumeFromState()
   pooled.preload = 'auto'
   pooled.setAttribute('playsinline', '')
   pooled.style.display = 'none'
@@ -552,7 +560,7 @@ function beginCrossfade(generation: number, durationMs: number): void {
     _brokenAudioUrls.add(nextItem.audioUrl)
     cancelCrossfade()
     patch({ atmosphere: outgoingAtmosphere })
-    outgoing.volume = _state.muted ? 0 : _state.volume
+    outgoing.volume = mediaVolumeFromState()
     armSnippetTimer(generation)
   })
 
@@ -562,7 +570,7 @@ function beginCrossfade(generation: number, durationMs: number): void {
     // FIX: read volume/mute live each frame instead of a value captured
     // once at fade start, so a mid-fade volume/mute change takes effect
     // immediately instead of waiting for the fade to finish.
-    const liveTarget = _state.muted ? 0 : _state.volume
+    const liveTarget = mediaVolumeFromState()
     const t = Math.min(1, (now - startTime) / durationMs)
     outgoing.volume = clampHtmlMediaVolume(Math.cos((t * Math.PI) / 2) * liveTarget)
     incoming.volume = clampHtmlMediaVolume(Math.sin((t * Math.PI) / 2) * liveTarget)
@@ -608,7 +616,7 @@ function finishCrossfade(
   outgoing.onended = null
   outgoing.onerror = null
   _activeIsA = !_activeIsA
-  incoming.volume = _state.muted ? 0 : _state.volume
+  incoming.volume = mediaVolumeFromState()
 
   const snippet: SnippetBounds = {
     startSec: nextItem.startSec,
@@ -783,7 +791,7 @@ export function attachAudioElements(elA: HTMLAudioElement, elB: HTMLAudioElement
     el.preload = 'auto'
     el.setAttribute('playsinline', '')
   })
-  elA.volume = _state.muted ? 0 : _state.volume
+  elA.volume = mediaVolumeFromState()
   elB.volume = 0
   bindMediaSessionHandlers()
 }
@@ -1090,7 +1098,7 @@ export function stop(options?: StopOptions): void {
     el.onerror = null
   })
   _activeIsA = true
-  if (_audioA) _audioA.volume = _state.muted ? 0 : _state.volume
+  if (_audioA) _audioA.volume = mediaVolumeFromState()
   if (_audioB) _audioB.volume = 0
 
   const clearQueue = options?.clearQueue === true
