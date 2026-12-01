@@ -12,6 +12,7 @@ import { validateDisplayNameChoice, validateUsernameChoice } from '@/lib/usernam
 import { warmFeedPostsPrefetch } from '@/lib/primary-tab-prefetch'
 import { providerAvatarFromUser, providerFullNameFromUser } from '@/lib/oauth-profile-name'
 import { createTemporaryMemberHandle } from '@/lib/temporary-member-handle'
+import { healProfileRowAndConsent } from '@/lib/auth-account-heal'
 
 const supabase = createClient()
 
@@ -195,7 +196,17 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
         continue
       }
       console.error('Failed to create profile:', error)
-      return null
+      break
+    }
+    const healed = await healProfileRowAndConsent(supabase, su)
+    if (healed.profileReadOk) {
+      const { data: healedRow } = await supabase.from('profiles').select('*').eq('id', su.id).maybeSingle()
+      if (healedRow) {
+        const mapped = mapRow(healedRow)
+        setIdentityState(mapped)
+        setIsAdminOperator(!!healedRow.is_admin)
+        return mapped
+      }
     }
     return null
   }, [])
