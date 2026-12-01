@@ -11,6 +11,8 @@ import { AUTH_RETURN_QUERY, sanitizeAuthReturnPath } from '@/lib/auth-return'
 import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
 import { AuthViewportKeyboardInset } from '@/components/auth-viewport'
 import { AuthSheetCard } from '@/components/auth-sheet-frame'
+import { signinConfirmationFromLocation } from '@/lib/signin-confirmation-callback'
+import { stripAuthSecretsFromBrowserUrl } from '@/lib/auth-recovery-url'
 
 function parseMode(value: string | null): AuthMode {
   return value === 'signup' ? 'signup' : 'signin'
@@ -48,11 +50,31 @@ function SigninPageInner() {
     [searchParams],
   )
 
-  const externalError = useMemo(
-    () => parseAuthError(searchParams.get('error')),
-    [searchParams],
+  const [callbackState, setCallbackState] = useState(() =>
+    signinConfirmationFromLocation(
+      '',
+      '',
+      searchParams.get('confirmed') === '1',
+    ),
   )
-  const emailConfirmed = searchParams.get('confirmed') === '1'
+
+  useEffect(() => {
+    setCallbackState(
+      signinConfirmationFromLocation(
+        window.location.search,
+        window.location.hash,
+        searchParams.get('confirmed') === '1',
+      ),
+    )
+    stripAuthSecretsFromBrowserUrl()
+  }, [searchParams])
+
+  const externalError = useMemo(
+    () => parseAuthError(searchParams.get('error')) ?? callbackState.error,
+    [searchParams, callbackState.error],
+  )
+  const emailConfirmed = searchParams.get('confirmed') === '1' && !callbackState.error
+  const confirmedBanner = callbackState.banner
 
   const finishAuth = useCallback(async () => {
     const row = await waitUntilReady()
@@ -93,8 +115,8 @@ function SigninPageInner() {
               externalError={externalError}
               oauthReturnTo={returnTo}
               onSuccess={finishAuth}
-              initialShowEmail={emailConfirmed}
-              confirmedBanner={emailConfirmed ? 'Email confirmed. Sign in.' : null}
+              initialShowEmail={emailConfirmed || callbackState.showEmailForm}
+              confirmedBanner={confirmedBanner}
             />
           )}
         </AuthSheetCard>
