@@ -13,11 +13,11 @@ import {
 import { loadWelcomeOnboardingContext } from '@/lib/resolve-post-auth-destination'
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
 
-const SESSION_KEY = 'margo-welcome-enforcer-session'
 const supabase = createClient()
 
 /**
- * Once per session, send signed-in members who still need welcome onboarding to /welcome.
+ * On load, send signed-in members who still need welcome onboarding to /welcome.
+ * Retries on later navigations in the same tab (no browser storage one-shot).
  * Fail open on profile read errors. Never runs on exempt auth/legal/welcome paths.
  */
 export function WelcomeOnboardingEnforcer() {
@@ -32,7 +32,6 @@ export function WelcomeOnboardingEnforcer() {
     if (!user?.id || user.is_anonymous) return
     if (isWelcomeOnboardingExemptPath(pathname)) return
     if (ranThisLoad.current) return
-    if (typeof window !== 'undefined' && sessionStorage.getItem(SESSION_KEY) === '1') return
 
     ranThisLoad.current = true
 
@@ -66,11 +65,6 @@ export function WelcomeOnboardingEnforcer() {
         return
       }
 
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1')
-      } catch {
-        /* private mode */
-      }
       router.replace(welcomeOnboardingPath(returnTo))
     })()
   }, [authLoading, identityLoading, user, identity, pathname, router, identityLoading])
