@@ -11,8 +11,6 @@ SKIP_DIRS = {"node_modules", ".git", ".next", "dist", "build", "coverage"}
 
 # Legacy Supabase Storage — report as debt; do not fail CI until migrated.
 STORAGE_ALLOWLIST = {
-    "components/cover-upload.tsx",
-    "lib/profile-avatar-upload.ts",
     "lib/purge-user-account.ts",
     "lib/studio/song-media-delete.ts",
     "scripts/verify-account-deletion.mjs",

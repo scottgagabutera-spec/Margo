@@ -1,37 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { useIdentity } from '@/hooks/useIdentity'
+import { uploadProfileCover } from '@/lib/profile-avatar-upload'
 import { ImagePlusIcon } from '@/components/icons'
 import { MargoPhotoSource } from '@/components/margo-photo-source'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 
-const supabase = createClient()
 const font = UI_FONT
-
-export async function uploadProfileCover(userId: string, file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please choose an image file.')
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image must be under 5MB.')
-  }
-  const ext = file.name.split('.').pop() || 'jpg'
-  const path = `${userId}/cover.${ext}`
-  const { error: uploadError } = await supabase.storage
-    .from('avatars')
-    .upload(path, file, { upsert: true, cacheControl: '3600' })
-  if (uploadError) throw uploadError
-  const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
-  const freshUrl = `${urlData.publicUrl}?t=${Date.now()}`
-  const { error: updateError } = await supabase
-    .from('profiles')
-    .update({ cover_url: freshUrl })
-    .eq('id', userId)
-  if (updateError) throw updateError
-  return freshUrl
-}
 
 export function CoverUpload({
   currentCoverUrl,
