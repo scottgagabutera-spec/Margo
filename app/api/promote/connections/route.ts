@@ -4,6 +4,7 @@ import { getPromoteAdmin } from '@/lib/promote/admin-client'
 import { requirePromoteSession } from '@/lib/promote/api-auth'
 import { isStalePromoteAttemptError } from '@/lib/promote/connection-settings-copy'
 import { mapConnectionPublic } from '@/lib/promote/connections'
+import { reconcilePromoteConnectionsForProfile } from '@/lib/promote/connection-token-reconcile'
 import type { PromotePlatform } from '@/lib/promote/types'
 
 const DISCONNECT_PLATFORMS = new Set<PromotePlatform>([
@@ -17,6 +18,11 @@ const DISCONNECT_PLATFORMS = new Set<PromotePlatform>([
 export async function GET() {
   const session = await requirePromoteSession()
   if (!session) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  const admin = getPromoteAdmin()
+  if (!admin) return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 })
+
+  await reconcilePromoteConnectionsForProfile(admin, session.userId)
 
   const supabase = await createServerSupabase()
   const { data, error } = await supabase
