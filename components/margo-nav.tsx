@@ -4,6 +4,8 @@ import { usePathname } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
 import MargoLogo from '@/components/MargoLogo'
 import { useIdentity } from '@/hooks/useIdentity'
+import { useAuthGate } from '@/components/supabase-auth-provider'
+import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
@@ -73,6 +75,8 @@ export function MargoNav() {
   const youLink = usePrimaryTabLinkProps('/you', 'you')
   const navElRef = useRef<HTMLElement>(null)
   const { user, identity } = useIdentity()
+  const { loading: authLoading } = useAuthGate()
+  const authPhase = resolveAuthUiPhase(authLoading, user)
   const navBackOverride = useNavBackOverride()
   const pathBack = navBackForPath(pathname)
   const navBack = activeTab === 'you' ? null : (navBackOverride ?? pathBack)
@@ -107,7 +111,7 @@ export function MargoNav() {
     (isMobile && isMessageThreadPath(pathname)) ||
     (isMobile && isProfileRoute)
 
-  const isSignedIn = !!user && !user.isAnonymous
+  const isSignedIn = authPhase === 'signed-in'
   if (shellHidden) return null
 
   return (
@@ -217,7 +221,23 @@ export function MargoNav() {
 
             <HelpCenterEntryLink className="margo-help-entry-link--nav" />
 
-            {!isSignedIn ? (
+            {authPhase === 'unknown' ? (
+              <span
+                aria-hidden
+                style={{
+                  marginLeft: '8px',
+                  width: 'var(--margo-touch-min)',
+                  height: 'var(--margo-touch-min)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <LoadingRing size={22} strokeWidth={1.5} state="spinning" />
+              </span>
+            ) : null}
+
+            {authPhase === 'signed-out' ? (
               <SignInLink style={{
                 fontSize: '0.75rem', fontFamily: font,
                 fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase',

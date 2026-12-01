@@ -16,6 +16,10 @@ import { applyPostContentRemoved } from '@/lib/post-content-removed'
 import type { CuratedMomentStored } from '@/lib/moments/curated-types'
 import { bindFeedPostsCache, evictFeedPostFromCache, filterOutDeletedPosts } from '@/lib/feed-post-evict'
 import { DISCOVER_HOME_BATCH } from '@/lib/discover-home-batch'
+import {
+  PROFILE_AUTHOR_POST_LIMIT,
+  PROFILE_AUTHOR_POST_OLDER_SIZE,
+} from '@/lib/profile-author-posts-constants'
 
 const supabase = createClient()
 
@@ -76,7 +80,7 @@ const POST_SELECT = `
   )
 `
 
-function mapPostRow(row: any): Post {
+export function mapPostRow(row: any): Post {
   const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
   const stats = Array.isArray(row.post_stats) ? row.post_stats[0] : row.post_stats
   const linkedSong = Array.isArray(row.songs) ? row.songs[0] : row.songs
@@ -161,6 +165,51 @@ async function fetchFeedPostsWithLimit(limit: number): Promise<Post[]> {
 
 export async function fetchFeedPosts(): Promise<Post[]> {
   return fetchFeedPostsWithLimit(FEED_PAGE_SIZE)
+}
+
+/** Profile surface — scoped author feed without global warmFeedPosts / posts Realtime. */
+export async function fetchProfileAuthorPosts(authorId: string): Promise<Post[]> {
+  return fetchProfileAuthorPostsWithLimit(authorId, PROFILE_AUTHOR_POST_LIMIT)
+}
+
+async function fetchProfileAuthorPostsWithLimit(authorId: string, limit: number): Promise<Post[]> {
+  const { data, error } = await supabase
+    .from('posts')
+    .select(POST_SELECT)
+    .eq('author_profile_id', authorId)
+    .is('parent_post_id', null)
+    .is('content_removed_at', null)
+    .not('status', 'in', '("hidden","private","sent")')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) {
+    console.error('fetchProfileAuthorPosts: failed', error)
+    return []
+  }
+  return filterOutDeletedPosts((data ?? []).map(mapPostRow))
+}
+
+export async function fetchProfileAuthorPostsOlder(
+  authorId: string,
+  beforeCreatedAtIso: string,
+): Promise<Post[]> {
+  const { data, error } = await supabase
+    .from('posts')
+    .select(POST_SELECT)
+    .eq('author_profile_id', authorId)
+    .is('parent_post_id', null)
+    .is('content_removed_at', null)
+    .not('status', 'in', '("hidden","private","sent")')
+    .lt('created_at', beforeCreatedAtIso)
+    .order('created_at', { ascending: false })
+    .limit(PROFILE_AUTHOR_POST_OLDER_SIZE)
+
+  if (error) {
+    console.error('fetchProfileAuthorPostsOlder: failed', error)
+    return []
+  }
+  return filterOutDeletedPosts((data ?? []).map(mapPostRow))
 }
 
 /** Older page for feed “ocean” — cursor is ISO timestamp strictly before the oldest visible post. */

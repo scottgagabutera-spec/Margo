@@ -8,6 +8,7 @@ import { useIdentity } from '@/hooks/useIdentity'
 import { useUnreadMessagesCount } from '@/hooks/useUnreadMessagesCount'
 import { useMessaging } from '@/hooks/useMessaging'
 import { usePosts } from '@/hooks/usePosts'
+import { useProfileAuthorPosts } from '@/hooks/useProfileAuthorPosts'
 import { useOwnPrivatePosts } from '@/hooks/useOwnPrivatePosts'
 import { useProfileReplays } from '@/hooks/useProfileReplays'
 import { useAuthorLyricBacks } from '@/hooks/useAuthorLyricBacks'
@@ -185,7 +186,7 @@ export default function ProfilePage(props: { username?: string } = {}) {
 function ProfilePageInner({ username: usernameProp }: { username?: string } = {}) {
   const params = useParams<{ username: string }>()
   const router = useRouter()
-  const { user, identity, updateSignatureLyric } = useIdentity()
+  const { user, identity, updateSignatureLyric } = useIdentity() // user = IdentityUser (id)
   const { isTabActive } = usePrimaryTab()
   const composeTabLink = usePrimaryTabLinkProps('/compose', 'compose')
   const username = (usernameProp || (typeof params.username === 'string' ? params.username : '')).trim()
@@ -195,7 +196,16 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const isOwnKeepaliveProfile =
     !!identity?.username && username.toLowerCase() === identity.username.toLowerCase()
   const postsLive = !isOwnKeepaliveProfile || isTabActive('you')
-  const { posts } = usePosts({ enabled: postsLive })
+  const useAuthorScopedPosts = isOwnKeepaliveProfile
+  const { posts: feedPosts } = usePosts({ enabled: postsLive && !useAuthorScopedPosts })
+  const ownAuthorId = isOwnKeepaliveProfile ? (user?.id ?? null) : null
+  const {
+    posts: authorScopedPosts,
+    hasMoreOlder: authorHasMoreOlder,
+    loadingOlder: authorLoadingOlder,
+    loadOlder: loadAuthorOlder,
+  } = useProfileAuthorPosts(ownAuthorId, postsLive && useAuthorScopedPosts)
+  const posts = useAuthorScopedPosts ? authorScopedPosts : feedPosts
   const cached = username ? peekProfileCache(username) : null
   const [profile, setProfile] = useState<ProfileData | null>(cached?.profile ?? null)
   const [loading, setLoading] = useState(
@@ -1195,6 +1205,14 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                         onExport={handleExport}
                       />
                     ))}
+                    {isOwnKeepaliveProfile && authorHasMoreOlder ? (
+                      <MargoCtaButton
+                        variant="outline"
+                        onClick={() => void loadAuthorOlder()}
+                      >
+                        {authorLoadingOlder ? 'Loading…' : 'Load more'}
+                      </MargoCtaButton>
+                    ) : null}
                   </div>
                 )
               ) : contentTab === 'reposts' ? (
