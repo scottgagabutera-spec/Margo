@@ -32,6 +32,9 @@ import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 
 const font = UI_FONT
 const lyricFont = LYRIC_FONT
+/** Reserved space so Approve/Publish loading does not shift the preview. */
+const PROMOTE_CARD_STATUS_MIN_HEIGHT_PX = 148
+const PROMOTE_CARD_APPROVED_HINT_MIN_HEIGHT_PX = 52
 
 function asStageTheme(id: string | null | undefined): StageCardThemeId {
   if (id === 'blush' || id === 'sage' || id === 'dusk' || id === 'gold') return id
@@ -672,7 +675,7 @@ export function PromoteQueueCard({
 
       <div style={{
         marginTop: '12px',
-        minHeight: confirmPublish ? 132 : busy ? 36 : error ? 40 : 0,
+        minHeight: `${PROMOTE_CARD_STATUS_MIN_HEIGHT_PX}px`,
       }}>
       {error && (
         <p style={{
@@ -728,7 +731,7 @@ export function PromoteQueueCard({
       )}
       </div>
 
-      {!confirmPublish && !isPublished && !isPublishing && (
+      {!confirmPublish && !isPublished && (
         <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
           {canApprove && (
             <>
@@ -738,7 +741,7 @@ export function PromoteQueueCard({
                 disabled={actionsLocked || !canPublishToSelection}
                 style={primaryBtn}
               >
-                Approve
+                {busy === 'Approving…' ? 'Approving…' : 'Approve'}
               </button>
               <button type="button" onClick={() => void reject()} disabled={actionsLocked} style={ghostBtn}>
                 Reject
@@ -753,7 +756,7 @@ export function PromoteQueueCard({
                 disabled={actionsLocked || publishInFlightRef.current}
                 style={primaryBtn}
               >
-                Publish
+                {isPublishing ? 'Publishing…' : 'Publish'}
               </button>
               <button type="button" onClick={() => void reject()} disabled={actionsLocked} style={ghostBtn}>
                 Reject
@@ -763,17 +766,22 @@ export function PromoteQueueCard({
         </div>
       )}
 
-      {canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing && (
-        <p style={{
+      <p
+        style={{
           fontFamily: font,
           fontSize: TYPE.secondary,
           color: 'var(--text-muted)',
           marginTop: '12px',
           lineHeight: 1.4,
-        }}>
-          Approved — you can still change color or effect above before publishing.
-        </p>
-      )}
+          minHeight: `${PROMOTE_CARD_APPROVED_HINT_MIN_HEIGHT_PX}px`,
+          visibility: (
+            canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing
+          ) ? 'visible' : 'hidden',
+        }}
+        aria-hidden={!(canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing)}
+      >
+        Approved. You can still change color or effect above before publishing.
+      </p>
     </div>
   )
 }

@@ -153,7 +153,7 @@ export function PromotePlatformPicker({
         margin: 0,
         lineHeight: 1.4,
       }}>
-        {EXPORT_SHAPE_LABELS[shapeId]} ({EXPORT_SHAPE_HINTS[shapeId]}) — {exportShapePromoteHint(shapeId)}
+        {EXPORT_SHAPE_LABELS[shapeId]} ({EXPORT_SHAPE_HINTS[shapeId]}). {exportShapePromoteHint(shapeId)}
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
