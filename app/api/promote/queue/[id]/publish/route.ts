@@ -18,6 +18,7 @@ import { isPromotePlatformLive } from '@/lib/promote/platforms'
 import { publishVideoToPlatform } from '@/lib/promote/publish-to-platform'
 import { resolveQueueStatusFromTargets } from '@/lib/promote/resolve-queue-status'
 import { resolveQueueVisualPrefs, type PromotePlatform } from '@/lib/promote/types'
+import { YOUTUBE_PROMOTE_DEFAULT_PRIVACY } from '@/lib/promote/youtube-promote-privacy'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -343,7 +344,7 @@ export async function POST(
           lyricText: queue.lyric_text,
           artistName: queue.artist_name,
           publisherUsername: publisher?.username,
-          privacyStatus: 'public',
+          privacyStatus: YOUTUBE_PROMOTE_DEFAULT_PRIVACY,
           videoPublicUrl,
         },
       )
