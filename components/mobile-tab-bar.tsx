@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { usePathname } from 'next/navigation'
 import { useIdentity } from '@/hooks/useIdentity'
+import { useAuthGate } from '@/components/supabase-auth-provider'
+import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { useAudioEngine } from '@/hooks/useAudioEngine'
 import { CompassIcon, FeedIcon, PenLineIcon } from '@/components/icons'
 import { HubTabButton, useHub } from '@/components/hub-menu'
@@ -35,6 +37,8 @@ const font = 'var(--font-geist-sans), system-ui, sans-serif'
 export function MobileTabBar() {
   const pathname = usePathname()
   const { user, identity } = useIdentity()
+  const { loading: authLoading } = useAuthGate()
+  const authPhase = resolveAuthUiPhase(authLoading, user)
   const {
     selectionTab,
     paintedTab,
@@ -90,7 +94,7 @@ export function MobileTabBar() {
   const isOnDiscover = primaryTabBarGold(hubOpen, routeActive('discover'))
   const isOnCompose = primaryTabBarGold(hubOpen, routeActive('compose'))
 
-  const isSignedIn = !!user && !user.isAnonymous
+  const isSignedIn = authPhase === 'signed-in'
   const signinHref = useSigninHref()
   const youHref = isSignedIn ? '/you' : signinHref
   const youLink = usePrimaryTabLinkProps(youHref, 'you')
@@ -221,7 +225,15 @@ export function MobileTabBar() {
 
       <HubTabButton style={tabStyle(hubGold, hubGold)} labelStyle={labelStyle} hubIndicator={hubGold} />
 
-      {isSignedIn ? (
+      {authPhase === 'unknown' ? (
+        <span
+          aria-hidden
+          style={tabStyle(false, false)}
+        >
+          <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
+          <span style={labelStyle}>You</span>
+        </span>
+      ) : isSignedIn ? (
         <Link
           href={youHref}
           aria-label="You"
