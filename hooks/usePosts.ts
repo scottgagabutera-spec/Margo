@@ -138,7 +138,6 @@ export function usePosts(options: UsePostsOptions = {}) {
   const visiblePosts = useMemo(() => {
     if (!visibilityReady) {
       if (lastVisibleRef.current.length > 0) return lastVisibleRef.current
-      if (posts.length > 0) return posts
       return []
     }
     const next = posts.filter(p => !p.authorUid || visibleAuthorIds.has(p.authorUid))
