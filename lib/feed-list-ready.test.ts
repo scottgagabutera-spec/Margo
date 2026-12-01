@@ -11,7 +11,7 @@ test('feed waits while loading with zero posts', () => {
   assert.equal(feedListReady(false, 0, false), false)
 })
 
-test('new account does not mount You keepalive until identity is ready', () => {
+test('You keepalive waits for identity load, not username', () => {
   assert.equal(
     canMountYouKeepalivePane({ signedIn: true, identityLoading: true, username: 'rip' }),
     false,
@@ -22,6 +22,6 @@ test('new account does not mount You keepalive until identity is ready', () => {
   )
   assert.equal(
     canMountYouKeepalivePane({ signedIn: true, identityLoading: false, username: '' }),
-    false,
+    true,
   )
 })

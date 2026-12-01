@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { OPERATOR_SESSION_COOKIE } from '@/lib/operator-session-cookie'
+import { supabaseCookieOptions } from '@/lib/supabase/cookie-options'
 
 /** Auth core — clear httpOnly session cookies. */
 export async function POST() {
@@ -8,5 +10,7 @@ export async function POST() {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-  return NextResponse.json({ ok: true })
+  const res = NextResponse.json({ ok: true })
+  res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
+  return res
 }

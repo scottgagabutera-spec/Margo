@@ -3,11 +3,12 @@ export function feedListReady(seeded: boolean, postCount: number, loading: boole
   return seeded && (postCount > 0 || !loading)
 }
 
-/** You-tab keepalive must not mount Profile until identity is stable (post-welcome). */
+/** You-tab keepalive mounts once identity finishes loading; YouTabPage handles missing username. */
 export function canMountYouKeepalivePane(input: {
   signedIn: boolean
   identityLoading: boolean
   username: string | null | undefined
 }): boolean {
-  return input.signedIn && !input.identityLoading && !!input.username?.trim()
+  void input.username
+  return input.signedIn && !input.identityLoading
 }

@@ -4,8 +4,9 @@ import { supabaseCookieOptions } from '@/lib/supabase/cookie-options'
 import { userNeedsTermsAcceptance } from '@/lib/legal/consent'
 import { isConsentEnforcementExemptPath } from '@/lib/legal/consent-paths'
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
-import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
 import { resolveAdminAppProxyGate } from '@/lib/admin-proxy-gate'
+import { profileIsAdminByUserId } from '@/lib/admin-profile-check'
+import { resolveProxyOperator } from '@/lib/resolve-proxy-operator'
 import {
   ADMIN_OPERATOR_HOME,
   shouldProxyRedirectAdminFromConsumerPage,
@@ -60,7 +61,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (user && shouldProxyRedirectAdminFromConsumerPage(pathname)) {
-    const isOperator = await profileIsAdminByUserId(user.id)
+    const isOperator = await resolveProxyOperator(request, user.id)
     if (isOperator) {
       const url = request.nextUrl.clone()
       url.pathname = ADMIN_OPERATOR_HOME
