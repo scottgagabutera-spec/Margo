@@ -4,6 +4,8 @@ import { AdminShellGateProvider } from '@/components/admin-shell-gate'
 import { getServerAdminVerified } from '@/lib/admin-page-gate'
 import { createClient } from '@/lib/supabase/server'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: { absolute: 'Internal' },
   robots: { index: false, follow: false },
