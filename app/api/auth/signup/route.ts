@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { buildLegalConsentSettings } from '@/lib/legal/consent'
-import { resolveAuthEmailRedirectOrigin, signInAfterConfirmUrl } from '@/lib/auth-email-redirect'
+import { emailConfirmLandingUrl, resolveAuthEmailRedirectOrigin } from '@/lib/auth-email-redirect'
 import { parsePasswordErrorMessage, validatePassword } from '@/lib/auth-password-policy'
 import { signupEmailInUseMessage, SIGN_UP_EMAIL_IN_USE_MESSAGE } from '@/lib/auth-login-errors'
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     email,
     password,
     options: {
-      emailRedirectTo: signInAfterConfirmUrl(origin),
+      emailRedirectTo: emailConfirmLandingUrl(origin),
       data: {
         terms_accepted_at: legal.termsAcceptedAt,
         terms_version: legal.termsVersion,
