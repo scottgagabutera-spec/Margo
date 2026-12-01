@@ -103,6 +103,7 @@
     "test:google-signup-unit": "node --experimental-strip-types --test lib/oauth-callback-navigation.test.ts lib/app-shell-state-matrix.test.ts lib/post-auth-navigation-wait.test.ts lib/error-reference.test.ts lib/username-peek-availability.test.ts lib/auth-oauth-intent.test.ts lib/auth-signup-login-messages.test.ts lib/auth-login-errors.test.ts lib/welcome-needs-onboarding.test.ts lib/feed-list-ready.test.ts",
     "test:auth-password-policy": "node --experimental-strip-types --test lib/auth-password-policy.test.ts",
     "test:auth-login-errors": "node --experimental-strip-types --test lib/auth-login-errors.test.ts",
+    "test:auth-email-confirm": "node --experimental-strip-types --test lib/auth-email-confirm.test.ts lib/auth-email-confirm-page-state.test.ts lib/auth-email-confirm-copy.test.ts lib/auth-email-confirm-flow.test.ts lib/auth-signup-duplicate.test.ts lib/auth-email-redirect-signup.test.ts",
     "test:auth-recovery": "node --experimental-strip-types --test lib/auth-recovery-errors.test.ts lib/auth-recovery-url.test.ts",
     "test:auth-password-confirm": "node --experimental-strip-types --test lib/auth-password-confirm.test.ts",
     "test:e2e:auth-onboarding": "playwright test tests/e2e/auth-onboarding-layout.spec.ts --project=chromium",

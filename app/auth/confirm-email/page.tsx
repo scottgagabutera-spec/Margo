@@ -1,129 +1,206 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import type { EmailOtpType } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
 import { AuthSheetCard } from '@/components/auth-sheet-frame'
 import { AuthViewportKeyboardInset } from '@/components/auth-viewport'
-import { classifyRecoveryUrlError, classifyVerifyOtpError, recoveryUrlErrorMessage, recoveryVerifyErrorMessage } from '@/lib/auth-recovery-errors'
-import { mergeAuthCallbackParams, stripAuthSecretsFromBrowserUrl } from '@/lib/auth-recovery-url'
-import { parseEmailConfirmCallback } from '@/lib/auth-email-confirm'
-import { createRecoveryClient } from '@/lib/supabase/recovery-client'
+import { stripAuthSecretsFromBrowserUrl } from '@/lib/auth-recovery-url'
+import {
+  CONFIRM_EMAIL_BUTTON,
+  CONFIRM_EMAIL_BUSY,
+  CONFIRM_EMAIL_READY_LINE,
+  CONFIRM_EMAIL_TITLE,
+  CONFIRM_GENERIC_FAIL,
+  CONFIRM_LINK_BAD_LINE,
+  CONFIRM_LINK_BAD_TITLE,
+  CONFIRM_SEND_NEW_LINK,
+  CONFIRM_SIGN_IN_LINK,
+  PENDING_SIGNUP_EMAIL_KEY,
+} from '@/lib/auth-email-confirm-copy'
+import {
+  resolveEmailConfirmPageState,
+  type EmailConfirmPageState,
+} from '@/lib/auth-email-confirm-page-state'
+import { useAuthGate } from '@/components/supabase-auth-provider'
+import { useIdentity } from '@/hooks/useIdentity'
+import { completeAuthAfterProfileReady } from '@/lib/auth-welcome-redirect'
+import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
+import { setBrowserAccessToken } from '@/lib/supabase/client'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import '../../signin/auth-layout.css'
 
 const ui = UI_FONT
 
+function titleStyle() {
+  return {
+    fontFamily: ui,
+    fontSize: TYPE.pageTitle,
+    fontWeight: 600,
+    color: 'var(--text)',
+    margin: '0 0 12px',
+    textAlign: 'center' as const,
+  }
+}
+
+function bodyStyle() {
+  return {
+    fontFamily: ui,
+    fontSize: TYPE.body,
+    color: 'var(--text-secondary)',
+    lineHeight: 1.5,
+    margin: '0 0 20px',
+    textAlign: 'center' as const,
+  }
+}
+
+function primaryButtonStyle(enabled: boolean): CSSProperties {
+  return {
+    width: '100%',
+    minHeight: '44px',
+    borderRadius: '50px',
+    border: 'none',
+    background: 'var(--gold)',
+    color: 'var(--text-on-gold, var(--bg))',
+    fontFamily: ui,
+    fontWeight: 600,
+    fontSize: TYPE.meta,
+    cursor: enabled ? 'pointer' : 'not-allowed',
+    opacity: enabled ? 1 : 0.6,
+  }
+}
+
 function ConfirmEmailInner() {
   const router = useRouter()
-  const [tokenHash, setTokenHash] = useState<string | null>(null)
-  const [otpType, setOtpType] = useState<EmailOtpType>('signup')
-  const [error, setError] = useState<string | null>(null)
+  const { rehydrate } = useAuthGate()
+  const { waitUntilReady } = useIdentity()
+  const [pageState, setPageState] = useState<EmailConfirmPageState | null>(null)
   const [busy, setBusy] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [confirmFailed, setConfirmFailed] = useState(false)
+  const [resendBusy, setResendBusy] = useState(false)
+  const [resendNote, setResendNote] = useState<string | null>(null)
 
   useEffect(() => {
-    const params = mergeAuthCallbackParams(window.location.search, window.location.hash)
-    if (params.error || params.error_code) {
-      const kind = classifyRecoveryUrlError(params.error, params.error_code, params.error_description)
-      setError(recoveryUrlErrorMessage(kind))
-      setReady(true)
-      stripAuthSecretsFromBrowserUrl()
-      return
-    }
-    const parsed = parseEmailConfirmCallback(window.location.search, window.location.hash)
+    const state = resolveEmailConfirmPageState(window.location.search, window.location.hash)
+    setPageState(state)
     stripAuthSecretsFromBrowserUrl()
-    if (!parsed.tokenHash) {
-      setError('This confirmation link is missing a token. Open the latest email from Margo or resend confirmation from Sign in.')
-      setReady(true)
-      return
-    }
-    setTokenHash(parsed.tokenHash)
-    if (parsed.otpType) setOtpType(parsed.otpType)
-    setReady(true)
   }, [])
 
   const confirm = useCallback(async () => {
-    if (!tokenHash || busy) return
+    if (!pageState || pageState.kind !== 'ready' || busy) return
     setBusy(true)
-    setError(null)
+    setConfirmFailed(false)
     try {
-      const supabase = createRecoveryClient()
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: otpType,
+      const res = await fetch('/api/auth/confirm-email', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token_hash: pageState.tokenHash ?? undefined,
+          code: pageState.pkceCode ?? undefined,
+          type: pageState.otpType,
+        }),
       })
-      if (verifyError) {
-        setError(recoveryVerifyErrorMessage(classifyVerifyOtpError(verifyError)))
+      const body = await res.json().catch(() => ({})) as { access_token?: string; user?: { id: string } }
+      if (!res.ok || !body.access_token) {
+        setConfirmFailed(true)
+        setPageState({ kind: 'invalid_link' })
         return
       }
-      router.replace('/signin?confirmed=1')
+      setBrowserAccessToken(body.access_token)
+      await rehydrate({ force: true })
+      const row = await waitUntilReady()
+      const dest = await completeAuthAfterProfileReady(body.user?.id, row, null, waitUntilReady)
+      completeAuthNavigation(dest)
     } catch {
-      setError('Could not confirm. Try again or resend from Sign in.')
+      setConfirmFailed(true)
+      setPageState({ kind: 'invalid_link' })
     } finally {
       setBusy(false)
     }
-  }, [tokenHash, otpType, busy, router])
+  }, [pageState, busy, rehydrate, waitUntilReady])
+
+  const sendNewLink = useCallback(async () => {
+    if (resendBusy) return
+    const stored =
+      typeof window !== 'undefined' ? window.sessionStorage.getItem(PENDING_SIGNUP_EMAIL_KEY) : null
+    if (!stored?.trim()) {
+      router.push('/signin?mode=signup')
+      return
+    }
+    setResendBusy(true)
+    setResendNote(null)
+    try {
+      const { createClient } = await import('@/lib/supabase/client')
+      const supabase = createClient()
+      await supabase.auth.resend({
+        type: 'signup',
+        email: stored.trim(),
+      })
+      setResendNote('If this email can be confirmed, a new link is on its way.')
+    } catch {
+      setResendNote('Could not send a new link. Try again from Sign in.')
+    } finally {
+      setResendBusy(false)
+    }
+  }, [resendBusy, router])
+
+  const showReady = pageState?.kind === 'ready' && !confirmFailed
+  const showBadLink = pageState?.kind === 'invalid_link' || pageState?.kind === 'url_error' || confirmFailed
 
   return (
     <div className="margo-auth-sheet-page">
       <AuthViewportKeyboardInset />
       <div className="margo-auth-sheet-page__scrim">
         <AuthSheetCard onClose={() => router.push('/signin')} aria-label="Confirm email">
-          <h1 style={{
-            fontFamily: ui,
-            fontSize: TYPE.pageTitle,
-            fontWeight: 600,
-            color: 'var(--text)',
-            margin: '0 0 12px',
-          }}>
-            Confirm your email
-          </h1>
-          <p style={{
-            fontFamily: ui,
-            fontSize: TYPE.body,
-            color: 'var(--text-secondary)',
-            lineHeight: 1.5,
-            margin: '0 0 20px',
-          }}>
-            Tap the button below to finish confirming your account. Link scanners cannot confirm for you.
-          </p>
-          {error && (
-            <p role="alert" style={{
-              fontFamily: ui,
-              fontSize: TYPE.secondary,
-              color: 'var(--text-secondary)',
-              margin: '0 0 16px',
-            }}>
-              {error}
+          {showReady ? (
+            <>
+              <h1 style={titleStyle()}>{CONFIRM_EMAIL_TITLE}</h1>
+              <p style={bodyStyle()}>{CONFIRM_EMAIL_READY_LINE}</p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void confirm()}
+                style={primaryButtonStyle(!busy)}
+              >
+                {busy ? CONFIRM_EMAIL_BUSY : CONFIRM_EMAIL_BUTTON}
+              </button>
+            </>
+          ) : null}
+
+          {showBadLink ? (
+            <>
+              <h1 style={titleStyle()}>{CONFIRM_LINK_BAD_TITLE}</h1>
+              <p style={bodyStyle()}>{CONFIRM_LINK_BAD_LINE}</p>
+              {confirmFailed ? (
+                <p style={{ ...bodyStyle(), marginBottom: '12px' }}>{CONFIRM_GENERIC_FAIL}</p>
+              ) : null}
+              <button
+                type="button"
+                disabled={resendBusy}
+                onClick={() => void sendNewLink()}
+                style={primaryButtonStyle(!resendBusy)}
+              >
+                {resendBusy ? 'Sending…' : CONFIRM_SEND_NEW_LINK}
+              </button>
+              {resendNote ? (
+                <p role="status" style={{ ...bodyStyle(), marginTop: '14px', marginBottom: 0 }}>
+                  {resendNote}
+                </p>
+              ) : null}
+              <p style={{ margin: '16px 0 0', textAlign: 'center' }}>
+                <Link href="/signin" style={{ fontFamily: ui, fontSize: TYPE.secondary, color: 'var(--gold)' }}>
+                  {CONFIRM_SIGN_IN_LINK}
+                </Link>
+              </p>
+            </>
+          ) : null}
+
+          {!pageState ? (
+            <p style={bodyStyle()} aria-busy="true">
+              Loading…
             </p>
-          )}
-          <button
-            type="button"
-            disabled={!ready || !tokenHash || busy}
-            onClick={() => void confirm()}
-            style={{
-              width: '100%',
-              minHeight: '44px',
-              borderRadius: '50px',
-              border: 'none',
-              background: 'var(--gold)',
-              color: 'var(--text-on-gold, var(--bg))',
-              fontFamily: ui,
-              fontWeight: 600,
-              fontSize: TYPE.meta,
-              cursor: tokenHash && !busy ? 'pointer' : 'not-allowed',
-              opacity: tokenHash ? 1 : 0.6,
-            }}
-          >
-            {busy ? 'Confirming…' : 'Confirm my email'}
-          </button>
-          <p style={{ margin: '16px 0 0', textAlign: 'center' }}>
-            <Link href="/signin" style={{ fontFamily: ui, fontSize: TYPE.secondary, color: 'var(--gold)' }}>
-              Back to sign in
-            </Link>
-          </p>
+          ) : null}
         </AuthSheetCard>
       </div>
     </div>

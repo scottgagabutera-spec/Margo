@@ -13,3 +13,9 @@ test('parseEmailConfirmCallback defaults otp type when missing', () => {
   assert.equal(r.tokenHash, 'xyz')
   assert.equal(r.otpType, 'signup')
 })
+
+test('parseEmailConfirmCallback reads pkce code', () => {
+  const r = parseEmailConfirmCallback('?code=abc', '')
+  assert.equal(r.pkceCode, 'abc')
+  assert.equal(r.tokenHash, null)
+})
