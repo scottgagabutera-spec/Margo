@@ -5,6 +5,7 @@
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { ProfileFlowRoot } from '@/components/profile-flow-root'
+import './profile-surface.css'
 import { createClient as createServerSupabase } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { isConsumerVisibleUsername } from '@/lib/profile-public-server'
