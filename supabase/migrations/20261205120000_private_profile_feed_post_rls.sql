@@ -13,14 +13,15 @@ as $$
   select exists (
     select 1
     from public.posts po
-    join public.profiles pr on pr.id = po.author_profile_id
+    left join public.profiles pr on pr.id = po.author_profile_id
     where po.id = p_post_id
       and (
         po.author_profile_id = auth.uid()
         or (
           po.status = 'active'
           and (
-            coalesce(pr.is_private, false) = false
+            po.author_profile_id is null
+            or coalesce(pr.is_private, false) = false
             or (
               auth.uid() is not null
               and exists (
