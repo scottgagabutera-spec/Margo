@@ -1,6 +1,6 @@
 'use client'
 
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { BackButton } from '@/components/back-button'
 import { MoreIcon } from '@/components/icons'
 import { ProfileAccountMenu } from '@/components/profile-account-menu'
@@ -13,6 +13,7 @@ export function ProfileShellHeader({
   accountMenuTriggerRef,
   onSignOut,
   onVisitorMenuOpen,
+  headerSocial,
 }: {
   isOwnProfile: boolean
   showStudio: boolean
@@ -21,6 +22,7 @@ export function ProfileShellHeader({
   accountMenuTriggerRef: RefObject<HTMLButtonElement | null>
   onSignOut: () => void
   onVisitorMenuOpen?: () => void
+  headerSocial?: ReactNode
 }) {
   return (
     <header className="margo-profile-shell-header" data-testid="profile-shell-header">
@@ -32,6 +34,9 @@ export function ProfileShellHeader({
         )}
       </div>
       <div className="margo-profile-shell-header__trailing">
+        {headerSocial ? (
+          <div className="margo-profile-shell-header__social">{headerSocial}</div>
+        ) : null}
         {isOwnProfile ? (
           <div className="margo-profile-shell-header__menu">
             <button

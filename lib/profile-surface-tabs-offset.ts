@@ -12,6 +12,8 @@ export type ProfileTabsOffsetInput = {
   hasMemoriesStrip?: boolean
   /** Include favorites chips + avatar row */
   hasFavorites?: boolean
+  /** Artist social icons live in header — omit standalone social row */
+  socialInHeader?: boolean
   safeAreaTopPx?: number
 }
 
@@ -34,14 +36,15 @@ export function estimateProfileTabsTopY(input: ProfileTabsOffsetInput): number {
   if (input.hasBio !== false) block(40)
   block(48)
   block(s.btnH)
-  if (input.preset === 'artist') block(s.socialTile)
+  const socialInHeader = input.socialInHeader !== false
+  if (input.preset === 'artist' && !socialInHeader) block(s.socialTile)
   if (input.hasSignature !== false) block(s.signatureStripH)
   if (input.preset === 'artist') {
-    block(14 + inner)
-    block(s.songTile + 36)
+    block(14 + 6)
+    block(s.songTile + 28)
   }
-  if (input.hasMemoriesStrip !== false) block(14 + inner + s.memoryCard)
-  if (input.hasFavorites !== false) block(s.chipH + inner + s.favoriteAvatar + 14)
+  if (input.hasMemoriesStrip !== false) block(14 + 6 + s.memoryCard)
+  if (input.hasFavorites !== false) block(14 + 6 + s.chipH + s.favoriteAvatar)
   y -= gap
   return Math.round(y)
 }

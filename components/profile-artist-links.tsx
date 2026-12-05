@@ -17,8 +17,9 @@ import { MargoSymbol } from '@/components/margo-symbol'
 import { ARTIST_LINK_FIELDS, type ArtistLinkKey } from '@/lib/artist-links'
 import type { ArtistApplicationLinks } from '@/lib/artist-music-group'
 import { UI_FONT } from '@/lib/fonts'
-import type { CSSProperties } from 'react'
-import type { ComponentType } from 'react'
+import { useMemo, useState, type CSSProperties, type ComponentType } from 'react'
+import { MargoMenuSheet } from '@/components/margo-menu-sheet'
+import { MoreIcon } from '@/components/icons'
 import type { MargoIconProps } from '@/components/icons/icon-props'
 
 const font = UI_FONT
@@ -50,7 +51,7 @@ export function ProfileArtistLinks({
   links: ArtistApplicationLinks | null | undefined
   /** @deprecated Use variant="compact" */
   compact?: boolean
-  variant?: 'default' | 'compact' | 'preview' | 'profile'
+  variant?: 'default' | 'compact' | 'preview' | 'profile' | 'header'
   /** When set, appends Margo symbol linking to the artist profile (compact/default only). */
   margoProfileUsername?: string | null
   onMargoProfileClick?: () => void
@@ -148,6 +149,16 @@ export function ProfileArtistLinks({
         ) : null}
       </div>
     )
+  }
+
+  if (resolvedVariant === 'header') {
+    const all = ARTIST_LINK_FIELDS.flatMap((field) => {
+      const href = links?.[field.key]
+      if (!href) return []
+      return [{ ...field, href }]
+    })
+    if (all.length === 0) return null
+    return <ProfileArtistHeaderRow items={all} />
   }
 
   if (resolvedVariant === 'profile') {
@@ -262,5 +273,63 @@ export function ProfileArtistLinks({
         ) : null}
       </div>
     </div>
+  )
+}
+
+const HEADER_ICON_MAX = 4
+
+function ProfileArtistHeaderRow({
+  items,
+}: {
+  items: Array<{ key: ArtistLinkKey; label: string; href: string }>
+}) {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const visible = useMemo(() => items.slice(0, HEADER_ICON_MAX), [items])
+  const overflow = useMemo(() => items.slice(HEADER_ICON_MAX), [items])
+
+  return (
+    <>
+      <div className="margo-profile-artist-header-icons">
+        {visible.map((item) => {
+          const Icon = ICONS[item.key]
+          return (
+            <a
+              key={item.key}
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={item.label}
+              className="margo-profile-artist-header-icons__link"
+            >
+              <Icon size={28} color="var(--text-secondary)" />
+            </a>
+          )
+        })}
+        {overflow.length > 0 ? (
+          <button
+            type="button"
+            className="margo-profile-artist-header-icons__more"
+            aria-label="More links"
+            onClick={() => setMoreOpen(true)}
+          >
+            <MoreIcon size={20} color="var(--text-secondary)" />
+          </button>
+        ) : null}
+      </div>
+      {overflow.length > 0 ? (
+        <MargoMenuSheet
+          variant="menu"
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          title="Links"
+          rows={overflow.map((item) => ({
+            id: item.key,
+            label: item.label,
+            href: item.href,
+            onSelect: () => {},
+          }))}
+        />
+      ) : null}
+    </>
   )
 }
