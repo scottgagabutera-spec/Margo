@@ -102,9 +102,25 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 **User-picked (PUBLIC, flexible Today):** Compose / line picker — any full line or adjacent paragraph; non-empty text; **no** minimum word count in picker (`components/compose-line-picker.tsx`, `app/compose/page.tsx`).
 
-**System-built (INTERNAL, validated Today):** Feed/Shorts/Discover board — ≥4 words (`MIN_MOMENT_WORDS`), vibe-tagged lines, ±1 line window (`lib/catalog-lyric-unit.ts`); optional curated moments stricter (`lib/moments/validate-curated-moments.logic.ts`); Promote generation uses separate OpenAI windows (`lib/promote/generate-catalog-moments.ts`).
+**System-built (INTERNAL, validated Today):** Feed/Shorts/Discover board — ≥4 words (`MIN_MOMENT_WORDS` in `lib/lyric-moments-board.ts`), vibe-tagged lines, ±1 line window (`lib/catalog-lyric-unit.ts`); optional curated moments stricter (`lib/moments/validate-curated-moments.logic.ts`); Promote generation uses separate OpenAI windows (`lib/promote/generate-catalog-moments.ts`).
 
 **Proposed (founder-aligned):** Keep **dual standard** — flexible user moments vs validated system moments; document in one spec. **Substring inside a line (Proposed):** Requires word-level timestamps — **Needs Scott's approval** (schema + UI).
+
+### Lyric presentation standard (feed Shorts — **Today**)
+
+**Module:** `lib/lyric-moment-presenter.ts` with profile `feedShorts` (`stageExport` reserved for Promote/export convergence).
+
+**Row rules (order):** Strip `♪` and collapse spaces (keep periods and case as written) → split on `\n` → on rows **>28** chars split after `.` `!` `?` when followed by space + capital (fragments **<10** chars merge into previous row) → at most **one** interior capital split per row (skip Title Case–heavy lines, both parts ≥10 chars, never before `I`) → parenthetical gloss and non-Latin→Latin pairs become **secondary** rows → cap **6** rows.
+
+**Sizing (one rule):** Horizontal pad **7cqw**; tier ceiling from primary character count (≤45 → **7.6cqw**, ≤90 → **6.6cqw**, else **6.0cqw**); shrink until every **primary** row fits **one line** on the measured card width, floor **5.4cqw**; only at floor, enable `text-wrap: balance` per row. Line-height **1.28**; secondary rows **74%**, italic, muted, **0.25em** gap after primary.
+
+**UI:** `components/feed-shorts-lyric.tsx` — one `<div>` per row; no pre-split balanced wrapping at estimated widths.
+
+**Tests:** `lib/lyric-moment-presenter.test.ts` (Dribble five-row sentence splits, Betrayal/Harvest two-row splits, Title Case guard, Hindi secondary, tier boundaries, six-row cap).
+
+**Planned:** Reuse presenter for Studio Promote preview and MP4 export (`presentLyricText` stack today) — not shipped yet; export path unchanged in this doc revision.
+
+**Studio copy hint (Today):** `components/studio/song-upload-form.tsx` — non-blocking tip when a lyric row is **>60** chars or has **≥2** sentence endings: “one short line per row looks best in Shorts.”
 
 ---
 
@@ -143,7 +159,7 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 | Topic | PUBLIC | INTERNAL |
 |-------|--------|----------|
-| Feed Shorts | Opt-in per song; separate from Promote | Env flag, 200-row cap, hash rotation |
+| Feed Shorts | Opt-in per song; separate from Promote | Env flag (default off), 200-row cap, hash rotation, shared lyric presenter |
 | Fairness | Comparable opportunity; filters/follows win | `owner_profile_id` caps, Gini alerts, 50% alert |
 | New artists | (When active) “Extra room for new voices” | 5–10% slot flag, activation thresholds |
 | Region | Optional country/languages you choose | No IP taste; no blend until approved |

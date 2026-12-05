@@ -7246,7 +7246,6 @@ html[data-margo-feed-shorts-active='1'] .margo-feed-shorts-slide__mute {
   right: max(12px, 3cqw);
 }
 html[data-margo-feed-shorts-active='1'] .margo-stories-dock {
-  right: max(12px, calc((100vw - min(var(--margo-shorts-frame-w, 358px), 420px)) / 2 + 10px));
   bottom: calc(var(--margo-tabbar-h, 80px) + env(safe-area-inset-bottom, 0px) + 112px);
 }
 
@@ -7731,6 +7730,18 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
 }
 
 /* Stories dock (mobile) replaces the top-of-feed tray. Desktop keeps the tray. */
+.margo-stories-dock {
+  position: fixed;
+  z-index: 70;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--margo-page-bottom, 0px) + max(12px, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
 @media (max-width: 639px) {
   .margo-stories-dock {
     display: flex !important;

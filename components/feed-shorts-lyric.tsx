@@ -5,15 +5,15 @@ import type { CSSProperties } from 'react'
 import { LYRIC_FONT } from '@/lib/fonts'
 import { buildCanvasTextMeasure } from '@/lib/moment-export/layout'
 import {
-  FEED_SHORTS_AUX_GAP_EM,
-  FEED_SHORTS_AUX_SCALE,
   FEED_SHORTS_LYRIC_LINE_HEIGHT,
   FEED_SHORTS_LYRIC_MIN_PX,
   FEED_SHORTS_LYRIC_PAD_CQW,
   FEED_SHORTS_LYRIC_VERTICAL_FRAC,
-  layoutFeedShortsLyricDisplayRows,
+  FEED_SHORTS_SECONDARY_GAP_EM,
+  FEED_SHORTS_SECONDARY_SCALE,
+  layoutFeedShortsLyricDisplay,
   type FeedShortsLyricDisplayRow,
-} from '@/lib/feed-shorts-lyric-layout'
+} from '@/lib/lyric-moment-presenter'
 
 type Props = {
   lyric: string
@@ -41,11 +41,14 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = f
       const card = host.closest('.margo-shorts-canvas') as HTMLElement | null
       const cardW = card?.getBoundingClientRect().width ?? host.getBoundingClientRect().width
       if (!cardW) return
-      const laid = layoutFeedShortsLyricDisplayRows(lyric, cardW, measure)
+      const laid = layoutFeedShortsLyricDisplay(lyric, cardW, measure)
       setRows(laid.rows)
       setMainSizeCqw(laid.mainSizeCqw)
       host.style.setProperty('--margo-shorts-lyric-main-cqw', `${laid.mainSizeCqw}cqw`)
-      host.style.setProperty('--margo-shorts-lyric-aux-cqw', `${laid.mainSizeCqw * FEED_SHORTS_AUX_SCALE}cqw`)
+      host.style.setProperty(
+        '--margo-shorts-lyric-secondary-cqw',
+        `${laid.mainSizeCqw * FEED_SHORTS_SECONDARY_SCALE}cqw`,
+      )
       const mainPx = Math.max(FEED_SHORTS_LYRIC_MIN_PX, (laid.mainSizeCqw / 100) * cardW)
       host.style.setProperty('--margo-shorts-lyric-main-px', `${mainPx}px`)
     }
@@ -83,41 +86,43 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = f
   const blockClass = [
     className ?? 'margo-feed-shorts-lyric',
     animateIn ? 'margo-feed-shorts-lyric--enter' : '',
-  ].filter(Boolean).join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div ref={hostRef} className={blockClass} style={style} aria-hidden={false}>
       {rows?.map((row, i) => {
         const prev = rows[i - 1]
-        const isAux = row.role === 'auxiliary'
+        const isSecondary = row.role === 'secondary'
         const marginTop =
-          isAux && prev && prev.role === 'primary' && prev.text !== '' && row.text !== ''
-            ? `${FEED_SHORTS_AUX_GAP_EM}em`
+          isSecondary && prev && prev.role === 'primary' && prev.text !== '' && row.text !== ''
+            ? `${FEED_SHORTS_SECONDARY_GAP_EM}em`
             : 0
         return (
-          <span
+          <div
             key={`${i}-${row.text}-${row.role}`}
-            className={row.balancedWrap ? 'margo-feed-shorts-lyric__balanced' : undefined}
+            className={row.balanceWrap ? 'margo-feed-shorts-lyric__balanced' : undefined}
             style={{
               display: 'block',
-              whiteSpace: row.balancedWrap ? 'normal' : 'pre-wrap',
+              whiteSpace: row.balanceWrap ? 'normal' : 'nowrap',
               marginTop,
-              fontSize: isAux
-                ? `max(${FEED_SHORTS_LYRIC_MIN_PX * FEED_SHORTS_AUX_SCALE}px, var(--margo-shorts-lyric-aux-cqw, ${mainSizeCqw * FEED_SHORTS_AUX_SCALE}cqw))`
+              fontSize: isSecondary
+                ? `max(${FEED_SHORTS_LYRIC_MIN_PX * FEED_SHORTS_SECONDARY_SCALE}px, var(--margo-shorts-lyric-secondary-cqw, ${mainSizeCqw * FEED_SHORTS_SECONDARY_SCALE}cqw))`
                 : undefined,
               lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT,
-              fontStyle: isAux ? 'italic' : 'normal',
+              fontStyle: isSecondary ? 'italic' : 'normal',
               fontWeight: 400,
-              color: isAux ? muted : ink,
-              opacity: isAux ? 0.82 : 1,
+              color: isSecondary ? muted : ink,
+              opacity: isSecondary ? 0.74 : 1,
             }}
           >
             {row.text || '\u00a0'}
-          </span>
+          </div>
         )
       })}
       {!rows ? (
-        <span style={{ whiteSpace: 'pre-line', lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT }}>{lyric}</span>
+        <div style={{ whiteSpace: 'pre-line', lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT }}>{lyric}</div>
       ) : null}
     </div>
   )
