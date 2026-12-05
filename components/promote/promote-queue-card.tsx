@@ -11,9 +11,8 @@ import {
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { MomentExportCustomizeBar } from '@/components/moment-export-customize-bar'
 import { MomentExportPreviewFrame } from '@/components/moment-export-preview-frame'
-import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
-import { getAudioEngineState, playSnippet, toggleMute } from '@/lib/audio-engine'
-import { useAudioEngine } from '@/hooks/useAudioEngine'
+import { TYPE, UI_FONT } from '@/lib/fonts'
+import { playPromotePreviewSnippet } from '@/lib/promote/promote-preview-playback'
 import { validatePromoteMomentAudio } from '@/lib/promote/moment-audio-ready'
 import { useSnippetPlaybackUi } from '@/hooks/useAudioEngine'
 import { useSongAtmosphere } from '@/hooks/useSongAtmosphere'
@@ -21,7 +20,9 @@ import { livingAtmosphereOrNull } from '@/lib/atmosphere'
 import { buildPromoteQueueMoment } from '@/lib/promote/build-queue-moment'
 import { publishQueueMomentVideo } from '@/lib/promote/publish-client'
 import { clearMomentVideoCache } from '@/lib/moment-export/video/moment-video-cache'
-import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
+import { PromoteQueuePlatformPicker, PLATFORM_ROW_MIN_HEIGHT_PX } from '@/components/promote/promote-queue-platform-picker'
+import { MargoCtaButton } from '@/components/margo-cta-button'
+import { DEPTH_PAGE } from '@/lib/depth-page-brand'
 import {
   PromotePublishPrivacySection,
   promotePublishPrivacyDefaults,
@@ -37,9 +38,8 @@ import type { MomentShapeId } from '@/lib/moment/types'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 
 const font = UI_FONT
-const lyricFont = LYRIC_FONT
 /** Reserved footer column — platform skeleton + status + single action slot. */
-const PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX = 380
+const PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX = 360
 const PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX = 52
 
 function asStageTheme(id: string | null | undefined): StageCardThemeId {
@@ -179,22 +179,24 @@ export function PromoteQueueCard({
     })
   }, [buildPreviewRow, resolvedSongId, audioUrl, resolvedStart, resolvedEnd])
 
-  const canPlayInline = !!audioUrl && resolvedStart != null && resolvedEnd != null
-  const playbackSongId = resolvedSongId || item.id
+  const canPlayInline = !!audioUrl?.trim()
+    && !!resolvedSongId
+    && resolvedStart != null
+    && resolvedEnd != null
+    && resolvedEnd > resolvedStart
+  const playbackSongId = resolvedSongId
   const { playing, buffering } = useSnippetPlaybackUi(
     canPlayInline ? playbackSongId : null,
     canPlayInline ? item.lyricText : null,
   )
-  const { muted } = useAudioEngine()
   const audioReady = useMemo(
     () => validatePromoteMomentAudio(previewMoment),
     [previewMoment],
   )
 
   const startPreviewPlayback = useCallback(() => {
-    if (!canPlayInline || !audioUrl || resolvedStart == null || resolvedEnd == null) return
-    if (getAudioEngineState().muted) toggleMute()
-    void playSnippet({
+    if (!canPlayInline || !audioUrl || !playbackSongId || resolvedStart == null || resolvedEnd == null) return
+    playPromotePreviewSnippet({
       songId: playbackSongId,
       audioUrl,
       title: item.songTitle,
@@ -422,9 +424,9 @@ export function PromoteQueueCard({
       style={{
         background: 'var(--surface)',
         border: '1px solid var(--border)',
-        borderRadius: '16px',
-        padding: '20px',
-        marginBottom: '20px',
+        borderRadius: DEPTH_PAGE.radiusCard,
+        padding: DEPTH_PAGE.padX,
+        marginBottom: DEPTH_PAGE.sectionGap,
         scrollMarginTop: 'calc(var(--nav-height, 72px) + 12px)',
       }}
     >
@@ -432,97 +434,45 @@ export function PromoteQueueCard({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '12px',
-        marginBottom: '8px',
+        gap: 12,
+        marginBottom: 10,
       }}>
-        <div style={{ fontFamily: font, fontSize: TYPE.label, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-          {isPublished ? 'published' : status.replace('_', ' ')}
+        <div style={{
+          fontFamily: 'var(--font-sora), sans-serif',
+          fontSize: TYPE.body,
+          fontWeight: 600,
+          color: 'var(--text-secondary)',
+          textTransform: 'none',
+        }}>
+          {isPublished ? 'Published' : status.replace(/_/g, ' ')}
         </div>
         {localStatus !== 'publishing' && !busy?.includes('Rendering') && (
-          <button
-            type="button"
-            onClick={() => void dismissFromQueue()}
-            disabled={!!busy || publishInFlightRef.current}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              fontFamily: font,
-              fontSize: '0.75rem',
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              cursor: busy ? 'wait' : 'pointer',
-              padding: '4px 0',
-              flexShrink: 0,
+          <MargoCtaButton
+            variant="outline"
+            onClick={() => {
+              if (busy || publishInFlightRef.current) return
+              void dismissFromQueue()
             }}
+            style={{ flexShrink: 0, opacity: busy || publishInFlightRef.current ? 0.5 : 1 }}
           >
             Remove
-          </button>
+          </MargoCtaButton>
         )}
       </div>
-      <div style={{ fontFamily: font, fontSize: TYPE.song, fontWeight: 600, color: 'var(--text)', marginBottom: '8px' }}>
+      <p style={{
+        fontFamily: font,
+        fontSize: TYPE.secondary,
+        fontWeight: 600,
+        color: 'var(--text)',
+        margin: '0 0 10px',
+      }}>
         {item.songTitle}
-      </div>
-      <div style={{ fontFamily: lyricFont, fontStyle: 'normal', fontSize: TYPE.lyric, color: 'var(--text)', marginBottom: '12px', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
-        {item.lyricText}
-      </div>
+        {item.artistName ? (
+          <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {item.artistName}</span>
+        ) : null}
+      </p>
 
-      {previewMoment.vibeLabel && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-          <span style={{
-            fontFamily: font,
-            fontSize: TYPE.label,
-            fontWeight: 600,
-            letterSpacing: '0.16em',
-            textTransform: 'uppercase',
-            color: 'var(--text-muted)',
-          }}>
-            Mood
-          </span>
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            minHeight: '22px',
-            padding: '0 10px',
-            borderRadius: '50px',
-            border: '1px solid var(--gold-border)',
-            background: 'var(--gold-faint)',
-            fontFamily: font,
-            fontSize: TYPE.label,
-            fontWeight: 700,
-            letterSpacing: '0.4px',
-            textTransform: 'uppercase',
-            color: 'var(--gold)',
-          }}>
-            {previewMoment.vibeLabel}
-          </span>
-        </div>
-      )}
-
-      <div style={{ maxWidth: 280, margin: '0 auto 16px' }}>
-        {canPlayInline && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
-            <button
-              type="button"
-              onClick={() => toggleMute()}
-              style={{
-                fontFamily: font,
-                fontSize: TYPE.label,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                padding: '8px 12px',
-                minHeight: '44px',
-                borderRadius: '999px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface-2)',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              {muted ? 'Unmute preview' : 'Mute preview'}
-            </button>
-          </div>
-        )}
+      <div style={{ maxWidth: 280, margin: '0 auto 12px' }}>
         <MomentExportPreviewFrame shapeId={shapeId}>
           <StageMomentCard
             lyric={previewMoment.lines[0]?.lyric || ''}
@@ -530,6 +480,8 @@ export function PromoteQueueCard({
             artistName={previewMoment.lines[0]?.artistName || ''}
             artwork={previewMoment.lines[0]?.artworkUrl}
             vibeLabel={previewMoment.vibeLabel}
+            hideVibeChrome
+            previewVibeChip
             cardThemeId={themeId}
             atmosphereId={atmosphereId}
             shapeId={shapeId}
@@ -540,6 +492,17 @@ export function PromoteQueueCard({
             effectOwnsFill
           />
         </MomentExportPreviewFrame>
+        {!canPlayInline && !audioReady.ok && (
+          <p style={{
+            fontFamily: font,
+            fontSize: TYPE.label,
+            color: 'var(--text-muted)',
+            margin: '8px 0 0',
+            textAlign: 'center',
+          }}>
+            {audioReady.message}
+          </p>
+        )}
       </div>
 
       {canEdit && (
@@ -553,13 +516,13 @@ export function PromoteQueueCard({
           }}
           shapeId={shapeId}
           onShapeChange={setShapeId}
-          style={{ marginBottom: '16px' }}
+          style={{ marginBottom: 10 }}
         />
       )}
 
       <div
         style={{
-          marginTop: 12,
+          marginTop: 8,
           minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
           display: 'flex',
           flexDirection: 'column',
@@ -622,7 +585,7 @@ export function PromoteQueueCard({
             }}>
               Platforms
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 300 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 5 * PLATFORM_ROW_MIN_HEIGHT_PX }}>
               {item.targets.map((target) => {
                 const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
                 const statusLabel = target.status.replace('_', ' ')

@@ -143,12 +143,29 @@ function StudioPromotePageInner() {
         }
       }
       for (const item of items) {
-        if (!item.sourcePostId && item.sourceSongId) {
+        const songId = item.sourceSongId ?? null
+        const fallbackAudio = songId ? audioBySong.get(songId) ?? null : null
+        const snippetStart = item.snippetStartSec
+        const snippetEnd = item.snippetEndSec
+        if (item.sourcePostId) {
+          const postKey = item.sourcePostId
+          const entry = map[postKey] ?? {
+            songId,
+            audioUrl: fallbackAudio,
+            snippetStart,
+            snippetEnd,
+          }
+          if (!entry.audioUrl && fallbackAudio) entry.audioUrl = fallbackAudio
+          if (entry.snippetStart == null && snippetStart != null) entry.snippetStart = snippetStart
+          if (entry.snippetEnd == null && snippetEnd != null) entry.snippetEnd = snippetEnd
+          if (!entry.songId && songId) entry.songId = songId
+          map[postKey] = entry
+        } else if (songId) {
           map[item.id] = {
-            songId: item.sourceSongId,
-            audioUrl: audioBySong.get(item.sourceSongId) ?? null,
-            snippetStart: item.snippetStartSec,
-            snippetEnd: item.snippetEndSec,
+            songId,
+            audioUrl: fallbackAudio,
+            snippetStart,
+            snippetEnd,
           }
         }
       }
@@ -230,7 +247,7 @@ function StudioPromotePageInner() {
         Review size, color, effect, and platforms, then Approve and Publish.
       </p>
       <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', marginBottom: '8px' }}>
-        Pending and rejected candidates are removed after 4 hours. Published and failed posts hide from this list after 24 hours.
+        Pending, rejected, published, and failed items leave this list after 2 hours.
       </p>
       <Link href="/settings" style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', textDecoration: 'none' }}>
         Connected accounts & preferences

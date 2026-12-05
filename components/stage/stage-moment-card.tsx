@@ -170,7 +170,7 @@ export function StageMomentCard({
   const showAtmosphere =
     isLivingAtmosphere(atmosphereId) && (effectOwnsFill || stableShortsPaint)
   const showVibeFooter = !hideVibeChrome && !isShorts && !!vibeLabel
-  const showPreviewVibeChip = previewVibeChip && !!vibeLabel?.trim() && !!onVibeChipClick
+  const showPreviewVibeChip = previewVibeChip && !!vibeLabel?.trim()
 
   const layout = useStageCardLayout({
     lyric,
@@ -480,15 +480,25 @@ export function StageMomentCard({
               ) : null}
               </div>
               {showPreviewVibeChip ? (
-                <button
-                  type="button"
-                  className="margo-preview-vibe-chip"
-                  style={{ fontFamily: UI_FONT }}
-                  aria-label={`Vibe: ${vibeLabel}. Open vibe picker.`}
-                  onClick={onVibeChipClick}
-                >
-                  {vibeLabel}
-                </button>
+                onVibeChipClick ? (
+                  <button
+                    type="button"
+                    className="margo-preview-vibe-chip"
+                    style={{ fontFamily: UI_FONT }}
+                    aria-label={`Vibe: ${vibeLabel}. Open vibe picker.`}
+                    onClick={onVibeChipClick}
+                  >
+                    {vibeLabel}
+                  </button>
+                ) : (
+                  <span
+                    className="margo-preview-vibe-chip"
+                    style={{ fontFamily: UI_FONT, cursor: 'default' }}
+                    aria-label={`Mood: ${vibeLabel}`}
+                  >
+                    {sentenceCaseLabel(vibeLabel || '')}
+                  </span>
+                )
               ) : null}
             </div>
           ) : null}

@@ -108,7 +108,7 @@ export default function StudioPage() {
   const [songActionIds, setSongActionIds] = useState<Set<string>>(() => new Set())
   const [bulkActionLock, setBulkActionLock] = useState(false)
   const [deleteSubmittingId, setDeleteSubmittingId] = useState<string | null>(null)
-  const overflowTriggerRef = useRef<HTMLButtonElement>(null)
+  const overflowTriggerRef = useRef<HTMLElement | null>(null)
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressFired = useRef(false)
@@ -385,8 +385,9 @@ export default function StudioPage() {
     setSelectedIds(new Set([song.id]))
   }
 
-  const onCardPointerDown = (song: StudioSong) => {
+  const onCardPointerDown = (song: StudioSong, anchor: HTMLElement) => {
     if (selectMode) return
+    overflowTriggerRef.current = anchor
     longPressFired.current = false
     clearLongPressTimer()
     longPressTimer.current = setTimeout(() => {
@@ -695,12 +696,13 @@ export default function StudioPage() {
                       setEditingSongId(song.id)
                       setShowUpload(true)
                     }}
-                    onPointerDown={() => onCardPointerDown(song)}
+                    onPointerDown={(e) => onCardPointerDown(song, e.currentTarget)}
                     onPointerUp={onCardPointerUp}
                     onPointerLeave={onCardPointerUp}
                     onPointerCancel={onCardPointerUp}
                     onContextMenu={(e) => {
                       e.preventDefault()
+                      overflowTriggerRef.current = e.currentTarget
                       setOverflowSong(song)
                     }}
                     aria-label={selectMode ? `Select ${song.title}` : `Edit ${song.title}`}

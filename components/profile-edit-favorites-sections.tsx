@@ -141,12 +141,7 @@ function SectionSearch({
   }, [search.setQuery])
 
   return (
-    <div
-      onFocusCapture={() => setActive(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setActive(false)
-      }}
-    >
+    <div onFocusCapture={() => setActive(true)}>
       <div className="margo-profile-favorites-inline-search__field">
         <MargoSearchInput
           value={search.query}

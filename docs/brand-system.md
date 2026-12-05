@@ -152,4 +152,4 @@ Shared tokens: `lib/depth-page-brand.ts` (same **20/16/14/13/11** scale, **16px*
 | Groups | `depthRowGroup` — bordered **12px** radius, tight vertical padding (no 24px card slabs) |
 | Confirms | `MargoMenuSheet` `variant="confirm"` (discard, delete) |
 
-Promote queue candidates expire after **4 hours** (`PROMOTE_CANDIDATE_EXPIRY_MS` in `lib/promote/types.ts`).
+Promote queue candidates and resolved posts (published / failed / rejected) leave the Studio list after **2 hours** (`PROMOTE_CANDIDATE_EXPIRY_MS`, `PROMOTE_RESOLVED_RETENTION_MS` in `lib/promote/types.ts`).

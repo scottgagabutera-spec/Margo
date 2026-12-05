@@ -288,7 +288,8 @@ export function warmFeedPostsPrefetch(opts?: { force?: boolean }): Promise<Post[
     })
     .catch((err) => {
       postsPrefetchCache.inflight = null
-      throw err
+      console.warn('[prefetch] warmFeedPostsPrefetch failed', err)
+      return [] as Post[]
     })
   postsPrefetchCache.inflight = p
   return p

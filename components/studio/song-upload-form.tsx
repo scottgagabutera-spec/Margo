@@ -150,8 +150,8 @@ const STAGE_LABEL: Record<Stage, string> = {
   'uploading-audio': 'Uploading audio…',
   'uploading-artwork': 'Uploading artwork…',
   'saving-song': 'Saving song…',
-  transcribing: 'Reading lyrics with Whisper AI. This can take a minute…',
-  tagging: 'Tagging vibes with AI…',
+  transcribing: 'Syncing lyrics from your audio…',
+  tagging: 'Tagging line moods…',
   publishing: 'Publishing…',
   done: 'Live on Margo.',
   error: '',
@@ -1041,7 +1041,7 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
           />
           <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.5 }}>
             Editing a line keeps its timing. New lines append; removed trailing lines are dropped.
-            Replacing audio or regenerating lyrics rebuilds this list from Whisper.
+            Replacing audio or regenerating lyrics rebuilds this lyric list.
           </p>
         </div>
       )}
@@ -1089,15 +1089,15 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
             <label style={labelStyle}>Key Lyrics Hint (optional)</label>
             <input
               value={lyricsHint} onChange={e => setLyricsHint(e.target.value)}
-              placeholder="Paste hook or chorus. Helps Whisper get words right"
+              placeholder="Paste a hook or chorus to improve lyric accuracy"
               style={inputStyle} disabled={busy}
             />
           </div>
         </div>
         <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '10px', lineHeight: 1.5 }}>
           {isEdit
-            ? 'Whisper reads the audio already on this song. You do not need to upload it again. Zulu, Xhosa, Kinyarwanda, and Igbo have no Whisper language code. Margo auto-detects them and uses your lyric hint.'
-            : 'Whisper AI reads the audio and tags every line with a vibe automatically once you publish.'}
+            ? 'Lyrics are read from the audio already on this song. Zulu, Xhosa, Kinyarwanda, and Igbo use auto-detect with your lyric hint.'
+            : 'Lyrics are read from your audio and each line gets a mood when you publish.'}
         </p>
         {isEdit && (existingAudioUrl || audioFile) && (
           <button

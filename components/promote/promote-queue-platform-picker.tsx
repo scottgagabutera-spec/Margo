@@ -17,15 +17,20 @@ import {
   YouTubeIcon,
   type MargoIconProps,
 } from '@/components/icons'
+import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 import { TYPE, UI_FONT } from '@/lib/fonts'
+import {
+  PROMOTE_PLATFORM_ORDER,
+  getPromotePlatformDef,
+} from '@/lib/promote/platforms'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform } from '@/lib/promote/types'
 
 const font = UI_FONT
 
-const PLATFORM_SKELETON_ROWS = 5
-const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+export const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+export const PLATFORM_SKELETON_ROWS = PROMOTE_PLATFORM_ORDER.length
 
 const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
   youtube: YouTubeIcon,
@@ -96,6 +101,12 @@ export function PromoteQueuePlatformPicker({
 
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
+  const rowsById = useMemo(() => {
+    const map = new Map<PromotePlatform, QueueItemPlatformRow>()
+    for (const row of platforms) map.set(row.id, row)
+    return map
+  }, [platforms])
+
   function togglePlatform(platform: QueueItemPlatformRow) {
     if (platform.state !== 'selectable' && platform.state !== 'already_published') return
     const next = new Set(selectedSet)
@@ -104,32 +115,83 @@ export function PromoteQueuePlatformPicker({
     onSelectedChange([...next])
   }
 
-  if (loading) {
-    return (
-      <div
-        style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: PLATFORM_SKELETON_ROWS * PLATFORM_ROW_MIN_HEIGHT_PX }}
-        aria-busy
-        aria-label="Loading platforms"
-      >
-        {Array.from({ length: PLATFORM_SKELETON_ROWS }, (_, i) => (
-          <div
-            key={i}
-            style={{
-              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-              borderRadius: 12,
-              border: '1px solid var(--border)',
-              background: 'rgba(255,255,255,0.03)',
-            }}
-          />
-        ))}
-      </div>
-    )
-  }
+  const listMinHeight = PLATFORM_SKELETON_ROWS * PLATFORM_ROW_MIN_HEIGHT_PX
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      {platforms.map((platform) => {
-        const Icon = PLATFORM_ICONS[platform.id]
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        minHeight: listMinHeight,
+      }}
+      aria-busy={loading}
+    >
+      {PROMOTE_PLATFORM_ORDER.map((platformId) => {
+        const Icon = PLATFORM_ICONS[platformId]
+        const def = getPromotePlatformDef(platformId)
+        const label = def?.label ?? platformId
+        const platform = rowsById.get(platformId)
+        const rowLoading = loading && !platform
+
+        if (rowLoading) {
+          return (
+            <div
+              key={platformId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '8px 10px',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                background: 'rgba(255,255,255,0.02)',
+              }}
+              aria-label={`Loading ${label}`}
+            >
+              <MargoInlineSpinner size={16} />
+              <span style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+              }}>
+                {label}
+              </span>
+            </div>
+          )
+        }
+
+        if (!platform) {
+          return (
+            <div
+              key={platformId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '8px 10px',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                background: 'rgba(255,255,255,0.02)',
+                opacity: 0.45,
+              }}
+            >
+              <Icon size={18} color="var(--text-muted)" />
+              <span style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+              }}>
+                {label}
+              </span>
+            </div>
+          )
+        }
+
         const isChecked = selectedSet.has(platform.id)
         const checkboxDisabled = disabled
           || platform.state === 'coming_soon'
@@ -156,7 +218,7 @@ export function PromoteQueuePlatformPicker({
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              minHeight: 'var(--margo-touch-min)',
+              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
               padding: '8px 10px',
               borderRadius: '12px',
               border: isChecked ? '1px solid var(--gold-border)' : '1px solid var(--border)',
@@ -187,7 +249,7 @@ export function PromoteQueuePlatformPicker({
                 <span style={{
                   display: 'block',
                   fontFamily: font,
-                  fontSize: '0.75rem',
+                  fontSize: TYPE.label,
                   color: 'var(--text-muted)',
                   lineHeight: 1.3,
                   marginTop: '2px',

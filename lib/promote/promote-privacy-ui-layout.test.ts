@@ -19,4 +19,8 @@ test('promote queue card mounts privacy section with reserved height', async () 
     'utf8',
   )
   assert.match(picker, /PLATFORM_SKELETON_ROWS/)
+  assert.match(picker, /PROMOTE_PLATFORM_ORDER/)
+  const types = await readFile(new URL('../../lib/promote/types.ts', import.meta.url), 'utf8')
+  assert.match(types, /PROMOTE_CANDIDATE_EXPIRY_MS = 2 \* 60 \* 60 \* 1000/)
+  assert.match(types, /PROMOTE_RESOLVED_RETENTION_MS = 2 \* 60 \* 60 \* 1000/)
 })

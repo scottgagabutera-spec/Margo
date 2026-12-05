@@ -193,6 +193,7 @@ export function ProfileFavoritesSearchResults({
     <div
       className="margo-profile-favorites-inline-search__dropdown"
       style={{ maxHeight: DROPDOWN_MAX_PX }}
+      onMouseDown={(e) => e.preventDefault()}
     >
       <ProfileFavoritesSearchPanel
         open
