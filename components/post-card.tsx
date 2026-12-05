@@ -34,7 +34,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useIdentity } from '@/hooks/useIdentity'
 import { UI_FONT, FEED_TYPE } from '@/lib/fonts'
 import { getVibeTheme, vibeThemeStyleVars } from '@/lib/vibe-theme'
-import { FEED_CARD_LYRIC_ROW_CLASS } from '@/lib/post-card-lyric-class'
+import { FEED_CARD_LYRIC_CLASS } from '@/lib/post-card-lyric-class'
 import { FEED_HUE_GLYPH } from '@/lib/feed-vibe-map'
 import { FeedVibeGlyph } from '@/components/feed-vibe-glyph'
 import { PostCardLyricSection, PostCardSongSection } from '@/components/post-card-feed-layout'
@@ -743,8 +743,13 @@ export function PostCard({
           minHeight: 'var(--margo-touch-min)',
         }}
       >
-        <p className={FEED_CARD_LYRIC_ROW_CLASS}>
-          {post.text || 'Untitled lyric'}
+        <p
+          className={FEED_CARD_LYRIC_CLASS}
+          style={{ whiteSpace: 'pre-line' }}
+        >
+          {lines.length > 0
+            ? lines.map((l) => l.text.trim()).filter(Boolean).join('\n')
+            : (post.text || 'Untitled lyric')}
         </p>
         {(post.knowledge?.song || post.knowledge?.artist) ? (
           <div style={{ marginTop: '4px' }}>

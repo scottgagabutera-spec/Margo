@@ -65,6 +65,7 @@ export function LyricMomentCard({
         boxSizing: 'border-box',
         height: '100%',
         minHeight: isCompactCard ? '168px' : undefined,
+        maxHeight: isCompactCard ? '200px' : undefined,
         position: 'relative',
         isolation: 'isolate',
       }}
@@ -109,12 +110,12 @@ export function LyricMomentCard({
       </div>
       <p style={{
         fontFamily: 'var(--font-lora), serif', fontStyle: 'normal',
-        fontSize: isCompactCard ? '14px' : '0.88rem',
-        color: 'var(--text)', lineHeight: isDiscover ? 1.35 : 1.5, margin: 0, whiteSpace: 'pre-line',
+        fontSize: isCompactCard ? '13px' : '0.88rem',
+        color: 'var(--text)', lineHeight: isCompactCard ? 1.35 : 1.5, margin: 0, whiteSpace: 'pre-line',
         display: '-webkit-box',
-        WebkitLineClamp: isCompactCard ? 3 : 4,
+        WebkitLineClamp: isCompactCard ? 4 : 4,
         WebkitBoxOrient: 'vertical', overflow: 'hidden',
-        minHeight: isCompactCard ? 'calc(14px * 1.35 * 3)' : '4.2em',
+        minHeight: isCompactCard ? undefined : '4.2em',
       }}>&ldquo;{lineText}&rdquo;</p>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
         <div style={{ minWidth: 0 }}>
@@ -126,9 +127,18 @@ export function LyricMomentCard({
             textTransform: 'none',
             letterSpacing: 0,
             margin: 0,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
+            ...(isCompactCard
+              ? {
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical' as const,
+                overflow: 'hidden',
+              }
+              : {
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }),
           }}>
             {moment.songTitle}{isPlaying && isCompactCard ? ' · Playing' : ''}
           </p>

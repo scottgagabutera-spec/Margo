@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PrimaryTabId } from '@/lib/primary-tab-paint'
+import { isOwnProfileDepthPath } from '@/lib/margo-you-tab-depth'
 
 const MAX_DEPTH_PANES = 5
 const DEPTH_DEPTH_KEY = 'margo-tab-depth-stack'
@@ -34,18 +35,27 @@ export function isTabDepthKeepalivePath(path: string | null | undefined): boolea
   return false
 }
 
-export function primaryTabForDepthPath(path: string): PrimaryTabId | null {
+export { isOwnProfileDepthPath } from '@/lib/margo-you-tab-depth'
+
+export function primaryTabForDepthPath(
+  path: string,
+  ownProfileHref?: string | null,
+): PrimaryTabId | null {
   const p = path.split('?')[0]
   if (DISCOVER_INNER.has(p) || p === '/discover') return 'discover'
-  if (p.startsWith('/profile/')) return 'you'
+  if (isOwnProfileDepthPath(p, ownProfileHref)) return 'you'
   if (p === '/messages' || p.startsWith('/messages/') || p === '/notifications') return 'feed'
   return null
 }
 
-export function captureTabDepthKeepalive(path: string, node: ReactNode) {
+export function captureTabDepthKeepalive(
+  path: string,
+  node: ReactNode,
+  ownProfileHref?: string | null,
+) {
   const key = pathKey(path)
   if (!isTabDepthKeepalivePath(key)) return
-  const primaryTab = primaryTabForDepthPath(key)
+  const primaryTab = primaryTabForDepthPath(key, ownProfileHref)
   if (!primaryTab) return
   depthPanes.delete(key)
   depthPanes.set(key, { path: key, primaryTab, node, at: Date.now() })
