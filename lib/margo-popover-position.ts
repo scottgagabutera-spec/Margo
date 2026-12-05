@@ -1,4 +1,6 @@
-/** Anchored action menu — right edge aligned to trigger, viewport aware. */
+/** Anchored action menu — viewport aware (below trigger or beside studio ⋯). */
+
+export type MargoPopoverPlacement = 'below' | 'beside'
 
 export function computeMargoPopoverPosition(input: {
   triggerRect: DOMRect
@@ -10,6 +12,9 @@ export function computeMargoPopoverPosition(input: {
   viewportOffsetLeft?: number
   edgePad?: number
   gap?: number
+  placement?: MargoPopoverPlacement
+  /** Below placement: align menu start to trigger left instead of right-align. */
+  anchorStart?: boolean
 }): { top: number; left: number; openUp: boolean } {
   const edgePad = input.edgePad ?? 12
   const gap = input.gap ?? 6
@@ -17,6 +22,25 @@ export function computeMargoPopoverPosition(input: {
   const vBottom = input.viewportBottom ?? (typeof window !== 'undefined' ? window.innerHeight : 800)
   const vWidth = input.viewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 390)
   const offsetLeft = input.viewportOffsetLeft ?? 0
+  const placement = input.placement ?? 'below'
+
+  if (placement === 'beside') {
+    let left = input.triggerRect.right + gap
+    if (left + input.menuWidth > offsetLeft + vWidth - edgePad) {
+      left = input.triggerRect.left - gap - input.menuWidth
+    }
+    if (left < edgePad + offsetLeft) {
+      left = edgePad + offsetLeft
+    }
+    let top = input.triggerRect.top
+    if (top + input.menuHeight > vBottom - edgePad) {
+      top = Math.max(vTop + edgePad, input.triggerRect.bottom - input.menuHeight)
+    }
+    if (top < vTop + edgePad) {
+      top = vTop + edgePad
+    }
+    return { top, left, openUp: false }
+  }
 
   const spaceBelow = vBottom - input.triggerRect.bottom - edgePad
   const spaceAbove = input.triggerRect.top - vTop - edgePad
@@ -25,10 +49,15 @@ export function computeMargoPopoverPosition(input: {
   const top = openUp
     ? input.triggerRect.top - gap - input.menuHeight
     : input.triggerRect.bottom + gap
-  const leftRaw = input.triggerRect.right - input.menuWidth
-  const left = Math.min(
-    Math.max(edgePad + offsetLeft, leftRaw + offsetLeft),
-    Math.max(edgePad + offsetLeft, offsetLeft + vWidth - input.menuWidth - edgePad),
-  )
+  let left = input.anchorStart
+    ? input.triggerRect.left
+    : input.triggerRect.right - input.menuWidth
+  left += offsetLeft
+  if (left + input.menuWidth > offsetLeft + vWidth - edgePad) {
+    left = offsetLeft + vWidth - input.menuWidth - edgePad
+  }
+  if (left < edgePad + offsetLeft) {
+    left = edgePad + offsetLeft
+  }
   return { top, left, openUp }
 }

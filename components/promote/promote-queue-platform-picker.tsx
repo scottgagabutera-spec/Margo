@@ -51,6 +51,7 @@ interface PromoteQueuePlatformPickerProps {
   queueId: string
   shapeId: MomentShapeId
   disabled?: boolean
+  rowBusy?: boolean
   selected: PromotePlatform[]
   onSelectedChange: (platforms: PromotePlatform[]) => void
   onPlatformsLoaded?: (payload: {
@@ -63,6 +64,7 @@ export function PromoteQueuePlatformPicker({
   queueId,
   shapeId,
   disabled = false,
+  rowBusy = false,
   selected,
   onSelectedChange,
   onPlatformsLoaded,
@@ -235,8 +237,10 @@ export function PromoteQueuePlatformPicker({
               style={{ width: 16, height: 16, flexShrink: 0 }}
             />
             <Icon size={18} color={isChecked ? 'var(--gold)' : 'var(--text-secondary)'} />
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{
+                flex: 1,
+                minWidth: 0,
                 display: 'block',
                 fontFamily: font,
                 fontSize: TYPE.secondary,
@@ -245,6 +249,7 @@ export function PromoteQueuePlatformPicker({
               }}>
                 {platform.label}
               </span>
+              {rowBusy ? <MargoInlineSpinner size={14} /> : null}
               {statusLine && (
                 <span style={{
                   display: 'block',

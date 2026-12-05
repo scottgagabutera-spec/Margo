@@ -2903,6 +2903,18 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   background: var(--surface);
   animation: margo-menu-popover-in 160ms var(--ease-out);
 }
+.margo-menu-sheet-root--popover-compact .margo-menu-sheet__panel {
+  min-width: 0;
+  max-width: 200px;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+.margo-menu-sheet-root--popover-compact .margo-menu-sheet__row {
+  min-height: 34px;
+  height: auto;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
 .margo-menu-sheet__sep {
   height: 1px;
   margin: 4px 12px;

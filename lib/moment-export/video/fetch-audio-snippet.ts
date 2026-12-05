@@ -41,15 +41,42 @@ async function fetchAudioArrayBuffer(
   startSec: number,
   endSec: number,
   signal?: AbortSignal,
+  sourceUrl?: string,
 ): Promise<ArrayBuffer> {
   const decodeStartSec = Math.max(0, startSec - AUDIO_FETCH_PAD_SEC)
   const rangeStart = Math.max(0, Math.floor(decodeStartSec * RANGE_BYTES_PER_SEC))
   const rangeEnd = Math.ceil((endSec + AUDIO_FETCH_PAD_SEC) * RANGE_BYTES_PER_SEC)
   const rangeHeader = `bytes=${rangeStart}-${rangeEnd}`
+  const { logPromoteAudioFetch } = await import('@/lib/moment-export/video/resolve-export-media-url')
+
   let res = await fetch(fetchUrl, { signal, headers: { Range: rangeHeader } })
-  if (res.status === 416) {
+  logPromoteAudioFetch({
+    phase: 'export-decode',
+    sourceUrl: sourceUrl || fetchUrl,
+    fetchUrl,
+    status: res.status,
+    detail: 'range',
+  })
+  if (res.status === 416 || res.status === 502 || (!res.ok && res.status !== 206)) {
     const widerEnd = Math.ceil((endSec + 4) * RANGE_BYTES_PER_SEC)
     res = await fetch(fetchUrl, { signal, headers: { Range: `bytes=0-${widerEnd}` } })
+    logPromoteAudioFetch({
+      phase: 'export-decode',
+      sourceUrl: sourceUrl || fetchUrl,
+      fetchUrl,
+      status: res.status,
+      detail: 'range-wider',
+    })
+  }
+  if (!res.ok && res.status !== 206) {
+    res = await fetch(fetchUrl, { signal })
+    logPromoteAudioFetch({
+      phase: 'export-decode',
+      sourceUrl: sourceUrl || fetchUrl,
+      fetchUrl,
+      status: res.status,
+      detail: 'full-fallback',
+    })
   }
   if (!res.ok && res.status !== 206) {
     throw new Error(`Could not load audio for video export (${res.status})`)
@@ -68,7 +95,7 @@ export async function fetchAndDecodeAudioSnippet(
   const decodeStartSec = Math.max(0, startSec - AUDIO_FETCH_PAD_SEC)
   let raw: ArrayBuffer
   try {
-    raw = await fetchAudioArrayBuffer(fetchUrl, startSec, endSec, signal)
+    raw = await fetchAudioArrayBuffer(fetchUrl, startSec, endSec, signal, audioUrl)
   } catch (err) {
     const msg = (err as Error)?.message || 'Network error'
     throw new Error(`Could not load audio for video export (${msg})`)

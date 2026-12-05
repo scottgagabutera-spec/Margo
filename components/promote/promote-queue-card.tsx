@@ -10,9 +10,10 @@ import {
 } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { MomentExportCustomizeBar } from '@/components/moment-export-customize-bar'
-import { MomentExportPreviewFrame } from '@/components/moment-export-preview-frame'
+import { PromoteQueuePreviewFrame } from '@/components/promote/promote-queue-preview-frame'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import { playPromotePreviewSnippet } from '@/lib/promote/promote-preview-playback'
+import { getAudioEngineState, stop } from '@/lib/audio-engine'
 import { validatePromoteMomentAudio } from '@/lib/promote/moment-audio-ready'
 import { useSnippetPlaybackUi } from '@/hooks/useAudioEngine'
 import { useSongAtmosphere } from '@/hooks/useSongAtmosphere'
@@ -20,7 +21,7 @@ import { livingAtmosphereOrNull } from '@/lib/atmosphere'
 import { buildPromoteQueueMoment } from '@/lib/promote/build-queue-moment'
 import { publishQueueMomentVideo } from '@/lib/promote/publish-client'
 import { clearMomentVideoCache } from '@/lib/moment-export/video/moment-video-cache'
-import { PromoteQueuePlatformPicker, PLATFORM_ROW_MIN_HEIGHT_PX } from '@/components/promote/promote-queue-platform-picker'
+import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { DEPTH_PAGE } from '@/lib/depth-page-brand'
 import {
@@ -31,17 +32,13 @@ import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privac
 import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 import { hasPublishableSelection } from '@/lib/promote/queue-item-platforms'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
-import { getPromotePlatformDef } from '@/lib/promote/platforms'
 import type { PromotePlatform, PromoteQueueRow } from '@/lib/promote/types'
+import { getPromotePlatformDef } from '@/lib/promote/platforms'
 import type { AtmosphereId } from '@/lib/atmosphere'
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 
 const font = UI_FONT
-/** Reserved footer column — platform skeleton + status + single action slot. */
-const PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX = 360
-const PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX = 52
-
 function asStageTheme(id: string | null | undefined): StageCardThemeId {
   if (id === 'blush' || id === 'sage' || id === 'dusk' || id === 'gold') return id
   return 'gold'
@@ -59,6 +56,8 @@ interface PromoteQueueCardProps {
   snippetEnd?: number | null
   onUpdated: (options?: PromoteQueueUpdateOptions) => void | Promise<void>
   onPublishAbortRegister?: (abort: () => void) => () => void
+  isAutoplayActive?: boolean
+  onVisibilityReport?: (queueId: string, ratio: number) => void
 }
 
 export function PromoteQueueCard({
@@ -69,6 +68,8 @@ export function PromoteQueueCard({
   snippetEnd,
   onUpdated,
   onPublishAbortRegister,
+  isAutoplayActive = false,
+  onVisibilityReport,
 }: PromoteQueueCardProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -222,6 +223,36 @@ export function PromoteQueueCard({
     atmosphereId,
     songAtmosphere,
   ])
+
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el || !onVisibilityReport) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const ratio = entries[0]?.intersectionRatio ?? 0
+        onVisibilityReport(item.id, ratio)
+      },
+      { threshold: [0, 0.35, 0.55, 0.75, 1] },
+    )
+    obs.observe(el)
+    return () => {
+      obs.disconnect()
+      onVisibilityReport(item.id, 0)
+    }
+  }, [item.id, onVisibilityReport])
+
+  useEffect(() => {
+    if (!isAutoplayActive || !canPlayInline) return
+    startPreviewPlayback()
+  }, [isAutoplayActive, canPlayInline, startPreviewPlayback])
+
+  useEffect(() => {
+    if (isAutoplayActive) return
+    const s = getAudioEngineState()
+    if (s.mode === 'snippet' && s.songId === playbackSongId && s.playing) {
+      stop()
+    }
+  }, [isAutoplayActive, playbackSongId])
 
   const saveOverrides = useCallback(async () => {
     const prefs = prefsRef.current
@@ -411,10 +442,11 @@ export function PromoteQueueCard({
 
   const publishedTargets = item.targets.filter((t) => t.status === 'published' && t.externalPostUrl)
   const status = publishResult ? 'published' : localStatus
-  const canEdit = (status === 'pending_review' || status === 'approved') && !busy
+  const isPublished = status === 'published' || status === 'partial'
+  const canCustomizeVisuals = (status === 'pending_review' || status === 'approved') && !busy
+  const showPlatformPicker = !isPublished && status !== 'rejected' && status !== 'failed'
   const canPublish = status === 'approved' || status === 'partial'
   const canApprove = status === 'pending_review'
-  const isPublished = status === 'published' || status === 'partial'
   const isPublishing = status === 'publishing' || !!busy
   const actionsLocked = !!busy || isPublishing || isPublished
 
@@ -472,8 +504,7 @@ export function PromoteQueueCard({
         ) : null}
       </p>
 
-      <div style={{ maxWidth: 280, margin: '0 auto 12px' }}>
-        <MomentExportPreviewFrame shapeId={shapeId}>
+      <PromoteQueuePreviewFrame shapeId={shapeId}>
           <StageMomentCard
             lyric={previewMoment.lines[0]?.lyric || ''}
             songTitle={previewMoment.lines[0]?.songTitle || ''}
@@ -482,6 +513,7 @@ export function PromoteQueueCard({
             vibeLabel={previewMoment.vibeLabel}
             hideVibeChrome
             previewVibeChip
+            lyricPreviewScale={1.22}
             cardThemeId={themeId}
             atmosphereId={atmosphereId}
             shapeId={shapeId}
@@ -490,8 +522,9 @@ export function PromoteQueueCard({
             buffering={buffering}
             onPlay={startPreviewPlayback}
             effectOwnsFill
+            style={{ width: '100%', height: '100%' }}
           />
-        </MomentExportPreviewFrame>
+      </PromoteQueuePreviewFrame>
         {!canPlayInline && !audioReady.ok && (
           <p style={{
             fontFamily: font,
@@ -503,9 +536,7 @@ export function PromoteQueueCard({
             {audioReady.message}
           </p>
         )}
-      </div>
-
-      {canEdit && (
+      {canCustomizeVisuals && (
         <MomentExportCustomizeBar
           cardThemeId={themeId}
           onThemeChange={setThemeId}
@@ -520,16 +551,8 @@ export function PromoteQueueCard({
         />
       )}
 
-      <div
-        style={{
-          marginTop: 8,
-          minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-        }}
-      >
-        {canEdit && (
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {showPlatformPicker ? (
           <div>
             <p style={{
               fontFamily: 'var(--font-sora), sans-serif',
@@ -543,26 +566,27 @@ export function PromoteQueueCard({
             <PromoteQueuePlatformPicker
               queueId={item.id}
               shapeId={shapeId}
-              disabled={!!busy}
+              disabled={actionsLocked}
+              rowBusy={!!busy}
               selected={selectedPlatforms}
               onSelectedChange={setSelectedPlatforms}
               onPlatformsLoaded={handlePlatformsLoaded}
             />
-            <p style={{
-              fontFamily: font,
-              fontSize: TYPE.secondary,
-              color: 'var(--gold)',
-              margin: '8px 0 0',
-              lineHeight: 1.4,
-              minHeight: 40,
-              visibility: !canPublishToSelection && canEdit ? 'visible' : 'hidden',
-            }}>
-              Select at least one connected platform that supports this size before approving or publishing.
-            </p>
+            {canCustomizeVisuals && !canPublishToSelection ? (
+              <p style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                color: 'var(--gold)',
+                margin: '8px 0 0',
+                lineHeight: 1.4,
+              }}>
+                Select at least one connected platform that supports this size before approving or publishing.
+              </p>
+            ) : null}
           </div>
-        )}
+        ) : null}
 
-        {canEdit ? (
+        {showPlatformPicker ? (
           <PromotePublishPrivacySection
             showYouTube={selectedPlatforms.includes('youtube')}
             showTikTok={selectedPlatforms.includes('tiktok')}
@@ -573,57 +597,6 @@ export function PromoteQueueCard({
             disabled={actionsLocked}
           />
         ) : null}
-
-        {!canEdit && item.targets.length > 0 && (
-          <div>
-            <p style={{
-              fontFamily: 'var(--font-sora), sans-serif',
-              fontSize: TYPE.body,
-              fontWeight: 600,
-              color: 'var(--text)',
-              margin: '0 0 8px',
-            }}>
-              Platforms
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 5 * PLATFORM_ROW_MIN_HEIGHT_PX }}>
-              {item.targets.map((target) => {
-                const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
-                const statusLabel = target.status.replace('_', ' ')
-                return (
-                  <div key={target.id}>
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      fontFamily: font,
-                      fontSize: TYPE.secondary,
-                      color: 'var(--text-secondary)',
-                      minHeight: 44,
-                    }}>
-                      <span>{label}</span>
-                      <span style={{ color: target.status === 'published' ? 'var(--gold)' : 'var(--text-muted)' }}>
-                        {statusLabel}
-                      </span>
-                    </div>
-                    {target.status === 'failed' && target.errorMessage && (
-                      <p style={{
-                        fontFamily: font,
-                        fontSize: TYPE.label,
-                        color: 'var(--text-muted)',
-                        margin: '4px 0 0',
-                        lineHeight: 1.35,
-                        wordBreak: 'break-word',
-                      }}>
-                        {target.errorMessage}
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
 
         {publishedTargets.length > 0 && (
           <div style={{
@@ -665,130 +638,106 @@ export function PromoteQueueCard({
           </div>
         )}
 
-        <div style={{ marginTop: 'auto', position: 'relative', minHeight: 168 }}>
-          <div style={{ minHeight: 52 }}>
-            {error ? (
-              <p style={{
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                color: 'var(--text-secondary)',
-                margin: 0,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}>{error}</p>
-            ) : null}
-            {busy ? (
-              <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', margin: error ? '8px 0 0' : 0 }}>{busy}</p>
-            ) : null}
-          </div>
+        {error ? (
+          <p style={{
+            fontFamily: font,
+            fontSize: TYPE.secondary,
+            color: 'var(--text-secondary)',
+            margin: 0,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+          }}>{error}</p>
+        ) : null}
+        {busy ? (
+          <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', margin: 0 }}>{busy}</p>
+        ) : null}
 
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'flex-end',
-              pointerEvents: confirmPublish ? 'auto' : 'none',
-              opacity: confirmPublish ? 1 : 0,
-              visibility: confirmPublish ? 'visible' : 'hidden',
-            }}
-            aria-hidden={!confirmPublish}
-          >
-            <div style={{
-              padding: '14px 16px',
-              borderRadius: 12,
-              border: '1px solid var(--border-hi)',
-              background: 'var(--surface-2)',
-            }}>
-              <p style={{
-                fontFamily: font,
-                fontSize: TYPE.body,
-                color: 'var(--text)',
-                margin: '0 0 12px',
-                lineHeight: 1.45,
-              }}>
-                Publish now to your selected platforms? This cannot be undone from Margo.
-              </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => void runPublish()}
-                  disabled={!!busy || !canPublishToSelection}
-                  style={{ ...primaryBtn, pointerEvents: 'auto' }}
-                >
-                  Confirm publish
-                </button>
-                <button
-                  type="button"
-                  onClick={cancelPublish}
-                  disabled={!!busy}
-                  style={{ ...ghostBtn, pointerEvents: 'auto' }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {!isPublished && (
-            <div style={{
-              display: 'flex',
-              gap: 10,
-              minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX,
-              alignItems: 'center',
-              marginTop: 8,
-              visibility: confirmPublish ? 'hidden' : 'visible',
-            }}>
-              {(canApprove || canPublish) && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (canApprove) void approve()
-                      else if (canPublish) requestPublish()
-                    }}
-                    disabled={actionsLocked || !canPublishToSelection || (!canApprove && !canPublish)}
-                    style={{ ...primaryBtn, flex: 1, minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX }}
-                  >
-                    {busy === 'Approving…'
-                      ? 'Approving…'
-                      : isPublishing || (busy && !busy.startsWith('Reject'))
-                        ? (busy || 'Publishing…')
-                        : canApprove
-                          ? 'Approve'
-                          : 'Publish'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void reject()}
-                    disabled={actionsLocked}
-                    style={{ ...ghostBtn, minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX }}
-                  >
-                    Reject
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          <p
-            style={{
+        {confirmPublish ? (
+          <div style={{
+            padding: '14px 16px',
+            borderRadius: 12,
+            border: '1px solid var(--border-hi)',
+            background: 'var(--surface-2)',
+          }}>
+            <p style={{
               fontFamily: font,
-              fontSize: TYPE.secondary,
-              color: 'var(--text-muted)',
-              marginTop: 8,
-              lineHeight: 1.4,
-              minHeight: 36,
-              visibility: (
-                canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing
-              ) ? 'visible' : 'hidden',
-            }}
-            aria-hidden={!(canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing)}
-          >
+              fontSize: TYPE.body,
+              color: 'var(--text)',
+              margin: '0 0 12px',
+              lineHeight: 1.45,
+            }}>
+              Publish now to your selected platforms? This cannot be undone from Margo.
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => void runPublish()}
+                disabled={!!busy || !canPublishToSelection}
+                style={primaryBtn}
+              >
+                Confirm publish
+              </button>
+              <button
+                type="button"
+                onClick={cancelPublish}
+                disabled={!!busy}
+                style={ghostBtn}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {!isPublished && !confirmPublish ? (
+          <div style={{
+            display: 'flex',
+            gap: 10,
+            alignItems: 'center',
+          }}>
+            {(canApprove || canPublish) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (canApprove) void approve()
+                    else if (canPublish) requestPublish()
+                  }}
+                  disabled={actionsLocked || !canPublishToSelection || (!canApprove && !canPublish)}
+                  style={{ ...primaryBtn, flex: 1 }}
+                >
+                  {busy === 'Approving…'
+                    ? 'Approving…'
+                    : isPublishing || (busy && !busy.startsWith('Reject'))
+                      ? (busy || 'Publishing…')
+                      : canApprove
+                        ? 'Approve'
+                        : 'Publish'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void reject()}
+                  disabled={actionsLocked}
+                  style={ghostBtn}
+                >
+                  Reject
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {canCustomizeVisuals && status === 'approved' && !confirmPublish && !isPublished && !isPublishing ? (
+          <p style={{
+            fontFamily: font,
+            fontSize: TYPE.secondary,
+            color: 'var(--text-muted)',
+            margin: 0,
+            lineHeight: 1.4,
+          }}>
             Approved. You can still change color or effect above before publishing.
           </p>
-        </div>
+        ) : null}
       </div>
     </div>
   )

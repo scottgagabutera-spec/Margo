@@ -109,6 +109,7 @@ export default function StudioPage() {
   const [bulkActionLock, setBulkActionLock] = useState(false)
   const [deleteSubmittingId, setDeleteSubmittingId] = useState<string | null>(null)
   const overflowTriggerRef = useRef<HTMLElement | null>(null)
+  const studioMoreBtnById = useRef(new Map<string, HTMLButtonElement>())
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressFired = useRef(false)
@@ -385,13 +386,13 @@ export default function StudioPage() {
     setSelectedIds(new Set([song.id]))
   }
 
-  const onCardPointerDown = (song: StudioSong, anchor: HTMLElement) => {
+  const onCardPointerDown = (song: StudioSong) => {
     if (selectMode) return
-    overflowTriggerRef.current = anchor
     longPressFired.current = false
     clearLongPressTimer()
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true
+      overflowTriggerRef.current = studioMoreBtnById.current.get(song.id) ?? null
       setOverflowSong(song)
     }, LONG_PRESS_MS)
   }
@@ -696,13 +697,13 @@ export default function StudioPage() {
                       setEditingSongId(song.id)
                       setShowUpload(true)
                     }}
-                    onPointerDown={(e) => onCardPointerDown(song, e.currentTarget)}
+                    onPointerDown={() => onCardPointerDown(song)}
                     onPointerUp={onCardPointerUp}
                     onPointerLeave={onCardPointerUp}
                     onPointerCancel={onCardPointerUp}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      overflowTriggerRef.current = e.currentTarget
+                      overflowTriggerRef.current = studioMoreBtnById.current.get(song.id) ?? null
                       setOverflowSong(song)
                     }}
                     aria-label={selectMode ? `Select ${song.title}` : `Edit ${song.title}`}
@@ -765,6 +766,10 @@ export default function StudioPage() {
                   {!selectMode && (
                     <button
                       type="button"
+                      ref={(el) => {
+                        if (el) studioMoreBtnById.current.set(song.id, el)
+                        else studioMoreBtnById.current.delete(song.id)
+                      }}
                       aria-label={`More actions for ${song.title}`}
                       className="studio-card-more"
                       onClick={(e) => {
@@ -807,6 +812,7 @@ export default function StudioPage() {
         rows={overflowMenuRows}
         anchorRef={overflowTriggerRef}
         returnFocusRef={overflowTriggerRef}
+        popoverCompact
         zIndex={320}
       />
 

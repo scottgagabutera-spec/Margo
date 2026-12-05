@@ -70,6 +70,8 @@ interface StageMomentCardProps {
   /** Calm composer: vibe chip on credit strip (tap opens vibe popover). */
   previewVibeChip?: boolean
   onVibeChipClick?: () => void
+  /** Promote queue preview — bump measured lyric size (weak eyesight). */
+  lyricPreviewScale?: number
 }
 
 const playControlStyle: CSSProperties = {
@@ -152,6 +154,7 @@ export function StageMomentCard({
   brandWatermark = false,
   previewVibeChip = false,
   onVibeChipClick,
+  lyricPreviewScale = 1,
 }: StageMomentCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardWidth, setCardWidth] = useState<number | null>(null)
@@ -261,12 +264,19 @@ export function StageMomentCard({
       : `linear-gradient(180deg, ${theme.markVariant === 'on-light' ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.04)'} 0%, transparent 28%)`,
   }
 
-  const lyricStyle = layout
-    ? stageCardLyricStyle(layout)
+  const lyricStyle: CSSProperties = layout
+    ? (() => {
+      const base = stageCardLyricStyle(layout)
+      if (lyricPreviewScale === 1) return base
+      const px = layout.lyric.style.fontSize * lyricPreviewScale
+      return { ...base, fontSize: px }
+    })()
     : {
         fontFamily: LYRIC_FONT,
         fontStyle: 'normal' as const,
-        fontSize: 'clamp(1.35rem, 4.8vw, 1.85rem)',
+        fontSize: lyricPreviewScale > 1
+          ? `clamp(1.5rem, 5.2vw, 2rem)`
+          : 'clamp(1.35rem, 4.8vw, 1.85rem)',
         color: theme.ink,
         lineHeight: 1.35,
         margin: 0,

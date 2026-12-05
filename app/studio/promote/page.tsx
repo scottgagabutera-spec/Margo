@@ -41,6 +41,21 @@ function StudioPromotePageInner() {
   const initialQueueLoadRef = useRef(false)
   const isActiveArtist = identity?.isArtist && identity.artistStatus === 'active'
   const hasQueueSnapshot = items.length > 0
+  const visibilityRatios = useRef(new Map<string, number>())
+  const [autoplayCardId, setAutoplayCardId] = useState<string | null>(null)
+
+  const reportCardVisibility = useCallback((id: string, ratio: number) => {
+    visibilityRatios.current.set(id, ratio)
+    let bestId: string | null = null
+    let best = 0.5
+    for (const [cid, r] of visibilityRatios.current) {
+      if (r > best) {
+        best = r
+        bestId = cid
+      }
+    }
+    setAutoplayCardId((prev) => (prev === bestId ? prev : bestId))
+  }, [])
 
   const registerPublishAbort = useCallback((abort: () => void) => {
     publishAbortHandlers.current.add(abort)
@@ -277,6 +292,8 @@ function StudioPromotePageInner() {
                 snippetEnd={audio?.snippetEnd ?? item.snippetEndSec}
                 onUpdated={(options) => void loadQueue(options)}
                 onPublishAbortRegister={registerPublishAbort}
+                isAutoplayActive={autoplayCardId === item.id}
+                onVisibilityReport={reportCardVisibility}
               />
             )
           })
