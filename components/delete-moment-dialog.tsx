@@ -80,7 +80,7 @@ export function DeleteMomentDialog({
       }}
       title={title}
       message={body}
-      primaryLabel={deleting ? 'Deleting…' : 'Delete'}
+      primaryLabel="Delete"
       secondaryLabel="Not now"
       primaryBusy={deleting}
       onPrimary={handleDelete}

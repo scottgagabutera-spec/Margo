@@ -125,9 +125,14 @@ Single shared component for post and profile reports (replace legacy `MargoRepor
 | Reasons | Rows **48px** with chevron — tap sends immediately (no radios, no Submit) |
 | Reasons list | Spam, Harassment, Inappropriate content, Impersonation, Other |
 | Other | 3-line note field + Send |
-| After send | “Thanks. We will review it.” + Done |
-| Error | Message + Retry |
-| Close control | **36px** top-right |
+| Reason tap | No chevrons; pressed row highlight, **16px** spinner right, other rows **40%** opacity + disabled; subtitle **Sending...** for ≥**400ms** |
+| After send | **180ms** opacity crossfade to **40px** check circle, title **Thanks** (16 semibold), line **We will review it.** (13 muted), **Done** |
+| Error | Return to reason list with inline message + **Retry** (rows re-enabled) |
+| Other | Note field fades in + autofocus; **Send** uses same spinner while sending |
+| Motion | `prefers-reduced-motion`: opacity-only transitions, no spinner rotation |
+| Card | **Stable min-height** (~300px panel) across states |
+| Confirm dialogs | While server request runs: primary shows spinner + disabled; secondary disabled; scrim/Escape cannot dismiss |
+| Close control | **36px** top-right (disabled while sending) |
 
 ## Profile external links row
 

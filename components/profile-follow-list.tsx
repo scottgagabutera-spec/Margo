@@ -39,6 +39,7 @@ export function ProfileFollowListPage({
   const [tabCounts, setTabCounts] = useState({ followers: 0, following: 0 })
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set())
   const [unfollowTarget, setUnfollowTarget] = useState<FollowListPerson | null>(null)
+  const [unfollowBusy, setUnfollowBusy] = useState(false)
   const itemsLenRef = useRef(0)
   const loadMoreRef = useRef<HTMLDivElement>(null)
   const { user } = useAuthGate()
@@ -219,22 +220,28 @@ export function ProfileFollowListPage({
           variant="confirm"
           presentation="confirm"
           open={!!unfollowTarget}
-          onOpenChange={(open) => { if (!open) setUnfollowTarget(null) }}
+          onOpenChange={(open) => { if (!open && !unfollowBusy) setUnfollowTarget(null) }}
           title={`Unfollow @${unfollowTarget.username}?`}
           primaryLabel="Unfollow"
+          primaryBusy={unfollowBusy}
           onPrimary={async () => {
             if (!user?.id || !unfollowTarget) return
-            await supabase
-              .from('follows')
-              .delete()
-              .eq('follower_id', user.id)
-              .eq('followee_id', unfollowTarget.id)
-            setFollowingIds((prev) => {
-              const next = new Set(prev)
-              next.delete(unfollowTarget.id)
-              return next
-            })
-            setUnfollowTarget(null)
+            setUnfollowBusy(true)
+            try {
+              await supabase
+                .from('follows')
+                .delete()
+                .eq('follower_id', user.id)
+                .eq('followee_id', unfollowTarget.id)
+              setFollowingIds((prev) => {
+                const next = new Set(prev)
+                next.delete(unfollowTarget.id)
+                return next
+              })
+              setUnfollowTarget(null)
+            } finally {
+              setUnfollowBusy(false)
+            }
           }}
         />
       ) : null}

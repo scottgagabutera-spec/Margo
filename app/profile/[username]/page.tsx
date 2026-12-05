@@ -549,6 +549,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const [shareBusy, setShareBusy] = useState(false)
   const [unfollowSheetOpen, setUnfollowSheetOpen] = useState(false)
+  const [unfollowBusy, setUnfollowBusy] = useState(false)
   const [followsViewer, setFollowsViewer] = useState(false)
   const inboxUnread = useUnreadMessagesCount()
   const { conversations } = useMessaging()
@@ -1316,9 +1317,15 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         onOpenChange={setUnfollowSheetOpen}
         title={profile ? `Unfollow @${profile.username}?` : 'Unfollow?'}
         primaryLabel="Unfollow"
-        onPrimary={() => {
-          setUnfollowSheetOpen(false)
-          void handleFollowClick()
+        primaryBusy={unfollowBusy}
+        onPrimary={async () => {
+          setUnfollowBusy(true)
+          try {
+            await handleFollowClick()
+            setUnfollowSheetOpen(false)
+          } finally {
+            setUnfollowBusy(false)
+          }
         }}
       />
       {profile ? (
@@ -1368,6 +1375,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         onOpenChange={setSignatureRemoveConfirmOpen}
         title="Remove signature lyric?"
         primaryLabel="Remove"
+        primaryBusy={signatureActionBusy}
         onPrimary={() => {
           void (async () => {
             setSignatureActionBusy(true)

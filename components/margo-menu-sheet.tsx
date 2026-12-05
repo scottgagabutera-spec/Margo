@@ -15,6 +15,7 @@ import type {
   MargoMenuSheetRow,
 } from '@/lib/margo-menu-sheet-types'
 import { computeMargoPopoverPosition } from '@/lib/margo-popover-position'
+import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
@@ -94,10 +95,13 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     ? 'confirm'
     : (props.presentation ?? 'sheet')
 
+  const confirmBusy = isConfirm && props.primaryBusy
+
   const close = useCallback(() => {
+    if (confirmBusy) return
     onOpenChange(false)
     returnFocusRef?.current?.focus({ preventScroll: true })
-  }, [onOpenChange, returnFocusRef])
+  }, [onOpenChange, returnFocusRef, confirmBusy])
 
   useEffect(() => setMounted(true), [])
 
@@ -135,6 +139,7 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (confirmBusy) return
         e.preventDefault()
         close()
         return
@@ -144,7 +149,7 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, close])
+  }, [open, close, confirmBusy])
 
   useEffect(() => {
     if (!open) return
@@ -166,7 +171,13 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
 
   return createPortal(
     <div className={rootClass} style={{ zIndex }}>
-      <button type="button" className="margo-menu-sheet__scrim" aria-label="Dismiss" onClick={close} />
+      <button
+        type="button"
+        className="margo-menu-sheet__scrim"
+        aria-label="Dismiss"
+        onClick={close}
+        disabled={!!confirmBusy}
+      />
       <div className="margo-menu-sheet__frame">
         <div
           ref={panelRef}
@@ -199,7 +210,13 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
                   disabled={props.primaryBusy}
                   onClick={() => { void props.onPrimary() }}
                 >
-                  {props.primaryLabel}
+                  {props.primaryBusy ? (
+                    <span className="margo-menu-sheet__confirm-primary-inner">
+                      <MargoInlineSpinner size={16} />
+                    </span>
+                  ) : (
+                    props.primaryLabel
+                  )}
                 </button>
                 <button
                   type="button"
