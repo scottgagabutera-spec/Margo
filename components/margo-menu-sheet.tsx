@@ -135,6 +135,9 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
       viewportWidth: vv?.width ?? window.innerWidth,
       viewportOffsetLeft: vv?.offsetLeft ?? 0,
       placement: compact ? 'beside' : 'below',
+      besideColumnBoundaryX: compact
+        ? (vv?.offsetLeft ?? 0) + (vv?.width ?? window.innerWidth) / 2
+        : undefined,
     })
     setPopoverPos({ top: pos.top, left: pos.left, width: menuWidth })
   }, [open, presentation, props])

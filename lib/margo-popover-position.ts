@@ -13,6 +13,8 @@ export function computeMargoPopoverPosition(input: {
   edgePad?: number
   gap?: number
   placement?: MargoPopoverPlacement
+  /** Beside placement: do not extend past this x (e.g. 2-col studio grid midpoint). */
+  besideColumnBoundaryX?: number
   /** Below placement: align menu start to trigger left instead of right-align. */
   anchorStart?: boolean
 }): { top: number; left: number; openUp: boolean } {
@@ -26,7 +28,14 @@ export function computeMargoPopoverPosition(input: {
 
   if (placement === 'beside') {
     let left = input.triggerRect.right + gap
-    if (left + input.menuWidth > offsetLeft + vWidth - edgePad) {
+    const colBound = input.besideColumnBoundaryX
+    if (
+      colBound != null
+      && left + input.menuWidth > colBound - edgePad
+      && input.triggerRect.left < colBound
+    ) {
+      left = input.triggerRect.left - gap - input.menuWidth
+    } else if (left + input.menuWidth > offsetLeft + vWidth - edgePad) {
       left = input.triggerRect.left - gap - input.menuWidth
     }
     if (left < edgePad + offsetLeft) {
