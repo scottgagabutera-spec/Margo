@@ -58,6 +58,10 @@
   /* Mobile primary tab labels — floor ~11px (Brand §14 readability) */
   --margo-tab-label-size: var(--margo-type-l);
   --margo-scrim: rgba(7, 6, 10, 0.97);
+  --margo-menu-scrim: rgba(7, 6, 10, 0.45);
+  --margo-menu-radius: 20px;
+  --margo-menu-row-h: 48px;
+  --margo-menu-label: 0.875rem;
   --margo-bar: rgba(10, 9, 13, 0.98);
   --margo-safe-bottom: env(safe-area-inset-bottom, 0px);
   --margo-miniplayer-h: 0px;
@@ -2851,6 +2855,155 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   height: 1px;
   margin: 4px 6px;
   background: var(--border);
+}
+
+/* Shared menu / confirm sheet (MargoMenuSheet) — bottom mobile, centered ≥768 */
+.margo-menu-sheet-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+.margo-menu-sheet__scrim {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: var(--margo-menu-scrim);
+  cursor: default;
+}
+.margo-menu-sheet__frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px) + var(--margo-tabbar-h, 0px));
+  pointer-events: none;
+}
+.margo-menu-sheet__panel {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--margo-menu-radius) var(--margo-menu-radius) 0 0;
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  animation: margo-menu-sheet-in 220ms var(--ease-out);
+}
+@media (min-width: 768px) {
+  .margo-menu-sheet__frame {
+    align-items: center;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .margo-menu-sheet__panel {
+    border-radius: var(--margo-menu-radius);
+    max-width: 400px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-menu-sheet__panel {
+    animation: none;
+  }
+}
+@keyframes margo-menu-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.margo-menu-sheet__handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 10px auto 6px;
+}
+.margo-menu-sheet__head {
+  padding: 4px 16px 8px;
+  text-align: center;
+}
+.margo-menu-sheet__title {
+  margin: 0;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--margo-menu-label);
+  font-weight: 600;
+  color: var(--text);
+}
+.margo-menu-sheet__message {
+  margin: 6px 0 0;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--margo-type-m);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.margo-menu-sheet__rows {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 8px;
+}
+.margo-menu-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--margo-menu-row-h);
+  height: var(--margo-menu-row-h);
+  width: 100%;
+  padding: 0 18px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--margo-menu-label);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.margo-menu-sheet__row--destructive {
+  color: var(--destructive);
+}
+.margo-menu-sheet__row-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.margo-menu-sheet__confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+.margo-menu-sheet__confirm-primary {
+  min-height: var(--margo-menu-row-h);
+  border-radius: 12px;
+  border: none;
+  background: color-mix(in oklch, var(--destructive) 18%, transparent);
+  color: var(--destructive);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--margo-menu-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.margo-menu-sheet__confirm-secondary {
+  min-height: var(--margo-menu-row-h);
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--margo-type-m);
+  font-weight: 500;
+  cursor: pointer;
 }
 .margo-profile-action-row {
   display: flex;
