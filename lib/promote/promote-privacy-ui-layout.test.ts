@@ -14,6 +14,8 @@ test('promote queue card mounts privacy section with reserved height', async () 
   )
   assert.match(section, /SECTION_MIN_HEIGHT_PX/)
   assert.match(card, /PromoteQueuePreviewFrame/)
+  assert.match(card, /PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX/)
+  assert.match(card, /SpeakerIcon/)
   const picker = await readFile(
     new URL('../../components/promote/promote-queue-platform-picker.tsx', import.meta.url),
     'utf8',

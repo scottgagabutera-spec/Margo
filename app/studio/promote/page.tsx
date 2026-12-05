@@ -16,6 +16,7 @@ import {
   writePromoteQueueSessionCache,
 } from '@/lib/promote/promote-queue-session-cache'
 import type { PromoteQueueRow } from '@/lib/promote/types'
+import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
 import { PromoteInlineStatus, PromotePageFrame } from '@/components/promote/promote-page-shell'
 
 const font = UI_FONT
@@ -184,6 +185,19 @@ function StudioPromotePageInner() {
           }
         }
       }
+      for (const item of items) {
+        const key = item.sourcePostId ?? item.id
+        const entry = map[key]
+        if (!entry?.audioUrl) continue
+        const songId = entry.songId ?? item.sourceSongId
+        if (!songId) continue
+        entry.audioUrl = resolveCatalogPlaybackMediaUrl(entry.audioUrl, {
+          profileId: item.profileId,
+          songId,
+          songTitle: item.songTitle,
+          artistName: item.artistName,
+        }) ?? entry.audioUrl
+      }
       setAudioByPost(map)
     })()
     return () => { cancelled = true }
@@ -292,7 +306,7 @@ function StudioPromotePageInner() {
                 snippetEnd={audio?.snippetEnd ?? item.snippetEndSec}
                 onUpdated={(options) => void loadQueue(options)}
                 onPublishAbortRegister={registerPublishAbort}
-                isAutoplayActive={autoplayCardId === item.id}
+                scrollActive={autoplayCardId === item.id}
                 onVisibilityReport={reportCardVisibility}
               />
             )

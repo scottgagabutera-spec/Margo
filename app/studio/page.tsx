@@ -11,6 +11,7 @@ import { useRegisterNavBack } from '@/components/nav-back'
 import { MargoSheet } from '@/components/margo-sheet'
 import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
+import { StudioCoverMenuOverlay } from '@/components/studio/studio-cover-menu-overlay'
 import { MoreIcon } from '@/components/icons'
 import { LoadingRing } from '@/components/loading-ring'
 import { shareSong } from '@/lib/song-share'
@@ -108,8 +109,6 @@ export default function StudioPage() {
   const [songActionIds, setSongActionIds] = useState<Set<string>>(() => new Set())
   const [bulkActionLock, setBulkActionLock] = useState(false)
   const [deleteSubmittingId, setDeleteSubmittingId] = useState<string | null>(null)
-  const overflowTriggerRef = useRef<HTMLElement | null>(null)
-  const studioMoreBtnById = useRef(new Map<string, HTMLButtonElement>())
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressFired = useRef(false)
@@ -392,8 +391,7 @@ export default function StudioPage() {
     clearLongPressTimer()
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true
-      overflowTriggerRef.current = studioMoreBtnById.current.get(song.id) ?? null
-      setOverflowSong(song)
+      startSelectFromOverflow(song)
     }, LONG_PRESS_MS)
   }
 
@@ -703,7 +701,6 @@ export default function StudioPage() {
                     onPointerCancel={onCardPointerUp}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      overflowTriggerRef.current = studioMoreBtnById.current.get(song.id) ?? null
                       setOverflowSong(song)
                     }}
                     aria-label={selectMode ? `Select ${song.title}` : `Edit ${song.title}`}
@@ -763,19 +760,21 @@ export default function StudioPage() {
                       </p>
                     </div>
                   </button>
-                  {!selectMode && (
+                  {overflowSong?.id === song.id && !selectMode && (
+                    <StudioCoverMenuOverlay
+                      title={song.title}
+                      rows={overflowMenuRows as import('@/components/studio/studio-cover-menu-overlay').StudioCoverMenuAction[]}
+                      onClose={() => setOverflowSong(null)}
+                    />
+                  )}
+                  {!selectMode && overflowSong?.id !== song.id && (
                     <button
                       type="button"
-                      ref={(el) => {
-                        if (el) studioMoreBtnById.current.set(song.id, el)
-                        else studioMoreBtnById.current.delete(song.id)
-                      }}
                       aria-label={`More actions for ${song.title}`}
                       className="studio-card-more"
                       onClick={(e) => {
                         e.stopPropagation()
                         e.preventDefault()
-                        overflowTriggerRef.current = e.currentTarget
                         setOverflowSong(song)
                       }}
                       style={{
@@ -803,18 +802,6 @@ export default function StudioPage() {
           </p>
         )}
       </div>
-
-      <MargoMenuSheet
-        variant="menu"
-        presentation="popover"
-        open={!!overflowSong}
-        onOpenChange={(o) => { if (!o) setOverflowSong(null) }}
-        rows={overflowMenuRows}
-        anchorRef={overflowTriggerRef}
-        returnFocusRef={overflowTriggerRef}
-        popoverCompact
-        zIndex={320}
-      />
 
       <MargoMenuSheet
         variant="confirm"

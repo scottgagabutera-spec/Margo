@@ -51,7 +51,8 @@ interface PromoteQueuePlatformPickerProps {
   queueId: string
   shapeId: MomentShapeId
   disabled?: boolean
-  rowBusy?: boolean
+  /** When set, spinners show only on these platforms (e.g. YouTube/TikTok during publish). */
+  rowBusyPlatforms?: PromotePlatform[]
   selected: PromotePlatform[]
   onSelectedChange: (platforms: PromotePlatform[]) => void
   onPlatformsLoaded?: (payload: {
@@ -64,7 +65,7 @@ export function PromoteQueuePlatformPicker({
   queueId,
   shapeId,
   disabled = false,
-  rowBusy = false,
+  rowBusyPlatforms,
   selected,
   onSelectedChange,
   onPlatformsLoaded,
@@ -152,7 +153,13 @@ export function PromoteQueuePlatformPicker({
               }}
               aria-label={`Loading ${label}`}
             >
-              <MargoInlineSpinner size={16} />
+              <span style={{
+                width: 16,
+                height: 16,
+                borderRadius: 4,
+                background: 'rgba(255,255,255,0.06)',
+                flexShrink: 0,
+              }} />
               <span style={{
                 fontFamily: font,
                 fontSize: TYPE.secondary,
@@ -195,8 +202,9 @@ export function PromoteQueuePlatformPicker({
         }
 
         const isChecked = selectedSet.has(platform.id)
+        const isComingSoon = platform.state === 'coming_soon'
         const checkboxDisabled = disabled
-          || platform.state === 'coming_soon'
+          || isComingSoon
           || platform.state === 'wrong_shape'
           || platform.state === 'not_connected'
           || platform.state === 'published'
@@ -204,8 +212,7 @@ export function PromoteQueuePlatformPicker({
         const publishedLabel = formatPublishedDate(platform.publishedAt)
 
         let statusLine: string | null = null
-        if (platform.state === 'coming_soon') statusLine = 'Coming soon'
-        else if (platform.state === 'wrong_shape') statusLine = platform.shapeHint
+        if (platform.state === 'wrong_shape') statusLine = platform.shapeHint
         else if (platform.state === 'not_connected') statusLine = 'Connect in Settings'
         else if (platform.state === 'published') statusLine = 'Published from this queue item'
         else if (platform.state === 'locked') statusLine = platform.targetStatus?.replace('_', ' ') ?? 'Unavailable'
@@ -225,7 +232,7 @@ export function PromoteQueuePlatformPicker({
               borderRadius: '12px',
               border: isChecked ? '1px solid var(--gold-border)' : '1px solid var(--border)',
               background: isChecked ? 'var(--gold-faint)' : 'rgba(255,255,255,0.02)',
-              opacity: checkboxDisabled ? 0.55 : 1,
+              opacity: isComingSoon ? 0.38 : checkboxDisabled ? 0.55 : 1,
               cursor: checkboxDisabled ? 'not-allowed' : 'pointer',
             }}
           >
@@ -249,7 +256,7 @@ export function PromoteQueuePlatformPicker({
               }}>
                 {platform.label}
               </span>
-              {rowBusy ? <MargoInlineSpinner size={14} /> : null}
+              {rowBusyPlatforms?.includes(platform.id) ? <MargoInlineSpinner size={14} /> : null}
               {statusLine && (
                 <span style={{
                   display: 'block',

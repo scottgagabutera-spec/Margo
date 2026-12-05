@@ -825,6 +825,9 @@ export async function playSnippet(
   assignSourceForPlayback(request.audioUrl)
 
   const audio = requireAudio()
+  audio.playbackRate = 1
+  audio.defaultPlaybackRate = 1
+  audio.preservesPitch = true
 
   bindAudioHandlers(generation)
   bindMediaSessionHandlers()

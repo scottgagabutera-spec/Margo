@@ -89,9 +89,12 @@ export async function fetchAndDecodeAudioSnippet(
   startSec: number,
   endSec: number,
   signal?: AbortSignal,
+  resolveCtx?: import('@/lib/r2/resolve-catalog-playback-url').CatalogPlaybackResolveContext,
 ): Promise<AudioBuffer> {
+  const { resolveCatalogPlaybackMediaUrl } = await import('@/lib/r2/resolve-catalog-playback-url')
   const { resolveExportMediaFetchUrl } = await import('@/lib/moment-export/video/resolve-export-media-url')
-  const fetchUrl = resolveExportMediaFetchUrl(audioUrl)
+  const canonical = resolveCatalogPlaybackMediaUrl(audioUrl, resolveCtx) ?? audioUrl
+  const fetchUrl = resolveExportMediaFetchUrl(canonical)
   const decodeStartSec = Math.max(0, startSec - AUDIO_FETCH_PAD_SEC)
   let raw: ArrayBuffer
   try {

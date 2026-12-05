@@ -150,9 +150,9 @@ const STAGE_LABEL: Record<Stage, string> = {
   'uploading-audio': 'Uploading audio…',
   'uploading-artwork': 'Uploading artwork…',
   'saving-song': 'Saving song…',
-  transcribing: 'Syncing lyrics from your audio…',
-  tagging: 'Tagging line moods…',
-  publishing: 'Publishing…',
+  transcribing: 'Reading lyrics…',
+  tagging: 'Tagging moods…',
+  publishing: 'Going live…',
   done: 'Live on Margo.',
   error: '',
 }
@@ -1050,54 +1050,20 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
         marginBottom: '20px', padding: '16px',
         background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: '12px',
       }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
-          <div>
-            <label style={labelStyle}>Language</label>
-            <select
-              value={whisperLang} onChange={e => setWhisperLang(e.target.value)}
-              style={{ ...inputStyle, cursor: 'pointer', colorScheme: 'dark' }}
-              disabled={busy}
-            >
-              <option value="auto">Auto-detect</option>
-              <optgroup label="African">
-                <option value="zu">Zulu</option><option value="af">Afrikaans</option>
-                <option value="am">Amharic</option><option value="ha">Hausa</option>
-                <option value="ig">Igbo</option><option value="rw">Kinyarwanda</option>
-                <option value="sn">Shona</option><option value="so">Somali</option>
-                <option value="sw">Swahili</option><option value="xh">Xhosa</option>
-                <option value="yo">Yoruba</option>
-              </optgroup>
-              <optgroup label="Asian / Pacific">
-                <option value="tl">Filipino / Tagalog</option><option value="zh">Chinese</option>
-                <option value="ja">Japanese</option><option value="ko">Korean</option>
-                <option value="hi">Hindi</option><option value="id">Indonesian</option>
-                <option value="ms">Malay</option><option value="th">Thai</option>
-                <option value="vi">Vietnamese</option>
-              </optgroup>
-              <optgroup label="European">
-                <option value="en">English</option><option value="pt">Portuguese</option>
-                <option value="es">Spanish</option><option value="fr">French</option>
-                <option value="de">German</option><option value="it">Italian</option>
-              </optgroup>
-              <optgroup label="Middle East / Central Asia">
-                <option value="ar">Arabic</option><option value="he">Hebrew</option>
-                <option value="fa">Persian</option>
-              </optgroup>
-            </select>
-          </div>
-          <div>
-            <label style={labelStyle}>Key Lyrics Hint (optional)</label>
-            <input
-              value={lyricsHint} onChange={e => setLyricsHint(e.target.value)}
-              placeholder="Paste a hook or chorus to improve lyric accuracy"
-              style={inputStyle} disabled={busy}
-            />
-          </div>
+        <div>
+          <label style={labelStyle}>Key lyrics hint (optional)</label>
+          <input
+            value={lyricsHint}
+            onChange={(e) => setLyricsHint(e.target.value)}
+            placeholder="Paste a hook or chorus to improve accuracy"
+            style={inputStyle}
+            disabled={busy}
+          />
         </div>
         <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '10px', lineHeight: 1.5 }}>
           {isEdit
-            ? 'Lyrics are read from the audio already on this song. Zulu, Xhosa, Kinyarwanda, and Igbo use auto-detect with your lyric hint.'
-            : 'Lyrics are read from your audio and each line gets a mood when you publish.'}
+            ? 'Lyrics are read from your audio on this song.'
+            : 'Lyrics are read from your audio when you publish.'}
         </p>
         {isEdit && (existingAudioUrl || audioFile) && (
           <button

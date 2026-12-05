@@ -7,29 +7,14 @@ const ALLOWED_PATH_PREFIXES = [
   '/Margo/artists/',
 ] as const
 
-function supabaseStorageHost(): string | null {
-  const base = typeof process !== 'undefined'
-    ? process.env.NEXT_PUBLIC_SUPABASE_URL
-    : undefined
-  if (!base?.trim()) return null
-  try {
-    return new URL(base.trim()).hostname.toLowerCase()
-  } catch {
-    return null
-  }
-}
-
 export function isAllowedExportMediaUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== 'https:') return false
     const host = parsed.hostname.toLowerCase()
-    if (host === MARGO_AUDIO_HOST) {
+    if (host.includes('r2.cloudflarestorage.com')) return false
+    if (host === MARGO_AUDIO_HOST || host.endsWith('.trymargo.com')) {
       return ALLOWED_PATH_PREFIXES.some((prefix) => parsed.pathname.startsWith(prefix))
-    }
-    const sb = supabaseStorageHost()
-    if (sb && host === sb && parsed.pathname.includes('/storage/v1/object/')) {
-      return true
     }
     return false
   } catch {

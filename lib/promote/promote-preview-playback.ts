@@ -9,6 +9,10 @@ import {
   logPromoteAudioFetch,
   resolveExportMediaFetchUrl,
 } from '@/lib/moment-export/video/resolve-export-media-url'
+import {
+  resolveCatalogPlaybackMediaUrl,
+  type CatalogPlaybackResolveContext,
+} from '@/lib/r2/resolve-catalog-playback-url'
 
 /** Unmute and restore volume before preview from a user tap (promote queue, export). */
 export function ensureEngineAudibleForUserPreview(): void {
@@ -18,17 +22,22 @@ export function ensureEngineAudibleForUserPreview(): void {
 }
 
 /** Synchronous snippet toggle/start — must run inside the play button click handler. */
-export function playPromotePreviewSnippet(request: PlaySnippetRequest): void {
+export function playPromotePreviewSnippet(
+  request: PlaySnippetRequest,
+  resolveCtx?: CatalogPlaybackResolveContext,
+): void {
   ensureEngineAudibleForUserPreview()
-  const fetchUrl =
+  const canonical =
+    resolveCatalogPlaybackMediaUrl(request.audioUrl, resolveCtx) ?? request.audioUrl
+  const playbackUrl =
     typeof window !== 'undefined'
-      ? resolveExportMediaFetchUrl(request.audioUrl)
-      : request.audioUrl
+      ? resolveExportMediaFetchUrl(canonical)
+      : canonical
   logPromoteAudioFetch({
     phase: 'preview-play',
     sourceUrl: request.audioUrl,
-    fetchUrl,
+    fetchUrl: playbackUrl,
     detail: `songId=${request.songId} ${request.startSec}-${request.endSec}s`,
   })
-  playOrToggleSnippet({ ...request, audioUrl: fetchUrl })
+  playOrToggleSnippet({ ...request, audioUrl: playbackUrl })
 }
