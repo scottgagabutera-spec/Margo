@@ -7,9 +7,11 @@ import {
   peekCuratedMomentsBySong,
   peekMomentsCache,
   peekMomentsDiscoverCache,
+  peekMomentsFeedShortsCache,
   peekMomentsSongAtoms,
   warmLyricMoments,
   warmLyricMomentsDiscoverHome,
+  warmLyricMomentsForFeedShorts,
   type LyricMomentRow,
 } from '@/lib/primary-tab-prefetch'
 import type { CatalogLyricAtom } from '@/lib/catalog-lyric-unit'
@@ -19,14 +21,19 @@ export type { LyricMomentRow }
 
 export type UseLyricMomentsOptions = {
   enabled?: boolean
-  scope?: 'full' | 'discover-home'
+  scope?: 'full' | 'discover-home' | 'feed-shorts'
 }
 
 export function useLyricMoments(options: UseLyricMomentsOptions = {}) {
   const enabled = options.enabled ?? true
   const scope = options.scope ?? 'full'
   const discoverHome = scope === 'discover-home'
-  const cached = discoverHome ? peekMomentsDiscoverCache() : peekMomentsCache()
+  const feedShorts = scope === 'feed-shorts'
+  const cached = discoverHome
+    ? peekMomentsDiscoverCache()
+    : feedShorts
+      ? peekMomentsFeedShortsCache()
+      : peekMomentsCache()
   const cachedAtoms = peekMomentsSongAtoms()
   const cachedCurated = peekCuratedMomentsBySong()
   const [moments, setMoments] = useState<LyricMomentRow[]>(cached?.data ?? [])
@@ -43,10 +50,12 @@ export function useLyricMoments(options: UseLyricMomentsOptions = {}) {
   const load = useCallback(async (force = false) => {
     const rows = discoverHome
       ? await warmLyricMomentsDiscoverHome({ force })
-      : await warmLyricMoments({ force })
+      : feedShorts
+        ? await warmLyricMomentsForFeedShorts({ force })
+        : await warmLyricMoments({ force })
     setMoments(rows)
     setSongAtomsBySongId(peekMomentsSongAtoms() ?? {})
-    if (!discoverHome) {
+    if (!discoverHome && !feedShorts) {
       setCuratedBySongId(peekCuratedMomentsBySong() ?? {})
     }
     if (discoverHome) {
@@ -55,7 +64,7 @@ export function useLyricMoments(options: UseLyricMomentsOptions = {}) {
     setLoading(false)
     lastLoadedAtRef.current = Date.now()
     return rows
-  }, [discoverHome])
+  }, [discoverHome, feedShorts])
 
   const loadMore = useCallback(async () => {
     if (!discoverHome) return []
