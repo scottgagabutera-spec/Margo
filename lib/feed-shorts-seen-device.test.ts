@@ -36,6 +36,18 @@ describe('feed-shorts-seen-device', () => {
     assert.equal(order[1].songId, 's1')
   })
 
+  test('pinSongIds keeps settled clip first even when marked seen', () => {
+    const entries: ShortsSeenDeviceEntry[] = [
+      { songId: 's1', artistKey: 'p1', seenAtMs: Date.now() },
+    ]
+    const order = deprioritizeSeenShortsClips(
+      [clip('s1', 'p1'), clip('s2', 'p2')],
+      { entries, pinSongIds: new Set(['s1']) },
+    )
+    assert.equal(order[0].songId, 's1')
+    assert.equal(order[1].songId, 's2')
+  })
+
   test('skip deprioritize leaves order', () => {
     const entries: ShortsSeenDeviceEntry[] = [
       { songId: 's1', artistKey: 'p1', seenAtMs: Date.now() },
