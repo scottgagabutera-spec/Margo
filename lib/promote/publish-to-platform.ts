@@ -8,6 +8,7 @@ import { publishVideoToTikTok } from '@/lib/promote/tiktok-publish'
 import { buildYouTubePromoteCopy, isMargoArtistAccount } from '@/lib/promote/youtube-copy'
 import { uploadVideoToYouTube } from '@/lib/promote/youtube-publish'
 import type { PromotePlatform } from '@/lib/promote/types'
+import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 
 type ConnectionRow = {
   id: string
@@ -32,6 +33,7 @@ export interface PlatformPublishInput {
   artistName: string
   publisherUsername?: string | null
   privacyStatus?: 'public' | 'unlisted' | 'private'
+  tiktokPrivacyLevel?: TikTokPrivacyLevel
   /** Public HTTPS MP4 URL — required for TikTok PULL_FROM_URL. */
   videoPublicUrl?: string | null
 }
@@ -91,6 +93,7 @@ export async function publishVideoToPlatform(
         videoUrl: input.videoPublicUrl,
         title,
         creatorUsername,
+        privacyLevel: input.tiktokPrivacyLevel,
       })
       const postId = result.postId || result.publishId
       const postUrl = result.postUrl
