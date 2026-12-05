@@ -41,6 +41,7 @@ import {
   SIGNUP_ALREADY_HAVE_ACCOUNT,
 } from '@/lib/auth-email-confirm-copy'
 import { SIGNUP_ALREADY_CONFIRMED_CODE } from '@/lib/auth-signup-duplicate'
+import { trackEvent } from '@/lib/analytics/track'
 import { LoadingRing } from '@/components/loading-ring'
 
 const ui = UI_FONT
@@ -467,7 +468,10 @@ export function AuthForm({
         setBrowserAccessToken(body.access_token)
         await rehydrate()
         const row = await waitUntilReady()
-        if (isSignup) toast.success('Welcome to Margo.')
+        if (isSignup) {
+          trackEvent('signup', { method: 'email_password' })
+          toast.success('Welcome to Margo.')
+        }
         if (onSuccess) {
           onSuccess()
         } else {

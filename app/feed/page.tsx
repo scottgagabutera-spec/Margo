@@ -98,6 +98,7 @@ import {
   shouldUseE2eShortsFixture,
 } from '@/lib/e2e-shorts-fixture'
 import { shouldUseE2eFeedReturnFixture } from '@/lib/e2e-feed-return-fixture'
+import { trackEvent } from '@/lib/analytics/track'
 import { E2eFeedReturnFixture } from '@/components/e2e-feed-return-fixture'
 import {
   parseFeedMixSurface,
@@ -762,6 +763,11 @@ function FeedPageInner() {
       if (!already) {
         const post = postsRef.current.find(p => p.id === postId)
         if (post) void notifyResonate(post)
+        trackEvent('resonate', {
+          target_type: 'post',
+          post_id: postId,
+          source: 'feed_lyrics',
+        })
       }
     } catch {
       setResonated(prev => {
