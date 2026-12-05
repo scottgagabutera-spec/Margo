@@ -11,6 +11,7 @@ import { warmProfile } from '@/lib/profile-warm'
 import { validateDisplayNameChoice, validateUsernameChoice } from '@/lib/username-validator'
 import { warmFeedPostsPrefetch } from '@/lib/primary-tab-prefetch'
 import { providerAvatarFromUser, providerFullNameFromUser } from '@/lib/oauth-profile-name'
+import { coerceProfileUsername } from '@/lib/profile-identity-username'
 import { createTemporaryMemberHandle } from '@/lib/temporary-member-handle'
 import { healProfileRowAndConsent } from '@/lib/auth-account-heal'
 
@@ -53,7 +54,7 @@ interface ActionResult {
 
 function mapRow(row: any): Identity {
   return {
-    username: row.username,
+    username: coerceProfileUsername(row.username),
     displayName: row.display_name ?? '',
     isArtist: !!row.is_artist,
     artistStatus: row.artist_status ?? null,

@@ -242,14 +242,16 @@ export function MobileTabBar() {
         >
           {tabPending('you') || youAwaitingIdentity ? (
             <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
-          ) : identity ? (
+          ) : identity?.username ? (
             <YouTabPortrait
               username={identity.username}
               displayName={identity.displayName || identity.username}
               avatarUrl={identity.avatarUrl}
               active={isOnProfile}
             />
-          ) : null}
+          ) : (
+            <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
+          )}
           {tabIndicator((isOnProfile || tabAcked('you')) && !tabPending('you'))}
         </Link>
       ) : (

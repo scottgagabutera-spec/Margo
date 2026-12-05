@@ -66,6 +66,8 @@ import { useProfileMemories } from '@/hooks/useProfileMemories'
 import { memoryTimelineYear } from '@/lib/memory/date-label'
 import { useMargoPageResume } from '@/hooks/useMargoPageResume'
 import { profileResumeKey } from '@/lib/margo-page-resume'
+import { partnerUnreadForProfileUsername } from '@/lib/profile-partner-unread'
+import { shouldShowProfileVisitorSkeleton } from '@/lib/profile-visitor-paint'
 
 const supabase = createClient()
 
@@ -529,10 +531,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [followsViewer, setFollowsViewer] = useState(false)
   const inboxUnread = useUnreadMessagesCount()
   const { conversations } = useMessaging()
-  const partnerUnread = useMemo(() => {
-    if (!profile?.username) return 0
-    return conversations.find((c) => c.otherUser.username === profile.username)?.unreadCount ?? 0
-  }, [conversations, profile?.username])
+  const partnerUnread = useMemo(
+    () => partnerUnreadForProfileUsername(conversations, profile?.username),
+    [conversations, profile?.username],
+  )
 
   const { requireAuth, rehydrate } = useAuthGate()
   const [resonated, setResonated] = useState<Set<string>>(() => {
@@ -771,7 +773,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         .discog-row::-webkit-scrollbar { display: none; }
       `}</style>
 
-      {loading && !profile && <ProfilePageSkeleton />}
+      {shouldShowProfileVisitorSkeleton(profile, notFound) && <ProfilePageSkeleton />}
 
       {!loading && notFound ? (
         <p className="margo-sr-only">Founding Listener — profile not available.</p>

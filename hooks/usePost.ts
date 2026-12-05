@@ -183,14 +183,16 @@ export function usePost(postId: string | null) {
     // Requires Realtime enabled on the `posts` table (Database →
     // Replication) — same caveat as usePosts. Without it this just
     // means the post won't live-update; the initial load still works.
-    const topic = `post-detail:${postId}`
-    const channel = supabase.channel(topic)
-    channel.on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'posts', filter: `id=eq.${postId}` },
-      () => { void load(postId) },
-    )
-    channel.subscribe()
+    // Unique topic per mount — Supabase reuses channel instances by name; a fixed
+    // `post-detail:${postId}` collides after subscribe() on fast remounts (Sentry).
+    const channel = supabase
+      .channel(`post-detail:${postId}:${crypto.randomUUID()}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'posts', filter: `id=eq.${postId}` },
+        () => { void load(postId) },
+      )
+      .subscribe()
 
     return () => {
       void supabase.removeChannel(channel)
