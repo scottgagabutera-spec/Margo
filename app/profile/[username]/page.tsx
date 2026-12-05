@@ -13,7 +13,6 @@ import { useOwnPrivatePosts } from '@/hooks/useOwnPrivatePosts'
 import { useProfileReplays } from '@/hooks/useProfileReplays'
 import { useAuthorLyricBacks } from '@/hooks/useAuthorLyricBacks'
 import { SongCatalogCard, type SongCardData } from '@/components/song-catalog-card'
-import { SongPreviewSheet, type SongPreviewSeed } from '@/components/song-preview-sheet'
 import { PostCard } from '@/components/post-card'
 import { CardExportModal } from '@/components/card-export-modal'
 import { resolveMargoMomentFromPost } from '@/lib/moment'
@@ -48,7 +47,7 @@ import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-ident
 import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
 import { ProfileBioClamp } from '@/components/profile-bio-clamp'
-import { shareProfile, getProfileShareUrl } from '@/lib/profile-share'
+import { shareProfile } from '@/lib/profile-share'
 import { profileLyricsStatCount } from '@/lib/profile-lyrics-stat-count'
 import { ProfileReportDialog } from '@/components/profile-report-dialog'
 import { MargoMenuSheet } from '@/components/margo-menu-sheet'
@@ -223,7 +222,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [followBusy, setFollowBusy] = useState(false)
   const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
   const [signatureReadOpen, setSignatureReadOpen] = useState(false)
-  const [previewSong, setPreviewSong] = useState<SongPreviewSeed | null>(null)
   const [favoriteArtists, setFavoriteArtists] = useState<ProfileFavoriteArtist[]>(() => {
     const c = username ? peekProfileCache(username) : null
     if (c?.surfaceLoadedAt) return c.favoriteArtists ?? []
@@ -544,7 +542,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     [profile?.username],
   )
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const [visitorMenuOpen, setVisitorMenuOpen] = useState(false)
   const [profileReportOpen, setProfileReportOpen] = useState(false)
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const [shareBusy, setShareBusy] = useState(false)
@@ -800,7 +797,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 onAccountMenuOpenChange={setAccountMenuOpen}
                 accountMenuTriggerRef={accountMenuTriggerRef}
                 onSignOut={() => { void handleSignOut() }}
-                onVisitorMenuOpen={() => setVisitorMenuOpen(true)}
+                onVisitorMenuOpen={() => setProfileReportOpen(true)}
                 headerSocial={
                   profile.isArtist ? (
                     <ProfileArtistLinks links={profile.artistLinks} variant="header" />
@@ -910,7 +907,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     }
                     return (
                       <div key={song.id} className="margo-profile-songs-preview__tile">
-                        <SongCatalogCard song={cardData} />
+                        <SongCatalogCard song={cardData} profileRail />
                       </div>
                     )
                   })}
@@ -977,17 +974,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                       }
                       return (
                         <div key={song.id} className="margo-profile-songs-preview__tile margo-profile-songs-preview__tile--desktop">
-                          <SongCatalogCard
-                            song={cardData}
-                            onSelect={() =>
-                              setPreviewSong({
-                                id: song.id,
-                                title: song.title,
-                                artist: song.artist_display_name,
-                                artwork: song.artwork_url,
-                              })
-                            }
-                          />
+                          <SongCatalogCard song={cardData} profileRail />
                         </div>
                       )
                     })}
@@ -1069,7 +1056,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                       }
                       return (
                         <div key={song.id} style={{ flexShrink: 0, width: '130px', scrollSnapAlign: 'start' }}>
-                          <SongCatalogCard song={cardData} onSelect={setPreviewSong} />
+                          <SongCatalogCard song={cardData} profileRail />
                         </div>
                       )
                     })}
@@ -1303,13 +1290,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           alt={profile.displayName || profile.username}
         />
       ) : null}
-      {previewSong ? (
-        <SongPreviewSheet
-          song={previewSong}
-          onClose={() => setPreviewSong(null)}
-          artistUsernameHint={profile?.username}
-        />
-      ) : null}
       <MargoMenuSheet
         variant="confirm"
         open={unfollowSheetOpen}
@@ -1320,31 +1300,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           setUnfollowSheetOpen(false)
           void handleFollowClick()
         }}
-      />
-      <MargoActionSheet
-        open={visitorMenuOpen}
-        onOpenChange={setVisitorMenuOpen}
-        actions={[
-          {
-            id: 'copy',
-            label: 'Copy profile link',
-            onSelect: () => {
-              setVisitorMenuOpen(false)
-              if (profile && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                void navigator.clipboard.writeText(getProfileShareUrl(profile.username))
-              }
-            },
-          },
-          {
-            id: 'report',
-            label: 'Report',
-            tone: 'destructive',
-            onSelect: () => {
-              setVisitorMenuOpen(false)
-              setProfileReportOpen(true)
-            },
-          },
-        ]}
       />
       {profile ? (
         <ProfileReportDialog

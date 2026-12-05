@@ -4,9 +4,9 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
@@ -14,9 +14,12 @@ import type {
   MargoMenuSheetProps,
   MargoMenuSheetRow,
 } from '@/lib/margo-menu-sheet-types'
+import { computeMargoPopoverPosition } from '@/lib/margo-popover-position'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+const POPOVER_WIDTH = 240
+const POPOVER_ROW_H = 44
 
 function trapFocus(container: HTMLElement, e: KeyboardEvent) {
   if (e.key !== 'Tab') return
@@ -84,6 +87,12 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const dragY = useRef(0)
   const titleId = useId()
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null)
+
+  const isConfirm = props.variant === 'confirm'
+  const presentation = isConfirm
+    ? 'confirm'
+    : (props.presentation ?? 'sheet')
 
   const close = useCallback(() => {
     onOpenChange(false)
@@ -92,12 +101,35 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
 
   useEffect(() => setMounted(true), [])
 
+  useLayoutEffect(() => {
+    if (!open || presentation !== 'popover' || props.variant !== 'menu') {
+      setPopoverPos(null)
+      return
+    }
+    const anchor = props.anchorRef?.current
+    if (!anchor) return
+    const rect = anchor.getBoundingClientRect()
+    const head = props.title || props.message ? 36 : 0
+    const menuHeight = head + props.rows.length * POPOVER_ROW_H + 8
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    const pos = computeMargoPopoverPosition({
+      triggerRect: rect,
+      menuWidth: POPOVER_WIDTH,
+      menuHeight,
+      viewportTop: vv?.offsetTop ?? 0,
+      viewportBottom: (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight),
+      viewportWidth: vv?.width ?? window.innerWidth,
+      viewportOffsetLeft: vv?.offsetLeft ?? 0,
+    })
+    setPopoverPos({ top: pos.top, left: pos.left })
+  }, [open, presentation, props])
+
   useEffect(() => {
-    if (!open) return
+    if (!open || presentation === 'popover') return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = prev }
-  }, [open])
+  }, [open, presentation])
 
   useEffect(() => {
     if (!open) return
@@ -118,14 +150,22 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     if (!open) return
     const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)
     first?.focus()
-  }, [open])
+  }, [open, popoverPos])
 
   if (!open || !mounted) return null
 
-  const isConfirm = props.variant === 'confirm'
+  const rootClass = [
+    'margo-menu-sheet-root',
+    `margo-menu-sheet-root--${presentation}`,
+  ].join(' ')
+
+  const panelStyle =
+    presentation === 'popover' && popoverPos
+      ? { top: popoverPos.top, left: popoverPos.left, width: POPOVER_WIDTH, position: 'fixed' as const }
+      : undefined
 
   return createPortal(
-    <div className="margo-menu-sheet-root" style={{ zIndex }}>
+    <div className={rootClass} style={{ zIndex }}>
       <button type="button" className="margo-menu-sheet__scrim" aria-label="Dismiss" onClick={close} />
       <div className="margo-menu-sheet__frame">
         <div
@@ -134,20 +174,24 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
           aria-modal="true"
           aria-labelledby={titleId}
           className="margo-menu-sheet__panel"
+          style={panelStyle}
           onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="margo-menu-sheet__handle"
-            aria-hidden
-            onPointerDown={(e) => { dragY.current = e.clientY }}
-            onPointerUp={(e) => {
-              if (e.clientY - dragY.current > 48) close()
-            }}
-          />
+          {presentation === 'sheet' ? (
+            <div
+              className="margo-menu-sheet__handle"
+              aria-hidden
+              onPointerDown={(e) => { dragY.current = e.clientY }}
+              onPointerUp={(e) => {
+                if (e.clientY - dragY.current > 48) close()
+              }}
+            />
+          ) : null}
           {isConfirm ? (
             <>
               <p id={titleId} className="margo-menu-sheet__title">{props.title}</p>
-              {props.message ? <p className="margo-menu-sheet__message">{props.message}</p> : null}
+              {props.message ? <div className="margo-menu-sheet__message">{props.message}</div> : null}
+              {props.children}
               <div className="margo-menu-sheet__confirm-actions">
                 <button
                   type="button"

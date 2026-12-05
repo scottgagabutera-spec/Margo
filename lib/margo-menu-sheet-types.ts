@@ -12,22 +12,27 @@ export type MargoMenuSheetRow = {
   onSelect: () => void
 }
 
+export type MargoMenuPresentation = 'popover' | 'sheet' | 'confirm'
+
 export type MargoMenuSheetConfirmProps = {
   variant: 'confirm'
+  presentation?: 'confirm'
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  message?: string
+  message?: ReactNode
   primaryLabel: string
   secondaryLabel?: string
   onPrimary: () => void
   primaryBusy?: boolean
   zIndex?: number
   returnFocusRef?: React.RefObject<HTMLElement | null>
+  children?: ReactNode
 }
 
 export type MargoMenuSheetMenuProps = {
   variant: 'menu'
+  presentation?: 'popover' | 'sheet'
   open: boolean
   onOpenChange: (open: boolean) => void
   title?: string
@@ -35,6 +40,7 @@ export type MargoMenuSheetMenuProps = {
   rows: MargoMenuSheetRow[]
   zIndex?: number
   returnFocusRef?: React.RefObject<HTMLElement | null>
+  anchorRef?: React.RefObject<HTMLElement | null>
 }
 
 export type MargoMenuSheetProps = MargoMenuSheetMenuProps | MargoMenuSheetConfirmProps

@@ -96,9 +96,11 @@ export function CardOverflowMenu({
       </button>
       <MargoMenuSheet
         variant="menu"
+        presentation="popover"
         open={open}
         onOpenChange={setOpen}
         rows={rows}
+        anchorRef={triggerRef}
         returnFocusRef={triggerRef}
       />
     </div>

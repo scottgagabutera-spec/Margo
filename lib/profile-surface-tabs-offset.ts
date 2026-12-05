@@ -15,6 +15,10 @@ export type ProfileTabsOffsetInput = {
   /** Artist social icons live in header — omit standalone social row */
   socialInHeader?: boolean
   safeAreaTopPx?: number
+  /** Visible viewport height on phone (e.g. ~680 with chrome + tab bar). */
+  visibleViewportPx?: number
+  /** Owner empty memories uses 44px strip instead of full tile */
+  compactMemoryEmpty?: boolean
 }
 
 /**
@@ -43,8 +47,12 @@ export function estimateProfileTabsTopY(input: ProfileTabsOffsetInput): number {
     block(14 + 6)
     block(s.songTile + 28)
   }
-  if (input.hasMemoriesStrip !== false) block(14 + 6 + s.memoryCard)
-  if (input.hasFavorites !== false) block(14 + 6 + s.chipH + s.favoriteAvatar)
+  if (input.hasMemoriesStrip !== false) {
+    const memH = input.compactMemoryEmpty !== false ? 44 : s.memoryCard
+    block(14 + 6 + memH)
+  }
+  if (input.hasFavorites !== false) block(14 + 6 + s.chipH + 44)
   y -= gap
+  void input.visibleViewportPx
   return Math.round(y)
 }

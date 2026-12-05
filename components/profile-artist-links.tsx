@@ -17,9 +17,7 @@ import { MargoSymbol } from '@/components/margo-symbol'
 import { ARTIST_LINK_FIELDS, type ArtistLinkKey } from '@/lib/artist-links'
 import type { ArtistApplicationLinks } from '@/lib/artist-music-group'
 import { UI_FONT } from '@/lib/fonts'
-import { useMemo, useState, type CSSProperties, type ComponentType } from 'react'
-import { MargoMenuSheet } from '@/components/margo-menu-sheet'
-import { MoreIcon } from '@/components/icons'
+import { type CSSProperties, type ComponentType } from 'react'
 import type { MargoIconProps } from '@/components/icons/icon-props'
 
 const font = UI_FONT
@@ -283,53 +281,32 @@ function ProfileArtistHeaderRow({
 }: {
   items: Array<{ key: ArtistLinkKey; label: string; href: string }>
 }) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const visible = useMemo(() => items.slice(0, HEADER_ICON_MAX), [items])
-  const overflow = useMemo(() => items.slice(HEADER_ICON_MAX), [items])
-
+  const visible = items.slice(0, HEADER_ICON_MAX)
   return (
-    <>
-      <div className="margo-profile-artist-header-icons">
-        {visible.map((item) => {
-          const Icon = ICONS[item.key]
-          return (
-            <a
-              key={item.key}
-              href={item.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={item.label}
-              className="margo-profile-artist-header-icons__link"
-            >
-              <Icon size={28} color="var(--text-secondary)" />
-            </a>
-          )
-        })}
-        {overflow.length > 0 ? (
-          <button
-            type="button"
-            className="margo-profile-artist-header-icons__more"
-            aria-label="More links"
-            onClick={() => setMoreOpen(true)}
+    <div className="margo-profile-artist-header-icons">
+      {visible.map((item) => {
+        const Icon = ICONS[item.key]
+        return (
+          <a
+            key={item.key}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={item.label}
+            className="margo-profile-artist-header-icons__link"
           >
-            <MoreIcon size={20} color="var(--text-secondary)" />
-          </button>
-        ) : null}
-      </div>
-      {overflow.length > 0 ? (
-        <MargoMenuSheet
-          variant="menu"
-          open={moreOpen}
-          onOpenChange={setMoreOpen}
-          title="Links"
-          rows={overflow.map((item) => ({
-            id: item.key,
-            label: item.label,
-            href: item.href,
-            onSelect: () => {},
-          }))}
-        />
-      ) : null}
-    </>
+            <Icon size={24} color="var(--text-secondary)" />
+          </a>
+        )
+      })}
+    </div>
   )
+}
+
+/** Keys present on profile but not shown in the compact header (max 4). */
+export function profileArtistHeaderOverflowKeys(
+  links: ArtistApplicationLinks | null | undefined,
+): ArtistLinkKey[] {
+  const all = ARTIST_LINK_FIELDS.flatMap((field) => (links?.[field.key] ? [field.key] : []))
+  return all.slice(HEADER_ICON_MAX)
 }

@@ -12,6 +12,7 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
+import { reportMessage } from '@/lib/observability/report-error'
 
 const supabase = createClient()
 
@@ -49,6 +50,8 @@ interface MessagingContextValue {
   inbox: Conversation[]
   requests: Conversation[]
   unreadCount: number
+  /** Hub / profile badge — RPC when available, else conversation sum. */
+  badgeUnreadCount: number
   loading: boolean
   loadingMoreConversations: boolean
   hasMoreConversations: boolean
@@ -203,6 +206,39 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
     [conversations]
   )
 
+  const [rpcUnread, setRpcUnread] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!userId) {
+      setRpcUnread(null)
+      return
+    }
+    let active = true
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('unread_messages_count', { p_user_id: userId })
+        if (!active) return
+        if (error) {
+          const missing = /unread_messages_count|42883|does not exist/i.test(error.message)
+          if (!missing) {
+            reportMessage('unread_messages_count rpc failed', 'warning', { message: error.message })
+          }
+          setRpcUnread(null)
+          return
+        }
+        setRpcUnread(typeof data === 'number' ? data : Number(data) || 0)
+      } catch {
+        if (active) {
+          reportMessage('unread_messages_count rpc threw', 'warning')
+          setRpcUnread(null)
+        }
+      }
+    })()
+    return () => { active = false }
+  }, [userId, unreadCount])
+
+  const badgeUnreadCount = rpcUnread ?? unreadCount
+
   const inbox = useMemo(() => conversations.filter(c => c.accepted), [conversations])
   const requests = useMemo(() => conversations.filter(c => !c.accepted), [conversations])
 
@@ -323,6 +359,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       inbox,
       requests,
       unreadCount,
+      badgeUnreadCount,
       loading,
       loadingMoreConversations,
       hasMoreConversations,
@@ -336,6 +373,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       inbox,
       requests,
       unreadCount,
+      badgeUnreadCount,
       loading,
       loadingMoreConversations,
       hasMoreConversations,

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { BackButton } from '@/components/back-button'
 import { ArtistBadge } from '@/components/artist-badge'
 import { MargoFollowButton } from '@/components/margo-follow-button'
@@ -31,8 +32,11 @@ export function ProfileFollowListPage({
   const [result, setResult] = useState<FollowListResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [searchDraft, setSearchDraft] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchAvailable, setSearchAvailable] = useState(true)
+  const [tabCounts, setTabCounts] = useState({ followers: 0, following: 0 })
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set())
   const [unfollowTarget, setUnfollowTarget] = useState<FollowListPerson | null>(null)
   const itemsLenRef = useRef(0)
@@ -44,14 +48,42 @@ export function ProfileFollowListPage({
     return () => window.clearTimeout(t)
   }, [searchDraft])
 
+  useEffect(() => {
+    let active = true
+    void Promise.all([
+      fetchProfileFollowList(username, 'followers', { limit: 1, offset: 0 }),
+      fetchProfileFollowList(username, 'following', { limit: 1, offset: 0 }),
+    ]).then(([f, g]) => {
+      if (!active) return
+      setTabCounts({
+        followers: f.ok ? f.total : 0,
+        following: g.ok ? g.total : 0,
+      })
+    })
+    return () => { active = false }
+  }, [username])
+
   const fetchAndMerge = useCallback(
     async (offset: number, append: boolean) => {
-      if (offset === 0) setLoading(true)
-      else setLoadingMore(true)
+      if (offset === 0) {
+        setLoading(true)
+        setLoadError(null)
+      } else setLoadingMore(true)
       const next = await fetchProfileFollowList(username, kind, {
-        search: searchQuery || undefined,
+        search: searchAvailable ? searchQuery || undefined : undefined,
         offset,
       })
+      if (!next.ok && !append) {
+        setLoadError(next.error === 'unavailable' ? 'Could not load this list.' : next.error)
+        setResult(next)
+        setLoading(false)
+        setLoadingMore(false)
+        return
+      }
+      if (next.ok) {
+        setSearchAvailable(next.searchAvailable)
+        setLoadError(null)
+      }
       setResult((prev) => {
         if (!append || !prev?.ok || !next.ok) return next
         const seen = new Set(prev.items.map((p) => p.id))
@@ -64,7 +96,7 @@ export function ProfileFollowListPage({
       setLoading(false)
       setLoadingMore(false)
     },
-    [username, kind, searchQuery],
+    [username, kind, searchQuery, searchAvailable],
   )
 
   useEffect(() => {
@@ -111,52 +143,61 @@ export function ProfileFollowListPage({
     return () => obs.disconnect()
   }, [result, loadingMore, loading, fetchAndMerge])
 
-  const title = kind === 'followers' ? 'Followers' : 'Following'
   const hostHandle = result && 'username' in result && result.username ? result.username : username
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      <div
-        style={{
-          maxWidth: '560px',
-          margin: '0 auto',
-          padding: 'calc(var(--nav-height, 72px) + 8px) 20px var(--margo-page-padding-bottom)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, minHeight: 44 }}>
+      <div className="margo-profile-follow-list" style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(var(--nav-height, 72px) + 8px) 16px var(--margo-page-padding-bottom)' }}>
+        <header className="margo-profile-follow-list__header">
           <BackButton fallbackHref={`/profile/${hostHandle}`} variant="chrome" label="Back to profile" />
-          <p style={{ margin: 0, flex: 1, fontFamily: font, fontSize: 'var(--margo-type-h)', fontWeight: 500, color: 'var(--text-secondary)' }}>
-            {title}
-            <span style={{ fontWeight: 400, marginLeft: 6 }}>@{hostHandle}</span>
-          </p>
-        </div>
+          <p className="margo-profile-follow-list__center">@{hostHandle}</p>
+          <span style={{ width: 44 }} aria-hidden />
+        </header>
+
+        <nav className="margo-profile-follow-list__tabs" aria-label="Follow lists">
+          <FollowTab
+            href={`/profile/${hostHandle}/followers`}
+            active={kind === 'followers'}
+            label="Followers"
+            count={tabCounts.followers}
+          />
+          <FollowTab
+            href={`/profile/${hostHandle}/following`}
+            active={kind === 'following'}
+            label="Following"
+            count={tabCounts.following}
+          />
+        </nav>
 
         <FollowSearchBar
           value={searchDraft}
           onChange={setSearchDraft}
-          onCancel={() => {
-            setSearchDraft('')
-            setSearchQuery('')
-          }}
+          onCancel={() => { setSearchDraft(''); setSearchQuery('') }}
+          disabled={!searchAvailable}
+          placeholder={searchAvailable ? 'Search' : 'Search is not available yet'}
         />
 
         {loading && <NotificationRowSkeletonList count={5} />}
 
-        {!loading && result && !result.ok && result.error === 'not_found' && (
+        {loadError && !loading ? (
+          <FollowListErrorRetry message={loadError} onRetry={() => void fetchAndMerge(0, false)} />
+        ) : null}
+
+        {!loading && !loadError && result && !result.ok && result.error === 'not_found' && (
           <FollowEmpty>No one here by that name.</FollowEmpty>
         )}
-        {!loading && result && !result.ok && result.error === 'private_profile' && (
+        {!loading && !loadError && result && !result.ok && result.error === 'private_profile' && (
           <FollowEmpty>This account is private.</FollowEmpty>
         )}
-        {!loading && result && !result.ok && result.error === 'lists_private' && (
+        {!loading && !loadError && result && !result.ok && result.error === 'lists_private' && (
           <FollowEmpty>They keep this list private.</FollowEmpty>
         )}
 
-        {!loading && result?.ok && result.items.length === 0 && (
+        {!loading && !loadError && result?.ok && result.items.length === 0 && (
           <FollowEmpty>{kind === 'followers' ? 'No one here yet.' : 'Not following anyone yet.'}</FollowEmpty>
         )}
 
-        {!loading && result?.ok && result.items.length > 0 && (
+        {!loading && !loadError && result?.ok && result.items.length > 0 && (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {result.items.map((person) => (
               <FollowRow
@@ -175,6 +216,7 @@ export function ProfileFollowListPage({
       {unfollowTarget ? (
         <MargoMenuSheet
           variant="confirm"
+          presentation="confirm"
           open={!!unfollowTarget}
           onOpenChange={(open) => { if (!open) setUnfollowTarget(null) }}
           title={`Unfollow @${unfollowTarget.username}?`}
@@ -199,9 +241,39 @@ export function ProfileFollowListPage({
   )
 }
 
-function FollowEmpty({ children }: { children: ReactNode }) {
+function FollowTab({
+  href,
+  active,
+  label,
+  count,
+}: {
+  href: string
+  active: boolean
+  label: string
+  count: number
+}) {
   return (
-    <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>{children}</p>
+    <Link
+      href={href}
+      className={active ? 'margo-profile-follow-list__tab--active' : 'margo-profile-follow-list__tab'}
+      aria-current={active ? 'page' : undefined}
+    >
+      {label}
+      <span className="margo-profile-follow-list__tab-count">{count}</span>
+    </Link>
+  )
+}
+
+function FollowEmpty({ children }: { children: ReactNode }) {
+  return <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>{children}</p>
+}
+
+function FollowListErrorRetry({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div style={{ textAlign: 'center', padding: '24px 0' }}>
+      <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', marginBottom: 12 }}>{message}</p>
+      <button type="button" className="margo-btn margo-btn--secondary" onClick={onRetry}>Retry</button>
+    </div>
   )
 }
 
@@ -209,18 +281,23 @@ function FollowSearchBar({
   value,
   onChange,
   onCancel,
+  disabled,
+  placeholder,
 }: {
   value: string
   onChange: (v: string) => void
   onCancel: () => void
+  disabled?: boolean
+  placeholder: string
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
       <input
         type="search"
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search"
+        placeholder={placeholder}
         aria-label="Search this list"
         style={{
           flex: 1,
@@ -232,6 +309,7 @@ function FollowSearchBar({
           fontFamily: font,
           fontSize: TYPE.secondary,
           padding: '0 12px',
+          opacity: disabled ? 0.65 : 1,
         }}
       />
       <button
@@ -266,47 +344,21 @@ function FollowRow({
   onFollowed: (id: string) => void
 }) {
   const handle = person.username
+  const name = person.displayName?.trim()
   return (
     <li>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          minHeight: 56,
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, borderBottom: '1px solid var(--border)' }}>
         <PendingNavLink
           href={`/profile/${person.username}`}
           indicator="overlay"
           ringSize={22}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            flex: 1,
-            minWidth: 0,
-            textDecoration: 'none',
-            color: 'inherit',
-            borderRadius: 0,
-          }}
+          style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}
         >
-          <span
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: '50%',
-              overflow: 'hidden',
-              flexShrink: 0,
-              background: person.avatarUrl
-                ? 'none'
-                : 'linear-gradient(135deg, var(--gold), var(--gold-2))',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+          <span style={{
+            width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
+            background: person.avatarUrl ? 'none' : 'linear-gradient(135deg, var(--gold), var(--gold-2))',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
             {person.avatarUrl ? (
               <img src={person.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
@@ -320,6 +372,11 @@ function FollowRow({
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>@{handle}</span>
               <ArtistBadge isArtist={person.isArtist} artistStatus={null} size={11} />
             </span>
+            {name && name.toLowerCase() !== handle.toLowerCase() ? (
+              <span style={{ display: 'block', fontFamily: font, fontSize: TYPE.meta, color: 'var(--text-muted)', marginTop: 1 }}>
+                {name}
+              </span>
+            ) : null}
           </span>
         </PendingNavLink>
         <MargoFollowButton
@@ -335,10 +392,7 @@ function FollowRow({
               const { data: authData } = await supabase.auth.getUser()
               const uid = authData.user?.id
               if (!uid) return
-              const { error } = await supabase.from('follows').insert({
-                follower_id: uid,
-                followee_id: person.id,
-              })
+              const { error } = await supabase.from('follows').insert({ follower_id: uid, followee_id: person.id })
               if (!error) onFollowed(person.id)
             })()
           }}

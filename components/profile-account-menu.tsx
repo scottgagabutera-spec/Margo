@@ -62,10 +62,11 @@ export function ProfileAccountMenu({
   return (
     <MargoMenuSheet
       variant="menu"
+      presentation="popover"
       open={open}
       onOpenChange={onOpenChange}
-      title="Account"
       rows={rows}
+      anchorRef={triggerRef}
       returnFocusRef={triggerRef}
     />
   )

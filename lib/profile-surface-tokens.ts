@@ -33,7 +33,7 @@ export const PROFILE_SURFACE = {
   btnFont: 13,
   socialTile: 28,
   chipH: 28,
-  favoriteAvatar: 48,
+  favoriteAvatar: 44,
   signatureStripH: 44,
   memoryCard: 88,
   songTile: 80,

@@ -38,7 +38,7 @@ export function ProfileMemoriesStrip({
           </>
         ) : (
           <>
-            {isOwnProfile ? <ProfileMemoryAddTile labeled={ownerEmpty} /> : null}
+            {isOwnProfile ? <ProfileMemoryAddTile labeled={ownerEmpty} compactStrip={ownerEmpty} /> : null}
             {row.map((m, i) => (
               <ProfileMemoryTile key={m.id} memory={m} priority={i < 6} />
             ))}

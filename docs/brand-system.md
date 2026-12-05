@@ -95,5 +95,16 @@ Applied to Edit profile, Message, Share, and Following (secondary follow state) 
 | `--profile-song-tile` | 80 |
 | `--profile-memory` | 88 |
 | `--profile-signature-h` | 44 |
+| `--profile-fav-avatar` | 44 |
+
+## Menu presentations (`MargoMenuSheet`)
+
+| Category | When | Presentation |
+|----------|------|----------------|
+| Action menu (2–6 rows) | Button overflow / profile dots | `presentation="popover"` — 220–260px宽, anchored to trigger, 25% scrim |
+| Confirm / single action | Delete, unfollow, visitor report | `variant="confirm"` — centered card, max 320px |
+| Long / sheet | Legacy action sheets, signature owner sheet | `presentation="sheet"` — bottom sheet, 45% scrim |
+
+Popover row height: **44px**. Sheet row height: **48px** (`--margo-menu-row-h`).
 
 CSS class: `margo-profile-surface-section-title`. Canonical constants: `PROFILE_BRAND.sectionTitle` in `lib/profile-surface-tokens.ts`.
