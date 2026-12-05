@@ -10,7 +10,7 @@ import { FEED_TYPE } from '@/lib/fonts'
 import { LockIcon } from '@/components/icons'
 import { FeedIconMore } from '@/components/feed-card-icons'
 import { MargoActionSheet } from '@/components/margo-action-sheet'
-import { MargoDeleteConfirm } from '@/components/margo-delete-confirm'
+import { DeleteMomentDialog } from '@/components/delete-moment-dialog'
 import { persistActivePrimaryScroll } from '@/components/primary-tab-shell'
 import { navigateToPostThread } from '@/lib/post-thread-nav'
 import { createClient } from '@/lib/supabase/client'
@@ -122,11 +122,10 @@ export function ProfileLyricRow({ post, showOwnerMenu, onPrivacyChange, onDelete
               },
             ]}
           />
-          <MargoDeleteConfirm
+          <DeleteMomentDialog
             open={deleteOpen}
             onOpenChange={setDeleteOpen}
             postId={post.id}
-            anchorRef={rowRef}
             onDeleted={() => onDeleted?.(post.id)}
           />
         </>
