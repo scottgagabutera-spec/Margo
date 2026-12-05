@@ -111,7 +111,7 @@ export {
 /** Queue items that no longer need artist action. */
 export const PROMOTE_RESOLVED_STATUSES = ['published', 'rejected', 'failed'] as const
 
-export const PROMOTE_RESOLVED_RETENTION_MS = 24 * 60 * 60 * 1000
+export const PROMOTE_RESOLVED_RETENTION_MS = 2 * 60 * 60 * 1000
 
 /** Expire pending_review + rejected catalog candidates from DB (and paired R2 staging). */
 export const PROMOTE_CANDIDATE_EXPIRY_MS = 2 * 60 * 60 * 1000
@@ -122,7 +122,7 @@ export function isResolvedPromoteStatus(
   return (PROMOTE_RESOLVED_STATUSES as readonly string[]).includes(status)
 }
 
-/** Keep pending_review / approved / publishing / partial. Hide resolved rows after 24h. */
+/** Keep pending_review / approved / publishing / partial. Hide resolved rows after PROMOTE_RESOLVED_RETENTION_MS. */
 export function isPromoteQueueItemVisible(
   status: PromoteQueueStatus | string,
   updatedAt: string | Date | null | undefined,

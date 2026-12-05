@@ -76,6 +76,7 @@ export function MiniPlayer() {
   const isHidden =
     engineState.mode === 'idle' ||
     pathname?.startsWith('/song/') ||
+    pathname?.startsWith('/studio/promote') ||
     pathname === '/' ||
     isOnFeedShortsTab
 

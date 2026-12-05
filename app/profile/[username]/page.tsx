@@ -317,6 +317,11 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
       setNotFound(true)
       setProfile(null)
       setLoading(false)
+    }).catch(() => {
+      if (!active) return
+      setNotFound(true)
+      setProfile(null)
+      setLoading(false)
     })
     return () => { active = false }
   }, [username])

@@ -2884,7 +2884,27 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-menu-sheet-root--confirm .margo-menu-sheet__panel {
   border-radius: 16px;
   max-width: 320px;
+  padding: 0;
   animation: margo-menu-confirm-in 180ms var(--ease-out);
+  pointer-events: auto;
+}
+.margo-menu-sheet-root--confirm .margo-menu-sheet__title {
+  padding: 20px 20px 0;
+  text-align: center;
+}
+.margo-menu-sheet-root--confirm .margo-menu-sheet__message {
+  padding: 8px 20px 0;
+  text-align: center;
+}
+.margo-menu-sheet-root--confirm-brand .margo-menu-sheet__confirm-primary {
+  background: var(--gold-faint);
+  color: var(--gold);
+  border: 1px solid var(--gold-border);
+}
+.margo-menu-sheet-root--confirm-destructive .margo-menu-sheet__confirm-primary {
+  background: color-mix(in oklch, var(--destructive) 18%, transparent);
+  color: var(--destructive);
+  border: none;
 }
 .margo-menu-sheet-root--popover .margo-menu-sheet__scrim {
   background: rgba(7, 6, 10, 0.25);
@@ -2902,6 +2922,20 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   border: var(--margo-frame-border);
   background: var(--surface);
   animation: margo-menu-popover-in 160ms var(--ease-out);
+}
+.margo-menu-sheet-root--popover-compact .margo-menu-sheet__panel {
+  min-width: 0;
+  max-width: 200px;
+  max-height: 196px;
+  overflow-y: auto;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+.margo-menu-sheet-root--popover-compact .margo-menu-sheet__row {
+  min-height: 34px;
+  height: auto;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 .margo-menu-sheet__sep {
   height: 1px;
@@ -3282,8 +3316,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   min-height: var(--margo-menu-row-h);
   border-radius: 12px;
   border: none;
-  background: color-mix(in oklch, var(--destructive) 18%, transparent);
-  color: var(--destructive);
+  background: transparent;
+  color: var(--text);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-size: var(--margo-menu-label);
   font-weight: 600;
@@ -3756,18 +3790,14 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-profile-signature-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
-  background: rgba(0, 0, 0, 0.62);
+  z-index: 320;
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 24px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--margo-tabbar-h, 0px));
   box-sizing: border-box;
-}
-@media (min-width: 768px) {
-  .margo-profile-signature-sheet-backdrop {
-    align-items: center;
-  }
 }
 .margo-profile-signature-sheet {
   width: 100%;
@@ -4969,7 +4999,7 @@ html[data-margo-hub-sheet-flush-top] .margo-hub-sheet {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-size: var(--margo-type-l);
   line-height: 1.25;
-  color: var(--text-muted);
+  color: var(--gold);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -17,6 +17,10 @@ import {
 } from '@/lib/promote/promote-queue-session-cache'
 import type { PromoteQueueRow } from '@/lib/promote/types'
 import { PromoteInlineStatus, PromotePageFrame } from '@/components/promote/promote-page-shell'
+import { PromoteQueueSkeleton } from '@/components/promote/promote-queue-skeleton'
+import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
+import { resolveExportMediaFetchUrl } from '@/lib/moment-export/video/resolve-export-media-url'
+import { warmUrl } from '@/lib/audio-engine'
 
 const font = UI_FONT
 const supabase = createClient()
@@ -41,6 +45,36 @@ function StudioPromotePageInner() {
   const initialQueueLoadRef = useRef(false)
   const isActiveArtist = identity?.isArtist && identity.artistStatus === 'active'
   const hasQueueSnapshot = items.length > 0
+  const visibilityRatios = useRef(new Map<string, number>())
+  const [visibleCardId, setVisibleCardId] = useState<string | null>(null)
+  const [activePreviewCardId, setActivePreviewCardId] = useState<string | null>(null)
+
+  const reportCardVisibility = useCallback((id: string, ratio: number) => {
+    visibilityRatios.current.set(id, ratio)
+    let bestId: string | null = null
+    let best = 0.5
+    for (const [cid, r] of visibilityRatios.current) {
+      if (r > best) {
+        best = r
+        bestId = cid
+      }
+    }
+    setVisibleCardId((prev) => (prev === bestId ? prev : bestId))
+  }, [])
+
+  useEffect(() => {
+    if (!visibleCardId) return
+    const item = items.find((i) => i.id === visibleCardId)
+    if (!item) return
+    const audio = item.sourcePostId
+      ? audioByPost[item.sourcePostId]
+      : audioByPost[item.id]
+    const start = audio?.snippetStart
+    const raw = audio?.audioUrl
+    if (!raw || start == null) return
+    const fetchUrl = resolveExportMediaFetchUrl(raw)
+    warmUrl(fetchUrl, Math.max(0, start))
+  }, [visibleCardId, items, audioByPost])
 
   const registerPublishAbort = useCallback((abort: () => void) => {
     publishAbortHandlers.current.add(abort)
@@ -143,14 +177,44 @@ function StudioPromotePageInner() {
         }
       }
       for (const item of items) {
-        if (!item.sourcePostId && item.sourceSongId) {
+        const songId = item.sourceSongId ?? null
+        const fallbackAudio = songId ? audioBySong.get(songId) ?? null : null
+        const snippetStart = item.snippetStartSec
+        const snippetEnd = item.snippetEndSec
+        if (item.sourcePostId) {
+          const postKey = item.sourcePostId
+          const entry = map[postKey] ?? {
+            songId,
+            audioUrl: fallbackAudio,
+            snippetStart,
+            snippetEnd,
+          }
+          if (!entry.audioUrl && fallbackAudio) entry.audioUrl = fallbackAudio
+          if (entry.snippetStart == null && snippetStart != null) entry.snippetStart = snippetStart
+          if (entry.snippetEnd == null && snippetEnd != null) entry.snippetEnd = snippetEnd
+          if (!entry.songId && songId) entry.songId = songId
+          map[postKey] = entry
+        } else if (songId) {
           map[item.id] = {
-            songId: item.sourceSongId,
-            audioUrl: audioBySong.get(item.sourceSongId) ?? null,
-            snippetStart: item.snippetStartSec,
-            snippetEnd: item.snippetEndSec,
+            songId,
+            audioUrl: fallbackAudio,
+            snippetStart,
+            snippetEnd,
           }
         }
+      }
+      for (const item of items) {
+        const key = item.sourcePostId ?? item.id
+        const entry = map[key]
+        if (!entry?.audioUrl) continue
+        const songId = entry.songId ?? item.sourceSongId
+        if (!songId) continue
+        entry.audioUrl = resolveCatalogPlaybackMediaUrl(entry.audioUrl, {
+          profileId: item.profileId,
+          songId,
+          songTitle: item.songTitle,
+          artistName: item.artistName,
+        }) ?? entry.audioUrl
       }
       setAudioByPost(map)
     })()
@@ -195,7 +259,7 @@ function StudioPromotePageInner() {
   if (identityLoading && !hasQueueSnapshot) {
     return (
       <PromotePageFrame>
-        <PromoteInlineStatus message="Loading promotion queue…" />
+        <PromoteQueueSkeleton />
       </PromotePageFrame>
     )
   }
@@ -213,7 +277,7 @@ function StudioPromotePageInner() {
   if (bootstrapping && !hasQueueSnapshot) {
     return (
       <PromotePageFrame>
-        <PromoteInlineStatus message="Loading promotion queue…" />
+        <PromoteQueueSkeleton />
       </PromotePageFrame>
     )
   }
@@ -230,7 +294,7 @@ function StudioPromotePageInner() {
         Review size, color, effect, and platforms, then Approve and Publish.
       </p>
       <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', marginBottom: '8px' }}>
-        Pending and rejected candidates are removed after 2 hours. Published and failed posts hide from this list after 24 hours.
+        Pending, rejected, published, and failed items leave this list after 2 hours.
       </p>
       <Link href="/settings" style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', textDecoration: 'none' }}>
         Connected accounts & preferences
@@ -260,6 +324,10 @@ function StudioPromotePageInner() {
                 snippetEnd={audio?.snippetEnd ?? item.snippetEndSec}
                 onUpdated={(options) => void loadQueue(options)}
                 onPublishAbortRegister={registerPublishAbort}
+                scrollActive={visibleCardId === item.id}
+                activePreviewCardId={activePreviewCardId}
+                onPreviewExclusive={setActivePreviewCardId}
+                onVisibilityReport={reportCardVisibility}
               />
             )
           })

@@ -8,7 +8,7 @@ export const runtime = 'nodejs'
  * R2 CORS allows https://trymargo.com only — preview (*.vercel.app) and
  * localhost need this to decode snippet audio in the browser.
  *
- * Only https://audio.trymargo.com/Margo/audio/*, .../artwork/*, and .../artists/* are allowed.
+ * Allowed: audio.trymargo.com catalog paths and this project’s Supabase storage object URLs.
  */
 export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get('url')
@@ -17,12 +17,21 @@ export async function GET(req: NextRequest) {
   }
 
   const range = req.headers.get('range')
-  const upstream = await fetch(raw, {
+  let upstream = await fetch(raw, {
     headers: range ? { Range: range } : undefined,
     cache: 'force-cache',
   })
 
+  if (!upstream.ok && upstream.status !== 206 && range) {
+    upstream = await fetch(raw, { cache: 'force-cache' })
+  }
+
   if (!upstream.ok && upstream.status !== 206) {
+    console.warn('[moment-export/media] upstream failed', {
+      url: raw,
+      status: upstream.status,
+      hadRange: !!range,
+    })
     return NextResponse.json(
       { error: 'Upstream unavailable' },
       { status: upstream.status === 404 ? 404 : 502 },

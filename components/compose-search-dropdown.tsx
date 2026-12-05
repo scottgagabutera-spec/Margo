@@ -126,6 +126,7 @@ function ResultsList({
   onSelect: (result: ComposeSearchHit) => void
 }) {
   return (
+    <div onMouseDown={(e) => e.preventDefault()}>
     <>
       {loading && (
         <div
@@ -293,6 +294,7 @@ function ResultsList({
         )
       })}
     </>
+    </div>
   )
 }
 

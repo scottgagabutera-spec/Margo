@@ -141,12 +141,7 @@ function SectionSearch({
   }, [search.setQuery])
 
   return (
-    <div
-      onFocusCapture={() => setActive(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setActive(false)
-      }}
-    >
+    <div onFocusCapture={() => setActive(true)}>
       <div className="margo-profile-favorites-inline-search__field">
         <MargoSearchInput
           value={search.query}
@@ -157,14 +152,16 @@ function SectionSearch({
           compact
           className="margo-search margo-search--profile-favorites"
         />
-        <button
-          type="button"
-          className="margo-profile-favorites-inline-search__close"
-          aria-label="Clear search and close"
-          onClick={close}
-        >
-          <CloseIcon size={14} color="var(--text-secondary)" />
-        </button>
+        {(active || search.query.length > 0) ? (
+          <button
+            type="button"
+            className="margo-profile-favorites-inline-search__close"
+            aria-label="Clear search and close"
+            onClick={close}
+          >
+            <CloseIcon size={14} color="var(--text-secondary)" />
+          </button>
+        ) : null}
       </div>
       <ProfileFavoritesSearchResults
         kind={kind}

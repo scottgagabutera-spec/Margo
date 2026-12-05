@@ -35,8 +35,8 @@ export const STAGE_CARD_LAYOUT_REF = {
     fontStyle: 'italic' as const,
     fontWeight: 400,
     /** Maximum Feed lyric size — shrinks to minFontSize to keep a thought intact */
-    fontSize: 17,
-    minFontSize: 14,
+    fontSize: 19,
+    minFontSize: 16,
     lineHeight: 1.34,
     /** Extra space between selected lines (not wrap continuations), in em */
     stanzaGapEm: 0.42,
@@ -97,8 +97,8 @@ export const STAGE_SHORTS_LAYOUT_REF = {
   borderRadius: 0,
   lyric: {
     /** Maximum Shorts lyric size — stacked poem, not a feed card scaled up */
-    fontSize: 17,
-    minFontSize: 14,
+    fontSize: 24,
+    minFontSize: 18,
     lineHeight: 1.28,
     stanzaGapEm: 0.38,
   },

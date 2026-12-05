@@ -18,6 +18,15 @@ import { SettingsOnboardingPreference } from '@/components/settings-onboarding-p
 import { resolveBecomeArtistSettingsState } from '@/lib/become-artist-settings-row'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { ArtistFavoriteMentionsCard } from '@/components/artist-favorite-mentions-card'
+import {
+  DEPTH_PAGE,
+  depthFieldLabel,
+  depthPageShell,
+  depthPageTitle,
+  depthRow,
+  depthRowGroup,
+  depthSectionTitle,
+} from '@/lib/depth-page-brand'
 
 const supabase = createClient()
 
@@ -61,35 +70,13 @@ interface ArtistApplication {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        fontFamily: font,
-        fontSize: TYPE.label,
-        fontWeight: 700,
-        letterSpacing: '2px',
-        textTransform: 'uppercase',
-        color: 'var(--text-muted)',
-        marginBottom: '12px',
-      }}
-    >
-      {children}
-    </div>
-  )
+  return <div style={depthSectionTitle}>{children}</div>
 }
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '24px',
-      }}
-    >
-      {children}
+    <div style={{ ...depthRowGroup, padding: `${DEPTH_PAGE.innerGap}px 0` }}>
+      <div style={{ padding: `0 ${DEPTH_PAGE.padX}px` }}>{children}</div>
     </div>
   )
 }
@@ -504,25 +491,9 @@ export default function AccountSettingsPage() {
   }
 
   return (
-    <div
-      style={{
-        maxWidth: 640,
-        margin: '0 auto',
-        padding: 'calc(var(--nav-height, 72px) + 24px) 24px var(--margo-page-padding-bottom)',
-      }}
-    >
+    <div style={{ ...depthPageShell, maxWidth: 640 }}>
       {refreshing && <PromoteInlineStatus message="Updating settings…" tone="gold" />}
-      <h1
-        style={{
-          fontFamily: font,
-          fontSize: '1.0625rem',
-          fontWeight: 500,
-          color: 'var(--text)',
-          marginBottom: '32px',
-        }}
-      >
-        Account Settings
-      </h1>
+      <h1 style={depthPageTitle}>Account settings</h1>
       {saveError ? (
         <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', margin: '-16px 0 24px' }} role="alert">
           {saveError}

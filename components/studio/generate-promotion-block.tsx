@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { UI_FONT } from '@/lib/fonts'
+import { DEPTH_PAGE, depthFieldLabel, depthInput, depthSectionTitle } from '@/lib/depth-page-brand'
 
-const font = UI_FONT
+const font = DEPTH_PAGE.fontUi
 
 type GenerateMode = 'auto' | 'directive' | 'manual'
 type MomentCount = 1 | 2 | 3
@@ -18,44 +18,24 @@ interface GeneratePromotionBlockProps {
   lineCount: number
 }
 
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontFamily: font,
-  fontSize: '0.75rem',
-  color: 'var(--text-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: '1.5px',
-  marginBottom: '6px',
-}
+const labelStyle: React.CSSProperties = depthFieldLabel
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '12px 14px',
-  background: 'var(--surface-2)',
-  border: '1px solid var(--border)',
-  borderRadius: '10px',
-  color: 'var(--text)',
-  fontFamily: font,
-  fontSize: '0.95rem',
-  outline: 'none',
-  boxSizing: 'border-box',
-  minHeight: '44px',
-}
+const inputStyle: React.CSSProperties = { ...depthInput, minHeight: 44 }
 
 function modeButtonStyle(active: boolean): React.CSSProperties {
   return {
     flex: 1,
     minHeight: '44px',
     padding: '10px 12px',
-    borderRadius: '10px',
+    borderRadius: DEPTH_PAGE.radiusCard,
     border: `1px solid ${active ? 'var(--gold-border)' : 'var(--border)'}`,
     background: active ? 'var(--gold-faint)' : 'var(--surface-2)',
     color: active ? 'var(--gold)' : 'var(--text-2)',
     fontFamily: font,
-    fontSize: '0.75rem',
+    fontSize: DEPTH_PAGE.type.btn,
     cursor: 'pointer',
-    textTransform: 'uppercase',
-    letterSpacing: '0.6px',
+    textTransform: 'none',
+    letterSpacing: 'normal',
   }
 }
 
@@ -63,7 +43,7 @@ function countButtonStyle(active: boolean): React.CSSProperties {
   return {
     minWidth: '44px',
     minHeight: '44px',
-    borderRadius: '10px',
+    borderRadius: DEPTH_PAGE.radiusCard,
     border: `1px solid ${active ? 'var(--gold-border)' : 'var(--border)'}`,
     background: active ? 'var(--gold-faint)' : 'transparent',
     color: active ? 'var(--gold)' : 'var(--text-2)',
@@ -147,25 +127,9 @@ export function GeneratePromotionBlock(props: GeneratePromotionBlockProps) {
       border: '1px solid var(--border)',
       borderRadius: '12px',
     }}>
-      <div style={{ marginBottom: '12px' }}>
-        <p style={{
-          fontFamily: font,
-          fontSize: '0.75rem',
-          color: 'var(--gold)',
-          textTransform: 'uppercase',
-          letterSpacing: '1.5px',
-          margin: '0 0 4px',
-        }}>
-          Auto-Promote
-        </p>
-        <h3 style={{
-          fontFamily: font,
-          fontSize: '1rem',
-          fontWeight: 600,
-          color: 'var(--text)',
-          margin: 0,
-        }}>
-          Generate Promotion
+      <div style={{ marginBottom: DEPTH_PAGE.innerGap }}>
+        <h3 style={{ ...depthSectionTitle, marginTop: 0 }}>
+          Generate promotion
         </h3>
         <p style={{
           fontFamily: font,

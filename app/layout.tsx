@@ -233,20 +233,20 @@ export default function RootLayout({
         <Toaster
           theme="dark"
           position="top-center"
-          offset={80}
-          visibleToasts={1}
-          duration={2400}
+          offset={72}
+          visibleToasts={2}
+          duration={2800}
           toastOptions={{
             style: {
               fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
-              fontSize: '0.75rem',
+              fontSize: '14px',
               fontWeight: 500,
-              letterSpacing: '0.2px',
+              letterSpacing: '0.01em',
               background: 'var(--surface)',
-              color: 'var(--text-secondary)',
-              border: '1px solid var(--border)',
-              borderRadius: '50px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+              color: 'var(--text)',
+              border: '1px solid var(--gold-border)',
+              borderRadius: '12px',
+              boxShadow: '0 10px 28px rgba(0,0,0,0.4)',
               padding: '10px 16px',
             },
             classNames: {

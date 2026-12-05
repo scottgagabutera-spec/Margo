@@ -19,8 +19,12 @@ import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
-const POPOVER_WIDTH = 240
-const POPOVER_ROW_H = 44
+const POPOVER_WIDTH_DEFAULT = 240
+const POPOVER_WIDTH_COMPACT = 172
+const POPOVER_ROW_H = 40
+const POPOVER_ROW_H_COMPACT = 34
+/** Studio grid: cap menu height so the popover stays on one cover. */
+const POPOVER_MAX_HEIGHT_COMPACT = 196
 
 function trapFocus(container: HTMLElement, e: KeyboardEvent) {
   if (e.key !== 'Tab') return
@@ -88,7 +92,7 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const dragY = useRef(0)
   const titleId = useId()
-  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number } | null>(null)
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null)
 
   const isConfirm = props.variant === 'confirm'
   const presentation = isConfirm
@@ -114,18 +118,28 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     if (!anchor) return
     const rect = anchor.getBoundingClientRect()
     const head = props.title || props.message ? 36 : 0
-    const menuHeight = head + props.rows.length * POPOVER_ROW_H + 8
+    const compact = props.popoverCompact === true
+    const rowH = compact ? POPOVER_ROW_H_COMPACT : POPOVER_ROW_H
+    const menuWidth = compact ? POPOVER_WIDTH_COMPACT : POPOVER_WIDTH_DEFAULT
+    const naturalHeight = head + props.rows.length * rowH + 8
+    const menuHeight = compact
+      ? Math.min(naturalHeight, POPOVER_MAX_HEIGHT_COMPACT)
+      : naturalHeight
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     const pos = computeMargoPopoverPosition({
       triggerRect: rect,
-      menuWidth: POPOVER_WIDTH,
+      menuWidth,
       menuHeight,
       viewportTop: vv?.offsetTop ?? 0,
       viewportBottom: (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight),
       viewportWidth: vv?.width ?? window.innerWidth,
       viewportOffsetLeft: vv?.offsetLeft ?? 0,
+      placement: compact ? 'beside' : 'below',
+      besideColumnBoundaryX: compact
+        ? (vv?.offsetLeft ?? 0) + (vv?.width ?? window.innerWidth) / 2
+        : undefined,
     })
-    setPopoverPos({ top: pos.top, left: pos.left })
+    setPopoverPos({ top: pos.top, left: pos.left, width: menuWidth })
   }, [open, presentation, props])
 
   useEffect(() => {
@@ -162,11 +176,16 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
   const rootClass = [
     'margo-menu-sheet-root',
     `margo-menu-sheet-root--${presentation}`,
-  ].join(' ')
+    presentation === 'popover' && props.variant === 'menu' && props.popoverCompact
+      ? 'margo-menu-sheet-root--popover-compact'
+      : '',
+    isConfirm && props.primaryTone === 'brand' ? 'margo-menu-sheet-root--confirm-brand' : '',
+    isConfirm && props.primaryTone !== 'brand' ? 'margo-menu-sheet-root--confirm-destructive' : '',
+  ].filter(Boolean).join(' ')
 
   const panelStyle =
     presentation === 'popover' && popoverPos
-      ? { top: popoverPos.top, left: popoverPos.left, width: POPOVER_WIDTH, position: 'fixed' as const }
+      ? { top: popoverPos.top, left: popoverPos.left, width: popoverPos.width, position: 'fixed' as const }
       : undefined
 
   return createPortal(

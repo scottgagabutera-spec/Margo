@@ -365,7 +365,8 @@ export function warmProfile(username: string, opts?: { force?: boolean }): Promi
   }).catch((err) => {
     const slot = cache.get(key)
     if (slot) slot.inflight = null
-    throw err
+    console.warn('[profile-warm] warmProfile failed', err)
+    return null
   })
 
   cache.set(key, { data: existing?.data ?? null, inflight: p })

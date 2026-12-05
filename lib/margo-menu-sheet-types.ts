@@ -27,6 +27,8 @@ export type MargoMenuSheetConfirmProps = {
   secondaryLabel?: string
   onPrimary: () => void
   primaryBusy?: boolean
+  /** Gold brand primary (publish). Default destructive (delete). */
+  primaryTone?: 'brand' | 'destructive'
   zIndex?: number
   returnFocusRef?: React.RefObject<HTMLElement | null>
   children?: ReactNode
@@ -43,6 +45,8 @@ export type MargoMenuSheetMenuProps = {
   zIndex?: number
   returnFocusRef?: React.RefObject<HTMLElement | null>
   anchorRef?: React.RefObject<HTMLElement | null>
+  /** Studio ⋯ — narrow menu aligned to trigger left edge. */
+  popoverCompact?: boolean
 }
 
 export type MargoMenuSheetProps = MargoMenuSheetMenuProps | MargoMenuSheetConfirmProps

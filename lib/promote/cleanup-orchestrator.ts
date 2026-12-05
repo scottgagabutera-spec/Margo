@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { expirePromoteQueueCandidates } from '@/lib/promote/cleanup-expired-candidates'
+import {
+  expirePromoteQueueCandidates,
+  expireResolvedPromoteQueueRows,
+} from '@/lib/promote/cleanup-expired-candidates'
 import {
   listUnresolvedStagingCleanupFailures,
   logStagingCleanupFailure,
@@ -9,6 +12,7 @@ import { resolvePromoteObjectKey } from '@/lib/promote/r2-promote-upload'
 
 export interface PromoteCleanupRunResult {
   expired: Awaited<ReturnType<typeof expirePromoteQueueCandidates>>
+  resolvedExpired: Awaited<ReturnType<typeof expireResolvedPromoteQueueRows>>
   stagingRetries: {
     scanned: number
     deleted: number
@@ -94,14 +98,16 @@ async function retryRecordedFailures(admin: SupabaseClient): Promise<{
 
 export async function runPromoteCleanupJob(admin: SupabaseClient): Promise<PromoteCleanupRunResult> {
   const expired = await expirePromoteQueueCandidates(admin)
+  const resolvedExpired = await expireResolvedPromoteQueueRows(admin)
   const stagingRetries = await retryStaleStagingOnQueueRows(admin)
   const failureRetries = await retryRecordedFailures(admin)
 
   console.info('[promote/cleanup] cron run complete', {
     expired,
+    resolvedExpired,
     stagingRetries,
     failureRetries,
   })
 
-  return { expired, stagingRetries, failureRetries }
+  return { expired, resolvedExpired, stagingRetries, failureRetries }
 }

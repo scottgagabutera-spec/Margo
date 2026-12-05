@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronRightIcon } from '@/components/icons'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
-import { playSnippet } from '@/lib/audio-engine'
+import { playPromotePreviewSnippet } from '@/lib/promote/promote-preview-playback'
 import { useSnippetPlaybackUi } from '@/hooks/useAudioEngine'
 import { useSongAtmosphere } from '@/hooks/useSongAtmosphere'
 import { livingAtmosphereOrNull } from '@/lib/atmosphere'
@@ -216,7 +216,7 @@ export function MomentShareStudio({
     if (!canPlayInline || !listen?.audioUrl || listen.snippetStart == null || listen.snippetEnd == null) return
     const line = exportMoment?.lines[0]
     if (!line) return
-    void playSnippet({
+    playPromotePreviewSnippet({
       songId: listen.songId || listen.audioUrl,
       audioUrl: listen.audioUrl,
       title: line.songTitle,
@@ -228,8 +228,6 @@ export function MomentShareStudio({
       endSec: listen.snippetEnd,
       atmosphere: livingAtmosphereOrNull(songAtmosphere),
       source: 'feed',
-    }).catch(() => {
-      /* Preview autoplay is best-effort — tap play on the card if blocked. */
     })
   }, [
     canPlayInline,
@@ -527,12 +525,14 @@ export function MomentShareStudio({
             onPlay={startPreviewPlayback}
           />
           </MomentExportPreviewFrame>
-          <MomentVibeRow
-            key={`vibe-${shapeId}`}
-            vibeLabel={exportVibeLabel}
-            vibeOptions={MOMENT_VIBE_PICKER_OPTIONS}
-            onVibeSelect={setExportVibeLabel}
-          />
+          {layout !== 'modal' ? (
+            <MomentVibeRow
+              key={`vibe-${shapeId}`}
+              vibeLabel={exportVibeLabel}
+              vibeOptions={MOMENT_VIBE_PICKER_OPTIONS}
+              onVibeSelect={setExportVibeLabel}
+            />
+          ) : null}
           <MomentExportCustomizeBar
             cardThemeId={cardThemeId}
             onThemeChange={setCardThemeId}

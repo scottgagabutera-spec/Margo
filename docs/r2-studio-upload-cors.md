@@ -23,7 +23,9 @@ Production fix: correct R2 CORS on **trymargo.com** plus chunked server upload f
   {
     "AllowedOrigins": [
       "https://trymargo.com",
-      "https://www.trymargo.com"
+      "https://www.trymargo.com",
+      "http://localhost:3000",
+      "http://127.0.0.1:3000"
     ],
     "AllowedMethods": [
       "GET",
@@ -33,6 +35,7 @@ Production fix: correct R2 CORS on **trymargo.com** plus chunked server upload f
     "AllowedHeaders": [
       "Content-Type",
       "Content-Length",
+      "Range",
       "x-amz-content-sha256",
       "x-amz-date",
       "Authorization"
@@ -46,6 +49,12 @@ Production fix: correct R2 CORS on **trymargo.com** plus chunked server upload f
 ```
 
 No API keys or secrets go in this policy.
+
+### Vercel preview deploys
+
+Cloudflare R2 CORS does **not** support `*.vercel.app` wildcards. Add each preview origin you use, or rely on the app’s **server upload fallback** (`/api/studio/catalog-upload/multipart/*`) and **same-origin audio proxy** (`/api/moment-export/media`) on preview hosts. Production playback and promote encode should use `https://audio.trymargo.com/...` URLs only (never `*.r2.cloudflarestorage.com` in the browser).
+
+Copy-paste variant (includes `Range` for export): `docs/r2-bucket-cors-catalog.json`.
 
 ## App behavior (chunked fallback)
 

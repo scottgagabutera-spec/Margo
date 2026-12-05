@@ -7,7 +7,7 @@ import {
   legacyPromoteStagingFlatKey,
   legacyPromoteStagingReadableKey,
 } from '@/lib/r2/r2-object-naming'
-import { PROMOTE_CANDIDATE_EXPIRY_MS } from '@/lib/promote/types'
+import { PROMOTE_CANDIDATE_EXPIRY_MS, PROMOTE_RESOLVED_RETENTION_MS } from '@/lib/promote/types'
 
 type ExpiredQueueRow = {
   id: string
@@ -55,7 +55,7 @@ function collectStagingKeysToDelete(
 }
 
 /**
- * Delete promote_queue rows in pending_review or rejected older than 2 hours.
+ * Delete promote_queue rows in pending_review or rejected older than PROMOTE_CANDIDATE_EXPIRY_MS.
  * Deletes R2 staging candidates and any object referenced by rendered_video_url.
  */
 export async function expirePromoteQueueCandidates(
@@ -171,6 +171,47 @@ export async function expirePromoteQueueCandidates(
       queueId: row.id,
       status: row.status,
       attemptedKeys: keysToTry.size,
+    })
+  }
+
+  return result
+}
+
+function resolvedExpiryCutoffIso(nowMs = Date.now()): string {
+  return new Date(nowMs - PROMOTE_RESOLVED_RETENTION_MS).toISOString()
+}
+
+/** Delete published / failed queue rows older than PROMOTE_RESOLVED_RETENTION_MS (list + cron). */
+export async function expireResolvedPromoteQueueRows(
+  admin: SupabaseClient,
+  batchLimit = 100,
+): Promise<{ scanned: number; deleted: number; errors: string[] }> {
+  const cutoff = resolvedExpiryCutoffIso()
+  const result = { scanned: 0, deleted: 0, errors: [] as string[] }
+
+  const { data: rows, error } = await admin
+    .from('promote_queue')
+    .select('id, status, updated_at')
+    .in('status', ['published', 'failed', 'partial'])
+    .lt('updated_at', cutoff)
+    .limit(batchLimit)
+
+  if (error) {
+    result.errors.push(`resolved query failed: ${error.message}`)
+    return result
+  }
+
+  result.scanned = rows?.length ?? 0
+  for (const row of rows || []) {
+    const { error: deleteErr } = await admin.from('promote_queue').delete().eq('id', row.id)
+    if (deleteErr) {
+      result.errors.push(`delete ${row.id} failed: ${deleteErr.message}`)
+      continue
+    }
+    result.deleted += 1
+    console.info('[promote/cleanup] expired resolved queue row', {
+      queueId: row.id,
+      status: row.status,
     })
   }
 

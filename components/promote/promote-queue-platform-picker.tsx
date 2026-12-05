@@ -17,12 +17,20 @@ import {
   YouTubeIcon,
   type MargoIconProps,
 } from '@/components/icons'
+import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 import { TYPE, UI_FONT } from '@/lib/fonts'
+import {
+  PROMOTE_PLATFORM_ORDER,
+  getPromotePlatformDef,
+} from '@/lib/promote/platforms'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform } from '@/lib/promote/types'
 
 const font = UI_FONT
+
+export const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+export const PLATFORM_SKELETON_ROWS = PROMOTE_PLATFORM_ORDER.length
 
 const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
   youtube: YouTubeIcon,
@@ -43,6 +51,8 @@ interface PromoteQueuePlatformPickerProps {
   queueId: string
   shapeId: MomentShapeId
   disabled?: boolean
+  /** When set, spinners show only on these platforms (e.g. YouTube/TikTok during publish). */
+  rowBusyPlatforms?: PromotePlatform[]
   selected: PromotePlatform[]
   onSelectedChange: (platforms: PromotePlatform[]) => void
   onPlatformsLoaded?: (payload: {
@@ -55,6 +65,7 @@ export function PromoteQueuePlatformPicker({
   queueId,
   shapeId,
   disabled = false,
+  rowBusyPlatforms,
   selected,
   onSelectedChange,
   onPlatformsLoaded,
@@ -93,6 +104,12 @@ export function PromoteQueuePlatformPicker({
 
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
+  const rowsById = useMemo(() => {
+    const map = new Map<PromotePlatform, QueueItemPlatformRow>()
+    for (const row of platforms) map.set(row.id, row)
+    return map
+  }, [platforms])
+
   function togglePlatform(platform: QueueItemPlatformRow) {
     if (platform.state !== 'selectable' && platform.state !== 'already_published') return
     const next = new Set(selectedSet)
@@ -101,21 +118,93 @@ export function PromoteQueuePlatformPicker({
     onSelectedChange([...next])
   }
 
-  if (loading) {
-    return (
-      <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', margin: 0 }}>
-        Loading platforms…
-      </p>
-    )
-  }
+  const listMinHeight = PLATFORM_SKELETON_ROWS * PLATFORM_ROW_MIN_HEIGHT_PX
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      {platforms.map((platform) => {
-        const Icon = PLATFORM_ICONS[platform.id]
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        minHeight: listMinHeight,
+      }}
+      aria-busy={loading}
+    >
+      {PROMOTE_PLATFORM_ORDER.map((platformId) => {
+        const Icon = PLATFORM_ICONS[platformId]
+        const def = getPromotePlatformDef(platformId)
+        const label = def?.label ?? platformId
+        const platform = rowsById.get(platformId)
+        const rowLoading = loading && !platform
+
+        if (rowLoading) {
+          return (
+            <div
+              key={platformId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '8px 10px',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                background: 'rgba(255,255,255,0.02)',
+              }}
+              aria-label={`Loading ${label}`}
+            >
+              <span style={{
+                width: 16,
+                height: 16,
+                borderRadius: 4,
+                background: 'rgba(255,255,255,0.06)',
+                flexShrink: 0,
+              }} />
+              <span style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+              }}>
+                {label}
+              </span>
+            </div>
+          )
+        }
+
+        if (!platform) {
+          return (
+            <div
+              key={platformId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '8px 10px',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                background: 'rgba(255,255,255,0.02)',
+                opacity: 0.45,
+              }}
+            >
+              <Icon size={18} color="var(--text-muted)" />
+              <span style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+              }}>
+                {label}
+              </span>
+            </div>
+          )
+        }
+
         const isChecked = selectedSet.has(platform.id)
+        const isComingSoon = platform.state === 'coming_soon'
         const checkboxDisabled = disabled
-          || platform.state === 'coming_soon'
+          || isComingSoon
           || platform.state === 'wrong_shape'
           || platform.state === 'not_connected'
           || platform.state === 'published'
@@ -123,8 +212,7 @@ export function PromoteQueuePlatformPicker({
         const publishedLabel = formatPublishedDate(platform.publishedAt)
 
         let statusLine: string | null = null
-        if (platform.state === 'coming_soon') statusLine = 'Coming soon'
-        else if (platform.state === 'wrong_shape') statusLine = platform.shapeHint
+        if (platform.state === 'wrong_shape') statusLine = platform.shapeHint
         else if (platform.state === 'not_connected') statusLine = 'Connect in Settings'
         else if (platform.state === 'published') statusLine = 'Published from this queue item'
         else if (platform.state === 'locked') statusLine = platform.targetStatus?.replace('_', ' ') ?? 'Unavailable'
@@ -139,12 +227,12 @@ export function PromoteQueuePlatformPicker({
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              minHeight: 'var(--margo-touch-min)',
+              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
               padding: '8px 10px',
               borderRadius: '12px',
               border: isChecked ? '1px solid var(--gold-border)' : '1px solid var(--border)',
               background: isChecked ? 'var(--gold-faint)' : 'rgba(255,255,255,0.02)',
-              opacity: checkboxDisabled ? 0.55 : 1,
+              opacity: isComingSoon ? 0.38 : checkboxDisabled ? 0.55 : 1,
               cursor: checkboxDisabled ? 'not-allowed' : 'pointer',
             }}
           >
@@ -156,8 +244,10 @@ export function PromoteQueuePlatformPicker({
               style={{ width: 16, height: 16, flexShrink: 0 }}
             />
             <Icon size={18} color={isChecked ? 'var(--gold)' : 'var(--text-secondary)'} />
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{
+                flex: 1,
+                minWidth: 0,
                 display: 'block',
                 fontFamily: font,
                 fontSize: TYPE.secondary,
@@ -166,11 +256,12 @@ export function PromoteQueuePlatformPicker({
               }}>
                 {platform.label}
               </span>
+              {rowBusyPlatforms?.includes(platform.id) ? <MargoInlineSpinner size={14} /> : null}
               {statusLine && (
                 <span style={{
                   display: 'block',
                   fontFamily: font,
-                  fontSize: '0.75rem',
+                  fontSize: TYPE.label,
                   color: 'var(--text-muted)',
                   lineHeight: 1.3,
                   marginTop: '2px',

@@ -21,6 +21,15 @@ export type PromotePlatformPickerState =
   | 'coming_soon'
   | 'already_published'
 
+/** Fixed row order in queue cards — always render all five slots. */
+export const PROMOTE_PLATFORM_ORDER: PromotePlatform[] = [
+  'youtube',
+  'tiktok',
+  'instagram',
+  'facebook',
+  'x',
+]
+
 /** Single source of truth for promote destinations — add platforms here as they ship. */
 export const PROMOTE_PLATFORM_DEFS: PromotePlatformDef[] = [
   {
