@@ -34,7 +34,7 @@ export function MemoryCoverCaption({
       ) : null}
       {variant === 'tile' ? (
         <>
-          <MemoryTileTitle text={title} variant="scrim" sampleBg="#16120e" />
+          <MemoryTileTitle text={title} variant="scrim" sampleBg="#16120e" maxPx={13} minPx={11} />
           {dateChip ? (
             <span className="margo-memory-cover-caption__date">{dateChip}</span>
           ) : null}

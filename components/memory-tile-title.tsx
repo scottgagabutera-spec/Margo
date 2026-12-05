@@ -16,14 +16,18 @@ export function MemoryTileTitle({
   variant,
   sampleBg,
   useLora = false,
+  maxPx = MAX_PX,
+  minPx = MIN_PX,
 }: {
   text: string
   variant: 'scrim' | 'words'
   sampleBg: string
   useLora?: boolean
+  maxPx?: number
+  minPx?: number
 }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const [fontSize, setFontSize] = useState(MAX_PX)
+  const [fontSize, setFontSize] = useState(maxPx)
   const color =
     variant === 'scrim'
       ? adaptiveTitleCssOnPhotoScrim()
@@ -36,13 +40,13 @@ export function MemoryTileTitle({
     if (!box) return
     const maxH = box.clientHeight
     const maxW = box.clientWidth
-    let size = MAX_PX
-    for (; size >= MIN_PX; size--) {
+    let size = maxPx
+    for (; size >= minPx; size--) {
       el.style.fontSize = `${size}px`
       if (el.scrollHeight <= maxH && el.scrollWidth <= maxW) break
     }
     setFontSize(size)
-  }, [text])
+  }, [text, maxPx, minPx])
 
   return (
     <span
