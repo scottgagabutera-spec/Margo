@@ -38,7 +38,8 @@ import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { PenLineIcon, PlusIcon } from '@/components/icons'
-import { MargoActionSheet } from '@/components/margo-action-sheet'
+import { FeedIconMore } from '@/components/feed-card-icons'
+import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
 import { MargoLongPressHint } from '@/components/margo-long-press-hint'
 import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
@@ -245,7 +246,9 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [artistSongs, setArtistSongs] = useState<ArtistSongRow[]>([])
   const [artistSongsLoading, setArtistSongsLoading] = useState(false)
   const [artistStats, setArtistStats] = useState({ totalPlays: 0, totalResonates: 0 })
-  const [signatureSheetOpen, setSignatureSheetOpen] = useState(false)
+  const signatureMenuRef = useRef<HTMLButtonElement>(null)
+  const [signatureMenuOpen, setSignatureMenuOpen] = useState(false)
+  const [signatureRemoveConfirmOpen, setSignatureRemoveConfirmOpen] = useState(false)
   const [signatureActionBusy, setSignatureActionBusy] = useState(false)
   const [signatureTrack, setSignatureTrack] = useState<{
     id: string
@@ -427,7 +430,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
   const signatureLongPress = useLongPress({
     disabled: !isOwnProfile,
-    onLongPress: () => setSignatureSheetOpen(true),
+    onLongPress: () => setSignatureMenuOpen(true),
   })
 
   useEffect(() => {
@@ -859,10 +862,11 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             <div className="margo-profile-block--signature">
             {profile.signatureLyric ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <MargoLongPressHint
                 active={isOwnProfile ? signatureLongPress.pressing : false}
                 progress={signatureLongPress.progress}
-                style={{ marginBottom: 0 }}
+                style={{ marginBottom: 0, flex: 1, minWidth: 0 }}
               >
                 <ProfileSignaturePill
                   lyric={profile.signatureLyric}
@@ -877,6 +881,21 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   }}
                 />
               </MargoLongPressHint>
+              {isOwnProfile ? (
+                <button
+                  ref={signatureMenuRef}
+                  type="button"
+                  className="margo-profile-signature-owner-menu"
+                  aria-label="Signature actions"
+                  aria-haspopup="menu"
+                  aria-expanded={signatureMenuOpen}
+                  onClick={() => setSignatureMenuOpen(true)}
+                  style={{ minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <FeedIconMore size={20} />
+                </button>
+              ) : null}
+              </div>
             ) : isOwnProfile ? (
               <Link href="/profile/edit#signature" className="margo-profile-add-tile">
                 Add signature lyric
@@ -1309,59 +1328,70 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           target={{ kind: 'profile', profileId: profile.id }}
         />
       ) : null}
-      <MargoActionSheet
-        open={signatureSheetOpen}
-        onOpenChange={setSignatureSheetOpen}
-        title="Signature lyric"
-        message={profile?.signatureLyric ? `\u201C${profile.signatureLyric}\u201D` : undefined}
-        actions={[
+      <MargoMenuSheet
+        variant="menu"
+        presentation="popover"
+        anchorRef={signatureMenuRef}
+        open={signatureMenuOpen}
+        onOpenChange={setSignatureMenuOpen}
+        rows={[
           {
             id: 'edit',
             label: 'Edit',
-            disabled: signatureActionBusy,
+            icon: <PenLineIcon size={20} />,
             onSelect: () => { router.push('/profile/edit') },
           },
           {
             id: 'replace',
             label: 'Replace',
-            disabled: signatureActionBusy,
+            icon: <PlusIcon size={20} />,
             onSelect: () => { router.push('/profile/edit#signature') },
           },
           {
             id: 'remove',
             label: 'Remove',
             tone: 'destructive',
-            disabled: signatureActionBusy,
-            onSelect: () => {
-              void (async () => {
-                setSignatureActionBusy(true)
-                const res = await updateSignatureLyric({
-                  lyric: '',
-                  song: '',
-                  artist: '',
-                  songId: null,
-                })
-                setSignatureActionBusy(false)
-                if (res.success && profile) {
-                  setProfile({
-                    ...profile,
-                    signatureLyric: null,
-                    signatureSong: null,
-                    signatureArtist: null,
-                    signatureSongId: null,
-                  })
-                  setSignatureTrack(null)
-                }
-              })()
-            },
+            separatorBefore: true,
+            icon: (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M4 6h16M9 6V4h6v2m-1 0v14H10V6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            ),
+            onSelect: () => setSignatureRemoveConfirmOpen(true),
           },
-          {
-            id: 'cancel',
-            label: 'Cancel',
-            tone: 'cancel',
-            onSelect: () => {},
-          },
-        ]}
+        ] satisfies MargoMenuSheetRow[]}
+      />
+      <MargoMenuSheet
+        variant="confirm"
+        presentation="confirm"
+        open={signatureRemoveConfirmOpen}
+        onOpenChange={setSignatureRemoveConfirmOpen}
+        title="Remove signature lyric?"
+        primaryLabel="Remove"
+        onPrimary={() => {
+          void (async () => {
+            setSignatureActionBusy(true)
+            const res = await updateSignatureLyric({
+              lyric: '',
+              song: '',
+              artist: '',
+              songId: null,
+            })
+            setSignatureActionBusy(false)
+            setSignatureRemoveConfirmOpen(false)
+            setSignatureMenuOpen(false)
+            if (res.success && profile) {
+              setProfile({
+                ...profile,
+                signatureLyric: null,
+                signatureSong: null,
+                signatureArtist: null,
+                signatureSongId: null,
+              })
+              setSignatureTrack(null)
+            }
+          })()
+        }}
       />
     </main>
   )

@@ -174,6 +174,7 @@ export function ProfileFollowListPage({
           onChange={setSearchDraft}
           onCancel={() => { setSearchDraft(''); setSearchQuery('') }}
           disabled={!searchAvailable}
+          unavailable={!searchAvailable}
           placeholder={searchAvailable ? 'Search' : 'Search is not available yet'}
         />
 
@@ -282,20 +283,26 @@ function FollowSearchBar({
   onChange,
   onCancel,
   disabled,
+  unavailable,
   placeholder,
 }: {
   value: string
   onChange: (v: string) => void
   onCancel: () => void
   disabled?: boolean
+  unavailable?: boolean
   placeholder: string
 }) {
+  const [focused, setFocused] = useState(false)
+  const showCancel = !unavailable && (focused || value.length > 0)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
       <input
         type="search"
         value={value}
         disabled={disabled}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label="Search this list"
@@ -304,30 +311,32 @@ function FollowSearchBar({
           height: 40,
           borderRadius: 10,
           border: '1px solid var(--border-hi)',
-          background: 'var(--surface)',
-          color: 'var(--text)',
+          background: unavailable ? 'var(--bg)' : 'var(--surface)',
+          color: unavailable ? 'var(--text-muted)' : 'var(--text)',
           fontFamily: font,
           fontSize: TYPE.secondary,
           padding: '0 12px',
-          opacity: disabled ? 0.65 : 1,
+          opacity: unavailable ? 0.55 : 1,
         }}
       />
-      <button
-        type="button"
-        onClick={onCancel}
-        style={{
-          border: 'none',
-          background: 'none',
-          color: 'var(--text-secondary)',
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          cursor: 'pointer',
-          minHeight: 44,
-          padding: '0 8px',
-        }}
-      >
-        Cancel
-      </button>
+      {showCancel ? (
+        <button
+          type="button"
+          onClick={onCancel}
+          style={{
+            border: 'none',
+            background: 'none',
+            color: 'var(--text-secondary)',
+            fontFamily: font,
+            fontSize: TYPE.secondary,
+            cursor: 'pointer',
+            minHeight: 44,
+            padding: '0 8px',
+          }}
+        >
+          Cancel
+        </button>
+      ) : null}
     </div>
   )
 }

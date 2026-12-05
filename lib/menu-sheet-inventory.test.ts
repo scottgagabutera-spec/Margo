@@ -10,7 +10,6 @@ test('lyric owner menu uses anchored popover not MargoActionSheet', () => {
 
 test('remaining MargoActionSheet call sites are sheet category only', () => {
   const allowedSheets = [
-    'app/profile/[username]/page.tsx',
     'app/profile/edit/page.tsx',
     'app/welcome/welcome-photo-picker.tsx',
     'components/margo-photo-source.tsx',

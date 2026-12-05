@@ -1,28 +1,35 @@
--- Profile reports + follow list search (migration file only — not applied by agent).
+-- Profile reports (service-role writes only) + follow list search (backward-compatible RPC).
 
 create table if not exists public.profile_reports (
   id uuid primary key default gen_random_uuid(),
-  profile_id uuid not null references public.profiles (id) on delete cascade,
   reporter_id uuid not null references public.profiles (id) on delete cascade,
+  target_user_id uuid not null references public.profiles (id) on delete cascade,
   reason text not null,
-  reason_note text null,
+  note text null,
+  status text not null default 'open'
+    check (status in ('open', 'reviewed', 'dismissed')),
+  reviewed_at timestamptz null,
+  reviewed_by uuid null references public.profiles (id) on delete set null,
   created_at timestamptz not null default now(),
-  unique (profile_id, reporter_id)
+  constraint profile_reports_no_self check (reporter_id <> target_user_id)
 );
+
+create index if not exists profile_reports_status_idx on public.profile_reports (status);
+create index if not exists profile_reports_created_at_idx on public.profile_reports (created_at desc);
+create index if not exists profile_reports_target_created_idx on public.profile_reports (target_user_id, created_at desc);
 
 alter table public.profile_reports enable row level security;
 
-create policy "reporters insert own profile reports"
-  on public.profile_reports for insert to authenticated
-  with check (reporter_id = auth.uid());
+create index if not exists profiles_username_lower_idx on public.profiles (lower(username));
+create index if not exists profiles_display_name_lower_idx on public.profiles (lower(display_name))
+  where display_name is not null and display_name <> '';
 
--- Extend follow list: search + 30/page cap (replaces prior function body).
 create or replace function public.list_profile_follows(
   p_username text,
   p_kind text,
-  p_limit int default 30,
-  p_offset int default 0,
-  p_search text default null
+  p_limit int,
+  p_offset int,
+  p_search text
 )
 returns json
 language plpgsql
@@ -85,7 +92,12 @@ begin
     from public.follows f
     join public.profiles p on p.id = f.follower_id
     where f.followee_id = v_profile.id and f.status = 'accepted'
-      and (v_q is null or p.username ilike '%' || v_q || '%' or coalesce(p.display_name, '') ilike '%' || v_q || '%');
+      and p.deactivated_at is null
+      and (
+        v_q is null
+        or p.username ilike '%' || v_q || '%'
+        or coalesce(p.display_name, '') ilike '%' || v_q || '%'
+      );
 
     select coalesce(json_agg(row_to_json(x)), '[]'::json) into v_items
     from (
@@ -99,8 +111,13 @@ begin
       from public.follows f
       join public.profiles p on p.id = f.follower_id
       where f.followee_id = v_profile.id and f.status = 'accepted'
-        and (v_q is null or p.username ilike '%' || v_q || '%' or coalesce(p.display_name, '') ilike '%' || v_q || '%')
-      order by p.username asc
+        and p.deactivated_at is null
+        and (
+          v_q is null
+          or p.username ilike '%' || v_q || '%'
+          or coalesce(p.display_name, '') ilike '%' || v_q || '%'
+        )
+      order by f.created_at desc
       limit v_lim offset v_off
     ) x;
   else
@@ -108,7 +125,12 @@ begin
     from public.follows f
     join public.profiles p on p.id = f.followee_id
     where f.follower_id = v_profile.id and f.status = 'accepted'
-      and (v_q is null or p.username ilike '%' || v_q || '%' or coalesce(p.display_name, '') ilike '%' || v_q || '%');
+      and p.deactivated_at is null
+      and (
+        v_q is null
+        or p.username ilike '%' || v_q || '%'
+        or coalesce(p.display_name, '') ilike '%' || v_q || '%'
+      );
 
     select coalesce(json_agg(row_to_json(x)), '[]'::json) into v_items
     from (
@@ -122,8 +144,13 @@ begin
       from public.follows f
       join public.profiles p on p.id = f.followee_id
       where f.follower_id = v_profile.id and f.status = 'accepted'
-        and (v_q is null or p.username ilike '%' || v_q || '%' or coalesce(p.display_name, '') ilike '%' || v_q || '%')
-      order by p.username asc
+        and p.deactivated_at is null
+        and (
+          v_q is null
+          or p.username ilike '%' || v_q || '%'
+          or coalesce(p.display_name, '') ilike '%' || v_q || '%'
+        )
+      order by f.created_at desc
       limit v_lim offset v_off
     ) x;
   end if;
@@ -141,4 +168,23 @@ begin
 end;
 $$;
 
+-- Preserve the original 4-argument entry point (defaults unchanged for limit/offset).
+create or replace function public.list_profile_follows(
+  p_username text,
+  p_kind text,
+  p_limit int default 60,
+  p_offset int default 0
+)
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.list_profile_follows(p_username, p_kind, p_limit, p_offset, null::text);
+$$;
+
+revoke all on function public.list_profile_follows(text, text, int, int, text) from public;
+revoke all on function public.list_profile_follows(text, text, int, int) from public;
 grant execute on function public.list_profile_follows(text, text, int, int, text) to anon, authenticated;
+grant execute on function public.list_profile_follows(text, text, int, int) to anon, authenticated;

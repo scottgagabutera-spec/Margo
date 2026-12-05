@@ -216,7 +216,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
     let active = true
     void (async () => {
       try {
-        const { data, error } = await supabase.rpc('unread_messages_count', { p_user_id: userId })
+        const { data, error } = await supabase.rpc('unread_messages_count')
         if (!active) return
         if (error) {
           const missing = /unread_messages_count|42883|does not exist/i.test(error.message)

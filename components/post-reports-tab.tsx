@@ -5,6 +5,7 @@ type ReportStatus = 'pending' | 'reviewed' | 'dismissed' | 'all'
 
 interface ReportRow {
   id: string
+  kind?: 'post' | 'profile'
   postId: string
   reporterId: string
   reason: string
@@ -100,12 +101,12 @@ export function PostReportsTab() {
     void load()
   }, [filter])
 
-  const setStatus = async (id: string, status: 'reviewed' | 'dismissed' | 'pending') => {
+  const setStatus = async (id: string, status: 'reviewed' | 'dismissed' | 'pending', kind?: 'post' | 'profile') => {
     setActioningId(id)
     try {
       const res = await adminFetch('/api/admin/post-reports', {
         method: 'PATCH',
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ id, status, kind }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Update failed')
@@ -178,10 +179,19 @@ export function PostReportsTab() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{
                       fontFamily: font, fontSize: '0.55rem', fontWeight: 700, letterSpacing: '1.5px',
                       textTransform: 'uppercase', color: r.status === 'pending' ? 'var(--gold)' : 'var(--text-muted)',
                     }}>{r.status}</span>
+                    {r.kind === 'profile' || r.postStatus === 'profile' ? (
+                      <span style={{
+                        fontFamily: font, fontSize: '0.5rem', fontWeight: 700, letterSpacing: '1px',
+                        textTransform: 'uppercase', color: 'var(--text-secondary)', border: '1px solid rgba(255,255,255,0.14)',
+                        borderRadius: 6, padding: '2px 6px',
+                      }}>Profile</span>
+                    ) : null}
+                    </div>
                     <span style={{ fontFamily: font, fontSize: '0.55rem', color: 'var(--text-muted)' }}>
                       {r.createdAt ? new Date(r.createdAt).toLocaleString() : ''}
                     </span>
@@ -223,7 +233,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'reviewed')}
+                        onClick={() => setStatus(r.id, 'reviewed', r.kind)}
                         style={{ ...S.actionBtn, opacity: actioningId === r.id ? 0.6 : 1 }}
                       >Mark reviewed</button>
                     )}
@@ -231,7 +241,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'dismissed')}
+                        onClick={() => setStatus(r.id, 'dismissed', r.kind)}
                         style={{ ...S.dismissBtn, opacity: actioningId === r.id ? 0.6 : 1 }}
                       >Dismiss</button>
                     )}
@@ -239,7 +249,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'pending')}
+                        onClick={() => setStatus(r.id, 'pending', r.kind)}
                         style={S.ghostBtn}
                       >Reopen</button>
                     )}

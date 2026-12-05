@@ -9,6 +9,12 @@ test('unread badge hook does not open its own Realtime channel', () => {
   assert.match(hook, /badgeUnreadCount/)
 })
 
+test('unread RPC uses auth.uid() signature without p_user_id', () => {
+  const src = fs.readFileSync('hooks/useMessaging.tsx', 'utf8')
+  assert.match(src, /rpc\('unread_messages_count'\)/)
+  assert.doesNotMatch(src, /p_user_id/)
+})
+
 test('only MessagingProvider subscribes to messages realtime', () => {
   const src = fs.readFileSync('hooks/useMessaging.tsx', 'utf8')
   const channels = [...src.matchAll(/\.channel\(`([^`]+)`\)/g)].map((m) => m[1])

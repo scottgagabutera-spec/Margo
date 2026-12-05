@@ -38,6 +38,44 @@ export function shortPostId(postId: string): string {
   return clean || 'unknown'
 }
 
+export function buildProfileReportEmailSubject(reason: PostReportReason, targetUserId: string): string {
+  const urgency = reportReasonUrgency(reason)
+  const reasonSafe = sanitizeEmailSingleLine(reason, 40)
+  const idSafe = sanitizeEmailSingleLine(shortPostId(targetUserId), 12)
+  return `[${urgency}] ${reasonSafe} — profile ${idSafe}`
+}
+
+export function buildProfileReportEmailText(input: {
+  siteOrigin: string
+  reportId: string
+  targetUserId: string
+  targetHandle: string
+  reason: PostReportReason
+  note: string | null
+  reportedAtIso: string
+  reporterHandle: string
+  reporterProfileId: string
+  adminReportsUrl: string
+}): string {
+  const times = formatReportTimes(input.reportedAtIso)
+  const lines: string[] = [
+    'Margo profile report',
+    '',
+    `Reporter: @${sanitizeEmailSingleLine(input.reporterHandle, 80)} (${input.reporterProfileId})`,
+    `Profile: @${sanitizeEmailSingleLine(input.targetHandle, 80)} (${input.targetUserId})`,
+    `Reason: ${sanitizeEmailSingleLine(input.reason, 40)}`,
+  ]
+  if (input.note) lines.push(`Note: ${sanitizeEmailBodyText(input.note, 300)}`)
+  lines.push(
+    `Time (UTC): ${times.utc}`,
+    `Time (Manila): ${times.manila}`,
+    `Admin: ${input.adminReportsUrl}`,
+    '',
+    `Report id: ${input.reportId}`,
+  )
+  return lines.join('\n')
+}
+
 export function buildReportEmailSubject(reason: PostReportReason, postId: string): string {
   const urgency = reportReasonUrgency(reason)
   const reasonSafe = sanitizeEmailSingleLine(reason, 40)
