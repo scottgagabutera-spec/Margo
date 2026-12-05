@@ -25,9 +25,7 @@ import { playLyricMomentShort } from '@/lib/lyric-moment-playback'
 import { isBlockedFeedShortsMediaUrl } from '@/lib/feed-shorts-media-url'
 import { pickShortsLook } from '@/lib/shorts-looks'
 import { getShortsChromeTokens } from '@/lib/shorts-chrome-tokens'
-import { ChevronDownIcon, ChevronUpIcon, HubGridIcon, LibraryIcon } from '@/components/icons'
-import { useHub } from '@/components/hub-menu'
-import { persistActivePrimaryScroll } from '@/components/primary-tab-shell'
+import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
 import {
   computeShortsFrameLayoutForViewport,
   SHORTS_DESKTOP_MIN_WIDTH,
@@ -109,7 +107,6 @@ type SlideProps = {
   onCenterPlay: () => void
   onSignup: () => void
   lyricAnimate: boolean
-  onOpenHub: () => void
 }
 
 function chromeStyleVars(tokens: ReturnType<typeof getShortsChromeTokens>): CSSProperties {
@@ -147,7 +144,6 @@ function FeedShortsSlide({
   onCenterPlay,
   onSignup,
   lyricAnimate,
-  onOpenHub,
 }: SlideProps) {
   const [tapFlash, setTapFlash] = useState<'play' | 'pause' | null>(null)
   const effectOwnsFill = !reduceMotion && isLivingAtmosphere(atmosphereId)
@@ -226,28 +222,6 @@ function FeedShortsSlide({
         </MomentExportPreviewFrame>
             {isSettled ? (
               <>
-                <Link
-                  href="/library"
-                  className="margo-feed-shorts-slide__card-library"
-                  aria-label="Music library"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    persistActivePrimaryScroll()
-                  }}
-                >
-                  <LibraryIcon color="currentColor" />
-                </Link>
-                <button
-                  type="button"
-                  className="margo-feed-shorts-slide__card-hub"
-                  aria-label="Hub"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onOpenHub()
-                  }}
-                >
-                  <HubGridIcon size={20} color="currentColor" />
-                </button>
                 <button
                   type="button"
                   className="margo-feed-shorts-slide__tap-surface"
@@ -373,7 +347,6 @@ export function FeedShortsPager({
   const utcDay = utcDayKey(new Date())
 
   const layoutRef = useRef<ShortsFrameLayout | null>(null)
-  const { toggle: toggleHub } = useHub()
   const impressedKeysRef = useRef(new Set<string>())
   const playbackMarkRef = useRef<FeedShortsPlaybackMark | null>(null)
   const activeClipRef = useRef<LyricMoment | null>(null)
@@ -414,14 +387,18 @@ export function FeedShortsPager({
       window.innerHeight,
       { navPx: nav, feedTabBarPx: tabBar, vibeBarPx: vibeBar, mobileTabBarPx: mobileTabBar },
     )
-    const stridePx = Math.max(1, root.clientHeight || layout.slideStridePx)
+    const shell = root.parentElement
+    const viewportH =
+      shell instanceof HTMLElement
+        ? Math.round(shell.getBoundingClientRect().height)
+        : Math.max(1, root.clientHeight || layout.slideStridePx)
+    const stridePx = Math.max(1, viewportH)
     layoutRef.current = { ...layout, slideStridePx: stridePx, frameHeightPx: stridePx }
     root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
     root.style.setProperty('--margo-shorts-frame-h', `${stridePx}px`)
     root.style.setProperty('--margo-shorts-slide-h', `${stridePx}px`)
     root.dataset.shortsCols = '1'
-    const shell = root.parentElement
-    if (shell?.classList.contains('margo-feed-shorts-shell')) {
+    if (shell instanceof HTMLElement && shell.classList.contains('margo-feed-shorts-shell')) {
       shell.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
     }
     root.querySelectorAll<HTMLElement>('.margo-feed-shorts-slide__frame').forEach((frame) => {
@@ -548,6 +525,17 @@ export function FeedShortsPager({
       setAnonPlaysCompleted(0)
     }
   }, [signedIn])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement
+    if (tabActive) {
+      root.setAttribute('data-margo-feed-shorts-active', '1')
+    } else {
+      root.removeAttribute('data-margo-feed-shorts-active')
+    }
+    return () => root.removeAttribute('data-margo-feed-shorts-active')
+  }, [tabActive])
 
   useEffect(() => {
     tabActiveRef.current = tabActive
@@ -943,7 +931,6 @@ export function FeedShortsPager({
             onCenterPlay={handleCenterPlay}
             onSignup={onRequireSignIn}
             lyricAnimate={isSettled && tabActive && !reduceMotion}
-            onOpenHub={toggleHub}
           />
         )
       })}

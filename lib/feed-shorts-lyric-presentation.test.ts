@@ -40,6 +40,30 @@ describe('parseFeedShortsLyricRows', () => {
     const parts = splitLongPrimaryAtCapitalBoundaries('when I finally found the courage to say what I mean tonight')
     assert.equal(parts.length, 1)
   })
+
+  test('does not shatter Title Case line', () => {
+    const line = 'The Old Song Still Moves With The Wind'
+    const parts = splitLongPrimaryAtCapitalBoundaries(line)
+    assert.deepEqual(parts, [line])
+    const rows = parseFeedShortsLyricRows(line)
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].text, line)
+  })
+
+  test('keeps lowercase sentence intact', () => {
+    const line = 'She still left, that kind of love you never forget'
+    const parts = splitLongPrimaryAtCapitalBoundaries(line)
+    assert.deepEqual(parts, [line])
+  })
+
+  test('splits inline Hindi + Latin on one physical line', () => {
+    const rows = parseFeedShortsLyricRows('वो कभी नहीं गया Wo kabhi nahin gaya')
+    assert.equal(rows.length, 2)
+    assert.equal(rows[0].role, 'primary')
+    assert.match(rows[0].text, /नहीं गया/)
+    assert.equal(rows[1].role, 'auxiliary')
+    assert.equal(rows[1].text, 'Wo kabhi nahin gaya')
+  })
 })
 
 describe('isLikelyAuxiliaryScriptLine', () => {

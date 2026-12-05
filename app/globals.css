@@ -6847,36 +6847,6 @@ html, body {
     animation: none;
   }
 }
-.margo-feed-shorts-slide__card-library,
-.margo-feed-shorts-slide__card-hub {
-  position: absolute;
-  z-index: 7;
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid var(--margo-shorts-chrome-mute-border, rgba(255, 255, 255, 0.2));
-  background: var(--margo-shorts-chrome-mute-bg, rgba(8, 7, 12, 0.55));
-  color: var(--margo-shorts-chrome-icon, var(--gold));
-  pointer-events: auto;
-  text-decoration: none;
-  box-sizing: border-box;
-  padding: 0;
-  cursor: pointer;
-}
-.margo-feed-shorts-slide__card-library {
-  right: max(8px, env(safe-area-inset-right, 0px));
-  top: 50%;
-  transform: translateY(-50%);
-}
-.margo-feed-shorts-slide__card-hub {
-  right: max(8px, env(safe-area-inset-right, 0px));
-  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
-}
 .margo-feed-shorts-slide__frame .margo-shorts-canvas,
 .margo-feed-shorts-slide__frame [aria-label='Shorts preview, 9:16'] {
   width: 100%;
@@ -7266,10 +7236,18 @@ html, body {
 .margo-feed-subtab-pane[data-margo-feed-subtab='shorts'] {
   overflow: hidden;
 }
-.margo-feed-subtab-pane[data-margo-feed-subtab='shorts'] .margo-feed-shorts-shell,
 .margo-feed-subtab-pane[data-margo-feed-subtab='shorts'] .margo-feed-shorts-pager {
   height: 100%;
   max-height: 100%;
+}
+/* Fixed shell must use top + bottom inset only — height:100% ignores bottom tab bar on mobile. */
+html[data-margo-feed-shorts-active='1'] .margo-feed-shorts-slide__mute {
+  top: max(12px, 3cqw);
+  right: max(12px, 3cqw);
+}
+html[data-margo-feed-shorts-active='1'] .margo-stories-dock {
+  right: max(12px, calc((100vw - min(var(--margo-shorts-frame-w, 358px), 420px)) / 2 + 10px));
+  bottom: calc(var(--margo-tabbar-h, 80px) + env(safe-area-inset-bottom, 0px) + 112px);
 }
 
 /* Card / send-to sheets own the viewport — hide feed mini-player X behind them */
