@@ -29,16 +29,20 @@ export type FollowListResult =
       displayName?: string
     }
 
+const FOLLOW_PAGE_SIZE = 30
+
 export async function fetchProfileFollowList(
   username: string,
   kind: FollowListKind,
+  opts?: { search?: string; limit?: number; offset?: number },
 ): Promise<FollowListResult> {
   const supabase = createClient()
   const { data, error } = await supabase.rpc('list_profile_follows', {
     p_username: username,
     p_kind: kind,
-    p_limit: 80,
-    p_offset: 0,
+    p_limit: opts?.limit ?? FOLLOW_PAGE_SIZE,
+    p_offset: opts?.offset ?? 0,
+    p_search: opts?.search?.trim() || null,
   })
   if (error || !data || typeof data !== 'object') {
     return { ok: false, error: error?.message || 'unavailable' }
