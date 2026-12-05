@@ -19,7 +19,7 @@ import { resolveMargoMomentFromPost } from '@/lib/moment'
 import type { Post } from '@/hooks/usePosts'
 import { getPrimaryTabPaneEl, usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
 import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
-import { ProfileArtistLinks } from '@/components/profile-artist-links'
+import { ProfileLinksRow } from '@/components/profile-links-row'
 import { ProfileImageLightbox } from '@/components/profile-image-lightbox'
 import {
   fetchProfilePeek,
@@ -49,7 +49,7 @@ import { ProfileShellHeader } from '@/components/profile-shell-header'
 import { ProfileBioClamp } from '@/components/profile-bio-clamp'
 import { shareProfile } from '@/lib/profile-share'
 import { profileLyricsStatCount } from '@/lib/profile-lyrics-stat-count'
-import { ProfileReportDialog } from '@/components/profile-report-dialog'
+import { ReportDialog } from '@/components/report-dialog'
 import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import {
   ProfileSignatureLyricSheet,
@@ -798,11 +798,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 accountMenuTriggerRef={accountMenuTriggerRef}
                 onSignOut={() => { void handleSignOut() }}
                 onVisitorMenuOpen={() => setProfileReportOpen(true)}
-                headerSocial={
-                  profile.isArtist ? (
-                    <ProfileArtistLinks links={profile.artistLinks} variant="header" />
-                  ) : null
-                }
               />
             </div>
 
@@ -828,6 +823,12 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   bio={profile.bio || ''}
                   editHref={isOwnProfile ? '/profile/edit' : undefined}
                 />
+              </div>
+            ) : null}
+
+            {profile.artistLinks ? (
+              <div className="margo-profile-block--links">
+                <ProfileLinksRow links={profile.artistLinks} />
               </div>
             ) : null}
 
@@ -1302,10 +1303,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         }}
       />
       {profile ? (
-        <ProfileReportDialog
+        <ReportDialog
           open={profileReportOpen}
           onOpenChange={setProfileReportOpen}
-          profileId={profile.id}
+          target={{ kind: 'profile', profileId: profile.id }}
         />
       ) : null}
       <MargoActionSheet

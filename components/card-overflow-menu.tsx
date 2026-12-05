@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { LibraryIcon, MoreIcon } from '@/components/icons'
 import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
@@ -11,6 +11,9 @@ export type CardOverflowItem = {
   label: string
   onSelect: () => void
   disabled?: boolean
+  tone?: 'destructive'
+  separatorBefore?: boolean
+  icon?: React.ReactNode
 }
 
 export function CardOverflowMenu({
@@ -45,6 +48,9 @@ export function CardOverflowMenu({
     id: item.id,
     label: item.label,
     disabled: item.disabled,
+    tone: item.tone === 'destructive' ? 'destructive' : 'default',
+    separatorBefore: item.separatorBefore,
+    icon: item.icon,
     onSelect: item.onSelect,
   }))
 

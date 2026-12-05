@@ -3,22 +3,20 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 describe('PostReportMenu', () => {
-  it('uses shared reasons and server report route', () => {
+  it('uses shared ReportDialog and server report route', () => {
     const menu = fs.readFileSync('components/post-report-menu.tsx', 'utf8')
-    assert.match(menu, /from '@\/lib\/post-report'/)
-    assert.match(menu, /\/api\/posts\/report/)
+    assert.match(menu, /ReportDialog/)
+    assert.match(menu, /CardOverflowMenu/)
+    assert.match(menu, /kind: 'post'/)
     assert.doesNotMatch(menu, /\.from\('post_reports'\)\.insert/)
-    assert.match(menu, /Report received\./)
-    assert.match(menu, /role="radio"/)
-    assert.match(menu, /margo-post-report-menu__sheet-submit/)
-    assert.match(menu, /Reported/)
+    assert.doesNotMatch(menu, /margo-post-report-menu__sheet-submit/)
   })
 
   it('PostReportMenu exposes owner Edit row when enabled', () => {
     const menu = fs.readFileSync('components/post-report-menu.tsx', 'utf8')
     assert.match(menu, /showOwnerEdit/)
     assert.match(menu, /onOwnerEdit/)
-    assert.match(menu, />Edit</)
+    assert.match(menu, /label: 'Edit'/)
   })
 
   it('PostCard uses shared PostReportMenu with owner delete', () => {
@@ -39,7 +37,6 @@ describe('PostReportMenu', () => {
     assert.match(row, /mode="edit"/)
     assert.match(row, /MargoDeleteConfirm/)
     assert.match(row, /target="lyric-back"/)
-    assert.match(row, /reportPresentation="inline"/)
     assert.match(row, /contentRemoved/)
   })
 })

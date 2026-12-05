@@ -19,6 +19,8 @@ export type ProfileTabsOffsetInput = {
   visibleViewportPx?: number
   /** Owner empty memories uses 44px strip instead of full tile */
   compactMemoryEmpty?: boolean
+  /** External links icon row under bio */
+  hasProfileLinksRow?: boolean
 }
 
 /**
@@ -38,10 +40,11 @@ export function estimateProfileTabsTopY(input: ProfileTabsOffsetInput): number {
   block(s.topBar + inner)
   block(s.avatar)
   if (input.hasBio !== false) block(40)
+  if (input.hasProfileLinksRow) block(36)
   block(48)
   block(s.btnH)
   const socialInHeader = input.socialInHeader !== false
-  if (input.preset === 'artist' && !socialInHeader) block(s.socialTile)
+  if (input.preset === 'artist' && !socialInHeader && !input.hasProfileLinksRow) block(s.socialTile)
   if (input.hasSignature !== false) block(s.signatureStripH)
   if (input.preset === 'artist') {
     block(14 + 6)

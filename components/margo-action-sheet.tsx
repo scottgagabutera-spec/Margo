@@ -34,6 +34,7 @@ export function MargoActionSheet({
   return (
     <MargoMenuSheet
       variant="menu"
+      presentation="sheet"
       open={open}
       onOpenChange={onOpenChange}
       title={title}

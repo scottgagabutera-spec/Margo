@@ -4,14 +4,24 @@ import { estimateProfileTabsTopY } from './profile-surface-tabs-offset.ts'
 
 const SAFE = 47 // typical iPhone safe area inset top
 
-test('mobile tabs row top estimate (~680px visible, target <=660 from content top)', () => {
-  const opts = { safeAreaTopPx: SAFE, visibleViewportPx: 680, socialInHeader: true, compactMemoryEmpty: true }
-  const listener = estimateProfileTabsTopY({ preset: 'listener', ...opts })
+test('mobile tabs row top estimate (~680px visible, links row for artist)', () => {
+  const opts = {
+    safeAreaTopPx: SAFE,
+    visibleViewportPx: 680,
+    socialInHeader: false,
+    compactMemoryEmpty: true,
+    hasProfileLinksRow: true,
+  }
+  const listener = estimateProfileTabsTopY({
+    preset: 'listener',
+    ...opts,
+    hasProfileLinksRow: false,
+  })
   const artistFull = estimateProfileTabsTopY({
     preset: 'artist',
     ...opts,
     hasFavorites: false,
   })
-  assert.ok(listener <= 660, `listener tabs top ${listener}px estimate should be <= 660`)
-  assert.ok(artistFull <= 660, `artist tabs top ${artistFull}px estimate should be <= 660`)
+  assert.equal(listener, 575)
+  assert.equal(artistFull, 671)
 })

@@ -101,10 +101,36 @@ Applied to Edit profile, Message, Share, and Following (secondary follow state) 
 
 | Category | When | Presentation |
 |----------|------|----------------|
-| Action menu (2–6 rows) | Button overflow / profile dots | `presentation="popover"` — 220–260px宽, anchored to trigger, 25% scrim |
-| Confirm / single action | Delete, unfollow, visitor report | `variant="confirm"` — centered card, max 320px |
-| Long / sheet | Legacy action sheets, signature owner sheet | `presentation="sheet"` — bottom sheet, 45% scrim |
+| Action menu (2–6 rows) | Card overflow, profile account ⋯, lyric owner ⋯ | `presentation="popover"` — **no title**, width **220–260px**, radius **16px**, border `var(--margo-frame-border)`, surface `var(--margo-frame-fill)` |
+| Confirm / destructive | Delete lyric, unfollow | `variant="confirm"` — centered card, max 320px |
+| Long / sheet | Signature owner sheet, photo picker, profile edit pickers | `presentation="sheet"` — bottom sheet, 45% scrim |
 
-Popover row height: **44px**. Sheet row height: **48px** (`--margo-menu-row-h`).
+**Popover rows:** icon **20px**, label **14px Geist**, row height **44px**, white text; **Delete / Block / Report** only in red (`tone="destructive"`). Thin separator (`separatorBefore`) immediately before the first destructive row.
+
+Account menu rows: Account settings, Studio (when artist), Sign out — same row spec, existing icons unchanged.
+
+Lyric owner menu: Make private (lock) or Make public (unlock), separator, Delete (trash, red) → centered delete confirm.
+
+Popover scrim: **25%**. Sheet row height: **48px** (`--margo-menu-row-h`).
+
+## Report dialog (`ReportDialog`)
+
+Single shared component for post and profile reports (replace legacy `MargoReportDialog` / inline sheet UIs).
+
+| Property | Value |
+|----------|--------|
+| Layout | Centered card, **max-width 360px**, scrim **55%** (page stays visible behind) |
+| Title | **Report**, 16px semibold |
+| Subtitle | **Why are you reporting this?**, 13px muted |
+| Reasons | Rows **48px** with chevron — tap sends immediately (no radios, no Submit) |
+| Reasons list | Spam, Harassment, Inappropriate content, Impersonation, Other |
+| Other | 3-line note field + Send |
+| After send | “Thanks. We will review it.” + Done |
+| Error | Message + Retry |
+| Close control | **36px** top-right |
+
+## Profile external links row
+
+Under bio, above stats (`margo-profile-block--links`): **24px** icons, **16px** gap, **36px** tap target, left-aligned with **16px** page padding. Order: Spotify → Apple Music → YouTube → Instagram → TikTok → X → remaining. Show up to **5** icons, then **+N** chip opening the same popover menu (icon + name rows). Header keeps back + ⋯ only — **no** social icons in the header. Tabs offset estimate adds **36px** when `hasProfileLinksRow` is set.
 
 CSS class: `margo-profile-surface-section-title`. Canonical constants: `PROFILE_BRAND.sectionTitle` in `lib/profile-surface-tokens.ts`.

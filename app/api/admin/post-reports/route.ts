@@ -55,7 +55,52 @@ export async function GET(request: NextRequest) {
     }
   })
 
-  return NextResponse.json({ reports: rows })
+  let profileRows: typeof rows = []
+  const { data: profData, error: profErr } = await admin
+    .from('profile_reports')
+    .select(`
+      id,
+      profile_id,
+      reporter_id,
+      reason,
+      reason_note,
+      created_at,
+      profiles:profile_id ( username, display_name ),
+      reporter:reporter_id ( username, display_name )
+    `)
+    .order('created_at', { ascending: false })
+    .limit(50)
+
+  if (!profErr && profData) {
+    profileRows = profData.map((row: Record<string, unknown>) => {
+      const subject = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
+      const reporter = Array.isArray(row.reporter) ? row.reporter[0] : row.reporter
+      const sub = subject as { username?: string; display_name?: string } | null
+      const rep = reporter as { username?: string; display_name?: string } | null
+      return {
+        id: row.id as string,
+        postId: '',
+        reporterId: row.reporter_id as string,
+        reason: row.reason as string,
+        reasonNote: (row.reason_note as string | null) ?? null,
+        status: 'pending' as const,
+        createdAt: row.created_at as string,
+        postText: sub?.username ? `Profile @${sub.username}` : 'Profile report',
+        postStatus: 'profile',
+        song: null,
+        artist: null,
+        authorProfileId: row.profile_id as string,
+        reporterUsername: rep?.username ?? null,
+        reporterDisplayName: rep?.display_name ?? null,
+      }
+    })
+  }
+
+  const merged = [...rows, ...profileRows].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
+
+  return NextResponse.json({ reports: merged.slice(0, 100) })
 }
 
 export async function PATCH(request: NextRequest) {

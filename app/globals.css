@@ -2899,7 +2899,134 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   border-radius: 16px;
   max-width: 260px;
   min-width: 220px;
+  border: var(--margo-frame-border);
+  background: var(--surface);
   animation: margo-menu-popover-in 160ms var(--ease-out);
+}
+.margo-menu-sheet__sep {
+  height: 1px;
+  margin: 4px 12px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.margo-report-dialog-root {
+  position: fixed;
+  inset: 0;
+  z-index: 280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.margo-report-dialog__scrim {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgba(7, 6, 10, 0.55);
+  cursor: default;
+}
+.margo-report-dialog__panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 360px;
+  border-radius: 16px;
+  border: var(--margo-frame-border);
+  background: var(--surface);
+  padding: 20px 16px 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  animation: margo-menu-confirm-in 180ms var(--ease-out);
+}
+.margo-report-dialog__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.margo-report-dialog__title {
+  margin: 0 32px 6px 0;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.margo-report-dialog__subtitle {
+  margin: 0 0 12px;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.margo-report-dialog__reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.margo-report-dialog__reason {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.margo-report-dialog__reason:last-child {
+  border-bottom: none;
+}
+.margo-report-dialog__note {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--border-hi);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.8125rem;
+  padding: 10px;
+  resize: vertical;
+}
+.margo-report-dialog__done {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: var(--margo-frame-fill);
+  border: var(--margo-frame-border);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.margo-report-dialog__done--quiet {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.margo-report-dialog__thanks,
+.margo-report-dialog__error {
+  text-align: center;
+  padding: 12px 0 4px;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.margo-report-dialog__error-actions,
+.margo-report-dialog__other-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
 }
 .margo-menu-sheet-root--popover .margo-menu-sheet__row {
   min-height: 44px;
@@ -8542,6 +8669,39 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
   background: var(--margo-frame-fill, rgba(255, 255, 255, 0.06));
   color: var(--text);
   font-weight: 600;
+}
+.margo-profile-links-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+  margin-bottom: var(--profile-inner-gap, 8px);
+}
+.margo-profile-links-row__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.margo-profile-links-row__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: var(--margo-frame-border);
+  background: var(--margo-frame-fill);
+  color: var(--text-secondary);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 .margo-profile-follow-list__tab-count {
   font-size: 0.75rem;

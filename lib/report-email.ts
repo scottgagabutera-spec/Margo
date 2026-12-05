@@ -4,6 +4,7 @@ export type ReportUrgency = 'HIGH' | 'MEDIUM' | 'LOW'
 
 const URGENCY_BY_REASON: Record<PostReportReason, ReportUrgency> = {
   Harassment: 'HIGH',
+  Impersonation: 'HIGH',
   Inappropriate: 'MEDIUM',
   Spam: 'LOW',
   Other: 'LOW',

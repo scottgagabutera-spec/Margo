@@ -213,7 +213,9 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
             </>
           ) : (
             <>
-              {props.title || props.message ? (
+              {presentation === 'popover' ? (
+                <p id={titleId} className="margo-sr-only">Actions</p>
+              ) : props.title || props.message ? (
                 <div className="margo-menu-sheet__head">
                   {props.title ? <p id={titleId} className="margo-menu-sheet__title">{props.title}</p> : null}
                   {props.message ? <div className="margo-menu-sheet__message">{props.message}</div> : null}
@@ -223,7 +225,10 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
               )}
               <div role="menu" className="margo-menu-sheet__rows">
                 {props.rows.map((row) => (
-                  <MenuRow key={row.id} row={row} onDone={close} />
+                  <div key={row.id}>
+                    {row.separatorBefore ? <div className="margo-menu-sheet__sep" role="separator" /> : null}
+                    <MenuRow row={row} onDone={close} />
+                  </div>
                 ))}
               </div>
             </>

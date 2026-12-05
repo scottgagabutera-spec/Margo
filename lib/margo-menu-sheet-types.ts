@@ -9,6 +9,8 @@ export type MargoMenuSheetRow = {
   disabled?: boolean
   icon?: ReactNode
   href?: string
+  /** Thin rule above this row (e.g. before destructive actions). */
+  separatorBefore?: boolean
   onSelect: () => void
 }
 

@@ -1,4 +1,19 @@
-export const POST_REPORT_REASONS = ['Spam', 'Harassment', 'Inappropriate', 'Other'] as const
+export const POST_REPORT_REASONS = [
+  'Spam',
+  'Harassment',
+  'Inappropriate',
+  'Impersonation',
+  'Other',
+] as const
+
+/** User-facing labels for ReportDialog rows (API stores canonical reason ids). */
+export const REPORT_REASON_LABELS: Record<PostReportReason, string> = {
+  Spam: 'Spam',
+  Harassment: 'Harassment',
+  Inappropriate: 'Inappropriate content',
+  Impersonation: 'Impersonation',
+  Other: 'Other',
+}
 
 export type PostReportReason = (typeof POST_REPORT_REASONS)[number]
 
