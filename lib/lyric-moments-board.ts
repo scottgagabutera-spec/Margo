@@ -21,6 +21,8 @@ export type LyricMoment = {
   songId: string
   songTitle: string
   artist: string
+  /** Catalog song owner — artist profile id for shelf rotation / fairness. */
+  ownerProfileId?: string
   artwork?: string | null
   audioUrl?: string | null
   vibes: string[]
@@ -104,6 +106,7 @@ export function buildLyricMomentsFromRows(
       songId: row.songId,
       songTitle: row.songTitle,
       artist: row.artist,
+      ownerProfileId: row.ownerProfileId ?? undefined,
       artwork: row.artwork,
       audioUrl: row.audioUrl,
       vibes: unit.vibes.length > 0 ? unit.vibes : row.vibes,

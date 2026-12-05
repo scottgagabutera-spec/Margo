@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import {
@@ -49,6 +49,13 @@ import {
   trackShortsSkipped,
   trackShortsWatchDuration,
 } from '@/lib/analytics/shorts-events'
+import {
+  artistKeyForSeen,
+  deprioritizeSeenShortsClips,
+  readShortsSeenDevice,
+  recordShortsSeenOnDevice,
+  SHORTS_SEEN_DWELL_MS,
+} from '@/lib/feed-shorts-seen-device'
 
 const ANON_PLAYS_BEFORE_SIGNUP = 5
 const SHORTS_UNMUTE_STORAGE_KEY = 'margo-shorts-unmuted'
@@ -281,6 +288,7 @@ type Props = {
   signedIn: boolean
   onRequireSignIn: () => boolean
   vibeFilterActive?: boolean
+  followedArtistProfileIds?: ReadonlySet<string>
   tabActive: boolean
   initialIndex?: number
 }
@@ -292,6 +300,7 @@ export function FeedShortsPager({
   signedIn,
   onRequireSignIn,
   vibeFilterActive = false,
+  followedArtistProfileIds,
   tabActive,
   initialIndex = 0,
 }: Props) {
@@ -326,6 +335,19 @@ export function FeedShortsPager({
   const playbackMarkRef = useRef<FeedShortsPlaybackMark | null>(null)
   const activeClipRef = useRef<LyricMoment | null>(null)
   const completedKeysRef = useRef(new Set<string>())
+  const [seenRevision, setSeenRevision] = useState(0)
+  const intentionalReplaySongIdsRef = useRef(new Set<string>())
+
+  const displayClips = useMemo(
+    () =>
+      deprioritizeSeenShortsClips(clips, {
+        skipDeprioritize: vibeFilterActive,
+        pinSongIds: intentionalReplaySongIdsRef.current,
+        exemptArtistKeys: followedArtistProfileIds,
+        entries: readShortsSeenDevice(),
+      }),
+    [clips, seenRevision, vibeFilterActive, followedArtistProfileIds],
+  )
 
   const syncFrameMetrics = useCallback(() => {
     const root = scrollerRef.current
@@ -364,20 +386,20 @@ export function FeedShortsPager({
   const scrollToShortIndex = useCallback((index: number, behavior: ScrollBehavior = 'smooth') => {
     const root = scrollerRef.current
     const layout = layoutRef.current
-    if (!root || !layout || clips.length === 0) return
-    const next = Math.max(0, Math.min(clips.length - 1, index))
+    if (!root || !layout || displayClips.length === 0) return
+    const next = Math.max(0, Math.min(displayClips.length - 1, index))
     root.scrollTo({ top: next * layout.slideStridePx, behavior })
     if (typeof window !== 'undefined' && 'onscrollend' in window) {
       window.requestAnimationFrame(() => {
         root.dispatchEvent(new Event('scrollend'))
       })
     }
-  }, [clips.length])
+  }, [displayClips.length, displayClips])
 
   useEffect(() => {
-    if (!tabActive || clips.length === 0) return
+    if (!tabActive || displayClips.length === 0) return
     scrollToShortIndex(initialIndex, 'auto')
-  }, [tabActive, clips.length, initialIndex, scrollToShortIndex])
+  }, [tabActive, displayClips.length, initialIndex, scrollToShortIndex])
 
   const flushShortsWatch = useCallback(
     (clip: LyricMoment | null, reason: 'skip' | 'leave') => {
@@ -405,7 +427,7 @@ export function FeedShortsPager({
     const root = scrollerRef.current
     if (!root) return
     const prevIdx = settledIndexRef.current
-    const prevClip = clips[prevIdx] ?? null
+    const prevClip = displayClips[prevIdx] ?? null
     if (isScrollingRef.current && prevClip) {
       flushShortsWatch(prevClip, 'skip')
     }
@@ -419,7 +441,7 @@ export function FeedShortsPager({
     settledIndexRef.current = idx
     setSettledIndex(idx)
     writeFeedReturnSnapshot({ tab: 'shorts', shortsAt: idx })
-  }, [clips, flushShortsWatch])
+  }, [displayClips, flushShortsWatch])
 
   useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${SHORTS_DESKTOP_MIN_WIDTH}px)`)
@@ -435,13 +457,13 @@ export function FeedShortsPager({
 
   useLayoutEffect(() => {
     syncFrameMetrics()
-  }, [syncFrameMetrics, loading, meetsMinimum, clips.length])
+  }, [syncFrameMetrics, loading, meetsMinimum, displayClips.length])
 
   useLayoutEffect(() => {
     if (loading || !meetsMinimum) return
     syncFrameMetrics()
     commitSettledFromDom()
-  }, [loading, meetsMinimum, clips.length, syncFrameMetrics, commitSettledFromDom])
+  }, [loading, meetsMinimum, displayClips.length, syncFrameMetrics, commitSettledFromDom])
 
   useEffect(() => {
     const root = scrollerRef.current
@@ -497,12 +519,12 @@ export function FeedShortsPager({
   }, [flushShortsWatch, syncFrameMetrics, tabActive])
 
   useEffect(() => {
-    activeClipRef.current = clips[settledIndex] ?? null
-  }, [clips, settledIndex])
+    activeClipRef.current = displayClips[settledIndex] ?? null
+  }, [displayClips, settledIndex])
 
   useEffect(() => {
     if (!tabActive) return
-    const clip = clips[settledIndex]
+    const clip = displayClips[settledIndex]
     if (!clip) return
     const key = feedShortsClipKey(clip.songId, clip.lineId)
     if (impressedKeysRef.current.has(key)) return
@@ -531,7 +553,18 @@ export function FeedShortsPager({
     )
     observer.observe(slide)
     return () => observer.disconnect()
-  }, [clips, settledIndex, tabActive])
+  }, [displayClips, settledIndex, tabActive])
+
+  useEffect(() => {
+    if (!tabActive) return
+    const clip = displayClips[settledIndex]
+    if (!clip) return
+    const dwellTimer = window.setTimeout(() => {
+      recordShortsSeenOnDevice(clip.songId, artistKeyForSeen(clip))
+      setSeenRevision((v) => v + 1)
+    }, SHORTS_SEEN_DWELL_MS)
+    return () => window.clearTimeout(dwellTimer)
+  }, [displayClips, settledIndex, tabActive])
 
   const applyShortsVolume = useCallback((wantSound: boolean) => {
     const state = getAudioEngineState()
@@ -576,7 +609,7 @@ export function FeedShortsPager({
         ) {
           const clip = loopClipRef.current
           const idx = settledIndexRef.current
-          const current = clips[idx]
+          const current = displayClips[idx]
           if (
             clip
             && current
@@ -597,7 +630,7 @@ export function FeedShortsPager({
       if (state.snippet) {
         const playKey = `${state.songId}_${state.snippet.lineIndex}`
         const idx = settledIndexRef.current
-        const clip = clips[idx]
+        const clip = displayClips[idx]
         const clipKey = clip ? feedShortsClipKey(clip.songId, clip.lineId) : playKey
         if (state.playing && clip && playKey === clipKey) {
           if (
@@ -629,14 +662,14 @@ export function FeedShortsPager({
         }
       }
     })
-  }, [applyShortsVolume, clips])
+  }, [applyShortsVolume, displayClips])
 
   useEffect(() => {
     const el = scrollerRef.current
-    if (!el || clips.length === 0) return
+    if (!el || displayClips.length === 0) return
     const urls: string[] = []
-    const current = clips[settledIndex]
-    const next = clips[settledIndex + 1]
+    const current = displayClips[settledIndex]
+    const next = displayClips[settledIndex + 1]
     if (current?.audioUrl && !isBlockedFeedShortsMediaUrl(current.audioUrl)) {
       urls.push(current.audioUrl)
     }
@@ -644,11 +677,11 @@ export function FeedShortsPager({
       urls.push(next.audioUrl)
     }
     if (urls.length) warmUrls(urls)
-  }, [settledIndex, clips])
+  }, [settledIndex, displayClips])
 
   useEffect(() => {
     const root = scrollerRef.current
-    if (!root || clips.length === 0) return
+    if (!root || displayClips.length === 0) return
 
     let settleTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -674,12 +707,12 @@ export function FeedShortsPager({
       root.removeEventListener('scrollend', onScrollEnd)
       if (settleTimer) clearTimeout(settleTimer)
     }
-  }, [clips.length, commitSettledFromDom])
+  }, [displayClips.length, commitSettledFromDom])
 
   useEffect(() => {
     if (!tabActive || autoplayBlocked || isScrollingRef.current) return
     if (settledIndex === lastAutoIndexRef.current) return
-    const clip = clips[settledIndex]
+    const clip = displayClips[settledIndex]
     if (!clip?.audioUrl || isBlockedFeedShortsMediaUrl(clip.audioUrl)) return
     const clipKey = `${clip.songId}_${clip.lineId}`
     if (
@@ -700,7 +733,7 @@ export function FeedShortsPager({
       if (err?.includes('Play blocked')) setAutoplayBlocked(true)
     }, 400)
     return () => window.clearTimeout(t)
-  }, [settledIndex, anonPlaysCompleted, applyShortsVolume, autoplayBlocked, clips, signedIn, soundOn, tabActive])
+  }, [settledIndex, anonPlaysCompleted, applyShortsVolume, autoplayBlocked, displayClips, signedIn, soundOn, tabActive])
 
   const toggleMutePref = useCallback(() => {
     const next = !soundOn
@@ -710,7 +743,7 @@ export function FeedShortsPager({
   }, [applyShortsVolume, soundOn])
 
   const handleTapVideo = useCallback(() => {
-    const clip = clips[settledIndex]
+    const clip = displayClips[settledIndex]
     if (!clip?.audioUrl) return
     const key = `${clip.songId}_${clip.lineId}`
     const state = getAudioEngineState()
@@ -727,6 +760,7 @@ export function FeedShortsPager({
     if (onThisClip && !state.playing && userPausedRef.current) {
       userPausedRef.current = false
       setUserPaused(false)
+      intentionalReplaySongIdsRef.current.add(clip.songId)
       togglePlayPause()
       return
     }
@@ -734,10 +768,10 @@ export function FeedShortsPager({
     setUserPaused(false)
     setAutoplayBlocked(false)
     playClip(clip, true)
-  }, [clips, playClip, settledIndex])
+  }, [displayClips, playClip, settledIndex])
 
   const handleCenterPlay = useCallback(() => {
-    const clip = clips[settledIndex]
+    const clip = displayClips[settledIndex]
     if (!clip) return
     if (
       !signedIn
@@ -751,7 +785,7 @@ export function FeedShortsPager({
     setUserPaused(false)
     setAutoplayBlocked(false)
     playClip(clip, true)
-  }, [anonPlaysCompleted, clips, onRequireSignIn, playClip, settledIndex, signedIn])
+  }, [anonPlaysCompleted, displayClips, onRequireSignIn, playClip, settledIndex, signedIn])
 
   useEffect(() => {
     const root = scrollerRef.current
@@ -821,7 +855,7 @@ export function FeedShortsPager({
   return (
     <div className={shellClass}>
       <div ref={scrollerRef} className="margo-feed-shorts-pager">
-      {clips.map((clip, index) => {
+      {displayClips.map((clip, index) => {
         const key = `${clip.songId}_${clip.lineId}`
         const vibeLabel = emotionToVibeLabel(clip.vibes[0]) || clip.vibes[0] || null
         const isPlaying = playingKey === key
@@ -877,7 +911,7 @@ export function FeedShortsPager({
             type="button"
             className="margo-feed-shorts-arrow"
             aria-label="Next Short"
-            disabled={settledIndex >= clips.length - 1}
+            disabled={settledIndex >= displayClips.length - 1}
             onClick={() => scrollToShortIndex(settledIndex + 1)}
           >
             <ChevronDownIcon size={22} color="currentColor" />

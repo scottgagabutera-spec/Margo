@@ -82,17 +82,19 @@ function AiGeneratedToggle({
   checked,
   onChange,
   disabled,
+  ariaLabel = 'AI-generated',
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   disabled?: boolean
+  ariaLabel?: string
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label="AI-generated"
+      aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       style={{
@@ -279,7 +281,7 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
   const [artistName, setArtistName] = useState(artistDisplayName)
   const [description, setDescription] = useState('')
   const [isAiGenerated, setIsAiGenerated] = useState(false)
-  const [shortsEnabled, setShortsEnabled] = useState(true)
+  const [shortsEnabled, setShortsEnabled] = useState(false)
   const [atmosphere, setAtmosphere] = useState<AtmosphereId>('still')
   const [audioFile, setAudioFile] = useState<File | null>(null)
   const [artworkFile, setArtworkFile] = useState<File | null>(null)
@@ -712,6 +714,7 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
         audiomack_url: audiomackUrl.trim() || null,
         boomplay_url: boomplayUrl.trim() || null,
         is_ai_generated: isAiGenerated,
+        shorts_enabled: shortsEnabled,
         ...(atmosphere === 'still' ? {} : { atmosphere: toAtmosphereColumn(atmosphere) }),
       }, { onConflict: 'id' })
       if (insertErr) throw new Error('Could not save song: ' + insertErr.message)
@@ -988,45 +991,49 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
         />
       </div>
 
-      {isEdit && (
-        <div style={{
-          marginBottom: '16px',
-          padding: '14px 16px',
-          background: 'var(--surface-2)',
-          border: '1px solid var(--border)',
-          borderRadius: '12px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: '16px',
-        }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{
+      <div style={{
+        marginBottom: '16px',
+        padding: '14px 16px',
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border)',
+        borderRadius: '12px',
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: '16px',
+      }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <label
+            htmlFor="margo-studio-shorts-opt-in"
+            style={{
               fontFamily: font,
               fontSize: '0.85rem',
               fontWeight: 600,
               color: 'var(--text)',
               margin: '0 0 4px',
-            }}>
-              Feed Shorts
-            </p>
-            <p style={{
-              fontFamily: font,
-              fontSize: '0.75rem',
-              color: 'var(--text-muted)',
-              margin: 0,
-              lineHeight: 1.5,
-            }}>
-              When off, this song will not appear in the feed Shorts shelf. Lyrics posts are unchanged.
-            </p>
-          </div>
-          <AiGeneratedToggle
-            checked={shortsEnabled}
-            onChange={setShortsEnabled}
-            disabled={busy}
-          />
+              display: 'block',
+              cursor: busy ? 'default' : 'pointer',
+            }}
+          >
+            Allow this song in Margo Shorts
+          </label>
+          <p style={{
+            fontFamily: font,
+            fontSize: '0.75rem',
+            color: 'var(--text-muted)',
+            margin: 0,
+            lineHeight: 1.5,
+          }}>
+            Feed Shorts only — separate from Studio Promote to YouTube or TikTok. Lyrics posts are unchanged.
+          </p>
         </div>
-      )}
+        <AiGeneratedToggle
+          checked={shortsEnabled}
+          onChange={setShortsEnabled}
+          disabled={busy}
+          ariaLabel="Allow this song in Margo Shorts"
+        />
+      </div>
 
       {isEdit && (
         <div style={{ marginBottom: '16px' }}>

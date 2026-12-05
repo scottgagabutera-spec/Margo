@@ -23,8 +23,16 @@ export function utcHourSlot(date: Date): number {
 
 export type ShortsClipCandidate = LyricMoment
 
-export function artistKeyForClip(clip: ShortsClipCandidate): string {
+/** Fairness bucket — `owner_profile_id` on the song (uploading artist profile). */
+export function ownerProfileKeyForClip(clip: ShortsClipCandidate): string {
+  const id = (clip.ownerProfileId || '').trim()
+  if (id) return id
   return (clip.artist || '').trim().toLowerCase() || clip.songId
+}
+
+/** @deprecated use ownerProfileKeyForClip */
+export function artistKeyForClip(clip: ShortsClipCandidate): string {
+  return ownerProfileKeyForClip(clip)
 }
 
 /** One moment per song for the UTC day. */
@@ -83,7 +91,7 @@ export function rotateShortsBatch(
   const batchSize = options?.batchSize ?? SHORTS_BATCH_SIZE
   const byArtist = new Map<string, ShortsClipCandidate[]>()
   for (const clip of dailyClips) {
-    const key = artistKeyForClip(clip)
+    const key = ownerProfileKeyForClip(clip)
     const list = byArtist.get(key) ?? []
     list.push(clip)
     byArtist.set(key, list)

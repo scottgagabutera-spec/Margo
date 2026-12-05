@@ -85,7 +85,7 @@ export function useFeedShortsClips(options: { enabled: boolean }) {
         artistName: m.artist,
       })
       if (!audioUrl) continue
-      playable.push({ ...m, audioUrl })
+      playable.push({ ...m, audioUrl, ownerProfileId })
     }
     const now = new Date()
     return buildShortsShelfClips(playable, now)
