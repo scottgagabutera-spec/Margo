@@ -34,6 +34,21 @@ import {
 import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 import { writeFeedReturnSnapshot } from '@/lib/margo-feed-return'
+import {
+  beginShortsPlay,
+  endShortsWatch,
+  feedShortsClipKey,
+  updateShortsProgress,
+  type FeedShortsPlaybackMark,
+} from '@/lib/analytics/feed-shorts-session'
+import {
+  trackShortsCompleted,
+  trackShortsImpression,
+  trackShortsPlayStarted,
+  trackShortsReplayed,
+  trackShortsSkipped,
+  trackShortsWatchDuration,
+} from '@/lib/analytics/shorts-events'
 
 const ANON_PLAYS_BEFORE_SIGNUP = 5
 const SHORTS_UNMUTE_STORAGE_KEY = 'margo-shorts-unmuted'
@@ -307,6 +322,10 @@ export function FeedShortsPager({
   const utcDay = utcDayKey(new Date())
 
   const layoutRef = useRef<ShortsFrameLayout | null>(null)
+  const impressedKeysRef = useRef(new Set<string>())
+  const playbackMarkRef = useRef<FeedShortsPlaybackMark | null>(null)
+  const activeClipRef = useRef<LyricMoment | null>(null)
+  const completedKeysRef = useRef(new Set<string>())
 
   const syncFrameMetrics = useCallback(() => {
     const root = scrollerRef.current
@@ -360,9 +379,36 @@ export function FeedShortsPager({
     scrollToShortIndex(initialIndex, 'auto')
   }, [tabActive, clips.length, initialIndex, scrollToShortIndex])
 
+  const flushShortsWatch = useCallback(
+    (clip: LyricMoment | null, reason: 'skip' | 'leave') => {
+      const end = endShortsWatch(playbackMarkRef.current, Date.now())
+      playbackMarkRef.current = null
+      if (!clip || !end) return
+      if (end.completed) {
+        if (!completedKeysRef.current.has(end.clipKey)) {
+          completedKeysRef.current.add(end.clipKey)
+          trackShortsCompleted(clip)
+        }
+        trackShortsWatchDuration(clip, end.watchedMs, end.progress)
+        return
+      }
+      if (reason === 'skip') {
+        trackShortsSkipped(clip, end.watchedMs, end.progress)
+      } else {
+        trackShortsWatchDuration(clip, end.watchedMs, end.progress)
+      }
+    },
+    [],
+  )
+
   const commitSettledFromDom = useCallback(() => {
     const root = scrollerRef.current
     if (!root) return
+    const prevIdx = settledIndexRef.current
+    const prevClip = clips[prevIdx] ?? null
+    if (isScrollingRef.current && prevClip) {
+      flushShortsWatch(prevClip, 'skip')
+    }
     isScrollingRef.current = false
     userPausedRef.current = false
     setUserPaused(false)
@@ -373,7 +419,7 @@ export function FeedShortsPager({
     settledIndexRef.current = idx
     setSettledIndex(idx)
     writeFeedReturnSnapshot({ tab: 'shorts', shortsAt: idx })
-  }, [])
+  }, [clips, flushShortsWatch])
 
   useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${SHORTS_DESKTOP_MIN_WIDTH}px)`)
@@ -433,6 +479,7 @@ export function FeedShortsPager({
   useEffect(() => {
     tabActiveRef.current = tabActive
     if (!tabActive) {
+      flushShortsWatch(activeClipRef.current, 'leave')
       stop()
       setPlayingKey(null)
       lastAutoIndexRef.current = -1
@@ -447,7 +494,44 @@ export function FeedShortsPager({
         lastAutoIndexRef.current = -1
       }
     }
-  }, [syncFrameMetrics, tabActive])
+  }, [flushShortsWatch, syncFrameMetrics, tabActive])
+
+  useEffect(() => {
+    activeClipRef.current = clips[settledIndex] ?? null
+  }, [clips, settledIndex])
+
+  useEffect(() => {
+    if (!tabActive) return
+    const clip = clips[settledIndex]
+    if (!clip) return
+    const key = feedShortsClipKey(clip.songId, clip.lineId)
+    if (impressedKeysRef.current.has(key)) return
+
+    const root = scrollerRef.current
+    const slide = root?.querySelector<HTMLElement>(`[data-shorts-index="${settledIndex}"]`)
+    if (!root || !slide) return
+
+    if (typeof IntersectionObserver === 'undefined') {
+      impressedKeysRef.current.add(key)
+      trackShortsImpression(clip)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.55) continue
+          if (impressedKeysRef.current.has(key)) return
+          impressedKeysRef.current.add(key)
+          trackShortsImpression(clip)
+          observer.disconnect()
+        }
+      },
+      { root, threshold: [0.55, 0.7, 0.85] },
+    )
+    observer.observe(slide)
+    return () => observer.disconnect()
+  }, [clips, settledIndex, tabActive])
 
   const applyShortsVolume = useCallback((wantSound: boolean) => {
     const state = getAudioEngineState()
@@ -512,10 +596,29 @@ export function FeedShortsPager({
       }
       if (state.snippet) {
         const playKey = `${state.songId}_${state.snippet.lineIndex}`
+        const idx = settledIndexRef.current
+        const clip = clips[idx]
+        const clipKey = clip ? feedShortsClipKey(clip.songId, clip.lineId) : playKey
+        if (state.playing && clip && playKey === clipKey) {
+          if (
+            !playbackMarkRef.current
+            || playbackMarkRef.current.clipKey !== clipKey
+          ) {
+            const began = beginShortsPlay(playbackMarkRef.current, clipKey, Date.now())
+            playbackMarkRef.current = began.mark
+            trackShortsPlayStarted(clip, 'feed_shorts', {
+              replay: began.replay,
+            })
+            if (began.replay) trackShortsReplayed(clip)
+          }
+        }
         setPlayingKey(playKey)
         setAutoplayBlocked(false)
         const span = Math.max(0.001, state.snippet.endSec - state.snippet.startSec)
         const pct = Math.min(1, Math.max(0, (state.currentTime - state.snippet.startSec) / span))
+        if (playbackMarkRef.current?.clipKey === clipKey) {
+          playbackMarkRef.current = updateShortsProgress(playbackMarkRef.current, pct)
+        }
         setProgressPct(pct)
         if (!signedInRef.current && state.playing) {
           const played = anonPlayedKeysRef.current

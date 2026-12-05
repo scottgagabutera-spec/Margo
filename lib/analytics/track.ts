@@ -22,6 +22,17 @@ export type MargoAnalyticsEvent =
   | 'feed_block_tap'
   | 'tab_switch_ms'
   | 'return_ok'
+  | 'signup'
+  | 'resonate'
+  | 'shorts_impression'
+  | 'shorts_play_started'
+  | 'shorts_watch_duration'
+  | 'shorts_completed'
+  | 'shorts_skipped'
+  | 'shorts_replayed'
+  | 'shorts_resonated'
+  | 'shorts_shared'
+  | 'artist_followed_from_shorts'
 
 export function trackNavMetric(
   event: 'tab_switch_ms' | 'return_ok',

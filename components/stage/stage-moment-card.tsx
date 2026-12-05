@@ -22,6 +22,7 @@ import type { MomentShapeId } from '@/lib/moment/types'
 import { shouldShowExportArtist, sentenceCaseLabel } from '@/lib/moment-export/export-copy'
 import { StageSocialCardLayers } from '@/components/stage/stage-social-card-layers'
 import { pickShortsBodyInk } from '@/lib/shorts-chrome-tokens'
+import { FeedShortsLyric } from '@/components/feed-shorts-lyric'
 
 interface StageMomentCardProps {
   lyric: string
@@ -382,22 +383,16 @@ export function StageMomentCard({
                   : undefined,
           }}
         >
-          <p
-            className={feedShortsFixedLyric ? 'margo-feed-lyric' : undefined}
-            style={isShorts
-              ? (layout
-                ? feedShortsFixedLyric
+          {feedShortsFixedLyric ? (
+            <FeedShortsLyric
+              lyric={lyric}
+              ink={pickShortsBodyInk(theme.bg, theme.ink)}
+            />
+          ) : (
+            <p
+              style={isShorts
+                ? (layout
                   ? {
-                      position: 'absolute',
-                      left: layout.lyric.x,
-                      top: layout.lyric.y,
-                      width: layout.lyric.maxWidth,
-                      margin: 0,
-                      color: pickShortsBodyInk(theme.bg, theme.ink),
-                      maxHeight: '58%',
-                      overflow: 'hidden',
-                    }
-                  : {
                     ...lyricStyle,
                     position: 'absolute',
                     left: layout.lyric.x,
@@ -405,30 +400,29 @@ export function StageMomentCard({
                     width: layout.lyric.maxWidth,
                     margin: 0,
                   }
-                : {
+                  : {
                     ...lyricStyle,
                     opacity: 0,
                     margin: 0,
                   })
-              : lyricStyle}
-          >
-            {feedShortsFixedLyric
-              ? lyric
-              : layout && layout.lyric.lines.length > 0
-              ? layout.lyric.lines.map((line, i) => (
-                  <span
-                    key={`${i}-${line.text}`}
-                    style={{
-                      display: 'block',
-                      whiteSpace: 'pre',
-                      marginTop: lyricLineOffset(layout, i),
-                    }}
-                  >
-                    {line.text || '\u00a0'}
-                  </span>
-                ))
-              : (layout ? lyricDisplayText(layout) : lyric)}
-          </p>
+                : lyricStyle}
+            >
+              {layout && layout.lyric.lines.length > 0
+                ? layout.lyric.lines.map((line, i) => (
+                    <span
+                      key={`${i}-${line.text}`}
+                      style={{
+                        display: 'block',
+                        whiteSpace: 'pre',
+                        marginTop: lyricLineOffset(layout, i),
+                      }}
+                    >
+                      {line.text || '\u00a0'}
+                    </span>
+                  ))
+                : (layout ? lyricDisplayText(layout) : lyric)}
+            </p>
+          )}
 
           {(songTitle || artistName) && !(isShorts && hideShortsCreditRow) ? (
             <div
