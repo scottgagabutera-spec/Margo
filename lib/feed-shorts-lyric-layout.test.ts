@@ -3,12 +3,21 @@ import assert from 'node:assert/strict'
 import type { TextMeasureFn } from './moment-export/layout/types.ts'
 import {
   countPrimaryLyricCharacters,
+  FEED_SHORTS_AUX_GAP_EM,
+  FEED_SHORTS_LYRIC_LINE_HEIGHT,
   feedShortsLyricSizeTierCqw,
   layoutFeedShortsLyricDisplayRows,
   sourceRowCountFromLyric,
 } from './feed-shorts-lyric-layout.ts'
 
 const mockMeasure: TextMeasureFn = (text, _font) => text.length * 7.2
+
+describe('spacing constants', () => {
+  test('uniform line-height and aux gap only on secondary', () => {
+    assert.equal(FEED_SHORTS_LYRIC_LINE_HEIGHT, 1.28)
+    assert.equal(FEED_SHORTS_AUX_GAP_EM, 0.25)
+  })
+})
 
 describe('feedShortsLyricSizeTierCqw', () => {
   test('tier boundaries', () => {

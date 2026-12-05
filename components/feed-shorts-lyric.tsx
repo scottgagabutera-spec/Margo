@@ -20,9 +20,11 @@ type Props = {
   ink: string
   inkMuted?: string
   className?: string
+  /** Settled slide — triggers one-shot enter motion. */
+  animateIn?: boolean
 }
 
-export function FeedShortsLyric({ lyric, ink, inkMuted, className }: Props) {
+export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = false }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [rows, setRows] = useState<FeedShortsLyricDisplayRow[] | null>(null)
   const [mainSizeCqw, setMainSizeCqw] = useState(7.6)
@@ -78,21 +80,20 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className }: Props) {
     lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT,
   }
 
+  const blockClass = [
+    className ?? 'margo-feed-shorts-lyric',
+    animateIn ? 'margo-feed-shorts-lyric--enter' : '',
+  ].filter(Boolean).join(' ')
+
   return (
-    <div ref={hostRef} className={className ?? 'margo-feed-shorts-lyric'} style={style} aria-hidden={false}>
+    <div ref={hostRef} className={blockClass} style={style} aria-hidden={false}>
       {rows?.map((row, i) => {
         const prev = rows[i - 1]
         const isAux = row.role === 'auxiliary'
-        const auxGap =
-          isAux && prev && prev.role === 'primary' && prev.text !== '' && row.text !== ''
-            ? FEED_SHORTS_AUX_GAP_EM
-            : 0
         const marginTop =
-          i > 0 && prev && !row.continuation && prev.text !== '' && row.text !== '' && !isAux
-            ? '0.32em'
-            : auxGap
-              ? `${auxGap}em`
-              : 0
+          isAux && prev && prev.role === 'primary' && prev.text !== '' && row.text !== ''
+            ? `${FEED_SHORTS_AUX_GAP_EM}em`
+            : 0
         return (
           <span
             key={`${i}-${row.text}-${row.role}`}
@@ -116,7 +117,7 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className }: Props) {
         )
       })}
       {!rows ? (
-        <span style={{ whiteSpace: 'pre-line' }}>{lyric}</span>
+        <span style={{ whiteSpace: 'pre-line', lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT }}>{lyric}</span>
       ) : null}
     </div>
   )

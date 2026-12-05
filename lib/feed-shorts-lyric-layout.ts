@@ -11,7 +11,7 @@ export const FEED_SHORTS_LYRIC_PAD_CQW = 9
 export const FEED_SHORTS_LYRIC_VERTICAL_FRAC = 0.42
 export const FEED_SHORTS_LYRIC_MIN_PX = 18
 export const FEED_SHORTS_AUX_SCALE = 0.74
-export const FEED_SHORTS_AUX_GAP_EM = 0.35
+export const FEED_SHORTS_AUX_GAP_EM = 0.25
 
 export type FeedShortsLyricDisplayRow = {
   text: string
