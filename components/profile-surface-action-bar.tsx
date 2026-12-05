@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { MargoFollowButton } from '@/components/margo-follow-button'
-import { MessagesIcon, PenLineIcon, ShareIcon } from '@/components/icons'
+import { MessagesIcon, ShareTrayIcon, StudioIcon } from '@/components/icons'
 
 type Props = {
   isOwnProfile: boolean
@@ -123,7 +123,7 @@ export function ProfileSurfaceActionBar(props: Props) {
               href="/studio"
               className="margo-profile-surface-action margo-profile-surface-action--gold"
             >
-              <PenLineIcon size={18} color="var(--text-on-gold)" />
+              <StudioIcon size={18} color="var(--text-on-gold)" />
               Studio
             </Link>
           ) : null}
@@ -143,7 +143,7 @@ export function ProfileSurfaceActionBar(props: Props) {
           </IconAction>
 
           <IconAction label="Share profile" onClick={onShare} disabled={shareBusy}>
-            <ShareIcon size={18} color="var(--text)" />
+            <ShareTrayIcon size={18} color="var(--text)" />
           </IconAction>
         </>
       )}

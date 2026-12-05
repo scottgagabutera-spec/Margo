@@ -29,6 +29,9 @@ export { PlusIcon } from './plus-icon'
 export { ReplayIcon } from './replay-icon'
 export { SearchIcon } from './search-icon'
 export { ShareIcon } from './share-icon'
+export { ShareTrayIcon } from './share-tray-icon'
+export { SettingsIcon } from './settings-icon'
+export { StudioIcon } from './studio-icon'
 export { UserPlusIcon } from './user-plus-icon'
 export {
   FacebookIcon,

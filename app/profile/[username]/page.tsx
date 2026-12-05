@@ -119,9 +119,9 @@ function ProfileStat({
   showDivider?: boolean
 }) {
   const display = typeof count === 'number' ? count.toLocaleString() : (count ?? '—')
+  void showDivider
   const style: React.CSSProperties = {
     ...profileStatStyle,
-    borderRight: showDivider ? '1px solid var(--border)' : 'none',
   }
   const inner = (
     <>

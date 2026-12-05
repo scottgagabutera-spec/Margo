@@ -1,0 +1,411 @@
+/* Profile surface — shared by /you and /profile/[username] (lib/profile-surface-tokens.ts) */
+.margo-profile-flow-root {
+  --profile-pad-x: 16px;
+  --profile-section-gap: 12px;
+  --profile-inner-gap: 8px;
+  --profile-radius-btn: 10px;
+  --profile-radius-card: 12px;
+  --profile-radius-avatar: 18px;
+  --profile-avatar: 64px;
+  --profile-avatar-gap: 12px;
+  --profile-top-bar: 44px;
+  --profile-btn-h: 36px;
+  --profile-type-name: 1.25rem;
+  --profile-type-stat: 1rem;
+  --profile-type-body: 0.875rem;
+  --profile-type-btn: 0.8125rem;
+  --profile-type-label: 0.6875rem;
+  --profile-social-tile: 28px;
+  --profile-chip-h: 28px;
+  --profile-fav-avatar: 48px;
+  --profile-signature-h: 52px;
+  --profile-memory: 104px;
+  --profile-song-tile: 96px;
+  --profile-tabs-h: 40px;
+  --profile-add-tile-h: 84px;
+  --profile-col-ipad: 320px;
+  --profile-col-laptop: 340px;
+  --profile-content-max: 1120px;
+}
+.margo-profile-flow-root .margo-profile-page {
+  padding: var(--profile-pad-x) var(--profile-pad-x) var(--margo-page-padding-bottom);
+  margin-top: 0;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  box-sizing: border-box;
+}
+.margo-profile-flow-root .margo-profile-shell {
+  gap: var(--profile-section-gap);
+  max-width: var(--profile-content-max);
+}
+@media (max-width: 767px) {
+  .margo-profile-flow-root .margo-profile-shell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--profile-section-gap);
+  }
+  .margo-profile-flow-root .margo-profile-shell__left,
+  .margo-profile-flow-root .margo-profile-shell__right {
+    display: contents;
+  }
+  .margo-profile-flow-root .margo-profile-block--discography {
+    display: none !important;
+  }
+  .margo-profile-flow-root .margo-profile-block--header { order: 0; }
+  .margo-profile-flow-root .margo-profile-block--identity-surface { order: 1; }
+  .margo-profile-flow-root .margo-profile-block--bio { order: 2; }
+  .margo-profile-flow-root .margo-profile-block--stats { order: 3; }
+  .margo-profile-flow-root .margo-profile-block--actions { order: 4; }
+  .margo-profile-flow-root .margo-profile-block--artist-links { order: 5; }
+  .margo-profile-flow-root .margo-profile-block--signature { order: 6; }
+  .margo-profile-flow-root .margo-profile-block--songs-preview { order: 7; }
+  .margo-profile-flow-root .margo-profile-block--favorites { order: 8; }
+  .margo-profile-flow-root .margo-profile-block--memories { order: 9; }
+  .margo-profile-flow-root .margo-profile-block--tabs { order: 10; }
+  .margo-profile-flow-root .margo-profile-block--feed { order: 11; }
+}
+.margo-profile-shell-header {
+  min-height: var(--profile-top-bar);
+  height: var(--profile-top-bar);
+  margin: 0 0 var(--profile-inner-gap);
+}
+.margo-profile-shell-header__menu-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.margo-profile-surface-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--profile-avatar-gap);
+  width: 100%;
+  text-align: left;
+}
+.margo-profile-surface-identity__avatar .margo-portrait-avatar,
+.margo-profile-surface-identity__avatar .margo-portrait-avatar__frame {
+  width: var(--profile-avatar) !important;
+  height: var(--profile-avatar) !important;
+  max-width: var(--profile-avatar);
+  max-height: var(--profile-avatar);
+  border-radius: var(--profile-radius-avatar);
+  transform: none;
+}
+.margo-profile-surface-identity .margo-profile-identity {
+  align-items: flex-start;
+  text-align: left;
+  margin: 0;
+  gap: 2px;
+}
+.margo-profile-surface-identity .margo-profile-identity__name {
+  font-family: var(--font-sora), sans-serif;
+  font-size: var(--profile-type-name);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.margo-profile-surface-identity .margo-profile-identity__handle {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-btn);
+  color: var(--text-secondary);
+  margin: 0;
+}
+.margo-profile-surface-identity .margo-profile-identity__name-row,
+.margo-profile-surface-identity .margo-profile-identity__handle-row {
+  justify-content: flex-start;
+}
+.margo-profile-surface-identity .margo-profile-identity__role-row {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  margin: 2px 0 0;
+  text-align: left;
+}
+.margo-profile-surface-identity .margo-profile-role-third-slot {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  text-align: left;
+}
+.margo-profile-surface-identity .margo-role-line,
+.margo-profile-surface-identity .margo-profile-identity__role-row .margo-artist-badge--line {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.margo-profile-flow-root .margo-profile-block--hero,
+.margo-profile-flow-root .margo-profile-block--identity {
+  display: none;
+}
+.margo-profile-flow-root .margo-profile-block--actions {
+  display: flex;
+  margin: 0;
+}
+.margo-profile-flow-root .margo-profile-bio-wrap,
+.margo-profile-flow-root .margo-profile-bio {
+  text-align: left;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-body);
+  line-height: 1.35;
+  margin: 0;
+}
+.margo-profile-flow-root .margo-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  margin: 0;
+  align-items: stretch;
+}
+.margo-profile-flow-root .margo-profile-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  padding: 0 4px;
+  border-right: none;
+  box-sizing: border-box;
+}
+.margo-profile-flow-root .margo-profile-stat:not(:last-child) {
+  border-right: 1px solid var(--border);
+}
+.margo-profile-flow-root .margo-profile-stat__value {
+  font-family: var(--font-sora), sans-serif;
+  font-size: var(--profile-type-stat);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+}
+.margo-profile-flow-root .margo-profile-stat__label {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-label);
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.1;
+}
+.margo-profile-surface-action-row {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: var(--profile-inner-gap);
+  margin: 0;
+}
+.margo-profile-surface-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--profile-btn-h);
+  min-height: 44px;
+  padding: 4px 12px;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-btn);
+  font-weight: 500;
+  border-radius: var(--profile-radius-btn);
+  text-decoration: none;
+  border: 1px solid var(--border-hi);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.margo-profile-surface-action--gold {
+  background: var(--gold);
+  color: var(--text-on-gold);
+  border-color: transparent;
+}
+.margo-profile-surface-action--icon {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+.margo-profile-surface-action--follow.margo-btn {
+  height: var(--profile-btn-h);
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: var(--profile-type-btn);
+  border-radius: var(--profile-radius-btn);
+}
+.margo-profile-flow-root .margo-profile-artist-icon-row {
+  justify-content: flex-start;
+  margin: 0;
+  gap: var(--profile-inner-gap);
+}
+.margo-profile-flow-root .margo-profile-artist-icon-row__btn {
+  width: var(--profile-social-tile);
+  height: var(--profile-social-tile);
+  border-radius: 8px;
+}
+.margo-profile-flow-root .margo-profile-signature-pill {
+  min-height: var(--profile-signature-h);
+  border-radius: var(--profile-radius-card);
+  padding: 6px 10px 6px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.margo-profile-flow-root .margo-profile-signature-pill__lyric {
+  font-family: var(--font-lora), Georgia, serif;
+  font-size: var(--profile-type-body);
+  font-style: italic;
+}
+.margo-profile-flow-root .margo-profile-signature-pill__meta {
+  font-size: var(--profile-type-label);
+}
+.margo-profile-add-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--profile-add-tile-h);
+  border-radius: var(--profile-radius-card);
+  border: 1px dashed var(--border-hi);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-size: var(--profile-type-btn);
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__label,
+.margo-profile-flow-root .margo-profile-memories-strip__label,
+.margo-profile-flow-root .margo-profile-favorite-artists__label {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-btn);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 var(--profile-inner-gap);
+  text-align: left;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile {
+  flex: 0 0 var(--profile-song-tile);
+  width: var(--profile-song-tile);
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-song-catalog-card {
+  width: 100%;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-song-catalog-card__title {
+  font-size: var(--profile-type-btn);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-song-catalog-card__artist {
+  font-size: var(--profile-type-label);
+}
+.margo-profile-flow-root .margo-profile-favorites__chip {
+  height: var(--profile-chip-h);
+  font-size: var(--profile-type-btn);
+  padding: 0 12px;
+}
+.margo-profile-flow-root .margo-profile-favorite-artists__cell {
+  width: var(--profile-fav-avatar);
+}
+.margo-profile-flow-root .margo-profile-favorite-artists__art,
+.margo-profile-flow-root .margo-profile-favorite-artists__art-wrap {
+  width: var(--profile-fav-avatar) !important;
+  height: var(--profile-fav-avatar) !important;
+}
+.margo-profile-flow-root .margo-profile-favorite-artists__name {
+  font-size: var(--profile-type-label) !important;
+  max-width: var(--profile-fav-avatar);
+}
+.margo-profile-flow-root.margo-profile-flow-root--compact-fav-labels .margo-profile-favorite-artists__name {
+  display: none;
+}
+.margo-profile-flow-root .margo-profile-memory-tile,
+.margo-profile-flow-root .margo-profile-memory-tile--skeleton {
+  flex: 0 0 var(--profile-memory);
+  width: var(--profile-memory);
+  height: var(--profile-memory);
+  border-radius: var(--profile-radius-card);
+}
+.margo-profile-flow-root .margo-profile-memory-tile--words-only .margo-profile-memory-tile__words-only-title {
+  font-size: var(--profile-type-btn);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.margo-profile-flow-root .margo-memory-cover-caption__date {
+  font-size: var(--profile-type-label);
+}
+@media (max-width: 390px) {
+  .margo-profile-flow-root {
+    --profile-song-tile: 88px;
+    --profile-memory: 96px;
+  }
+  .margo-profile-flow-root .margo-profile-favorite-artists__name {
+    display: none;
+  }
+}
+.margo-profile-flow-root .margo-profile-memories-strip--reserve,
+.margo-profile-flow-root .margo-profile-block--favorites--reserve {
+  min-height: 0;
+}
+.margo-profile-flow-root .margo-profile-content-tabs {
+  gap: 0;
+  margin-bottom: var(--profile-inner-gap);
+}
+.margo-profile-flow-root .margo-profile-content-tab {
+  min-height: var(--profile-tabs-h);
+  font-family: var(--font-sora), sans-serif;
+  font-size: var(--profile-type-body);
+  font-weight: 500;
+  padding: 6px 2px;
+}
+.margo-profile-flow-root .margo-profile-content-tab--active {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+.margo-profile-flow-root .margo-profile-block--feed .margo-feed-lyric {
+  font-family: var(--font-lora), Georgia, serif;
+  font-size: var(--profile-type-body);
+  font-style: italic;
+}
+.margo-profile-flow-root .margo-profile-songs-preview--mobile {
+  margin: 0;
+}
+.margo-profile-flow-root .margo-profile-memories--mobile,
+.margo-profile-flow-root .margo-profile-block--favorites {
+  margin: 0;
+}
+@media (min-width: 768px) {
+  .margo-profile-flow-root .margo-profile-songs-preview--mobile {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .margo-profile-flow-root .margo-profile-shell__right .margo-profile-block--songs-preview--desktop,
+  .margo-profile-flow-root .margo-profile-shell__right .margo-profile-memories--desktop {
+    display: none;
+  }
+}
+@media (min-width: 820px) {
+  .margo-profile-flow-root .margo-profile-shell {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--profile-section-gap);
+  }
+  .margo-profile-flow-root .margo-profile-shell__left {
+    flex: 0 0 var(--profile-col-ipad);
+    width: var(--profile-col-ipad);
+    max-width: var(--profile-col-ipad);
+  }
+}
+@media (min-width: 1280px) {
+  .margo-profile-flow-root .margo-profile-shell__left {
+    flex: 0 0 var(--profile-col-laptop);
+    width: var(--profile-col-laptop);
+    max-width: var(--profile-col-laptop);
+  }
+}
+@media (min-width: 1024px) {
+  .margo-profile-flow-root .margo-profile-page {
+    margin-top: var(--nav-height, 56px);
+    padding-top: 12px;
+  }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import '../profile/profile-surface.css'
 
 export const metadata: Metadata = {
   title: 'You',
