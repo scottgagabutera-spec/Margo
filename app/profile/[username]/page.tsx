@@ -33,7 +33,7 @@ import {
 import { PROFILE_SURFACE_READY } from '@/lib/profile/surface-ready'
 import { resolveMessageEligibility, type FollowStatus } from '@/lib/message-eligibility'
 import { readViewerFollowCache, writeViewerFollowCache } from '@/lib/viewer-follow-cache'
-import { FeedPostSkeletonList, ProfilePageSkeleton, ProfileSocialActionsSkeleton } from '@/components/margo-skeletons'
+import { FeedPostSkeletonList, ProfilePageSkeleton, ProfileSurfaceIdentitySkeleton } from '@/components/margo-skeletons'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
@@ -43,12 +43,9 @@ import { MargoActionSheet } from '@/components/margo-action-sheet'
 import { MargoLongPressHint } from '@/components/margo-long-press-hint'
 import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
-import { ProfileIdentityBlock } from '@/components/profile-portrait-identity'
-import {
-  ProfileHeroCluster,
-  ProfileHeroOwnerActions,
-  ProfileHeroVisitorActions,
-} from '@/components/profile-hero-cluster'
+import { ProfileSurfaceActionBar } from '@/components/profile-surface-action-bar'
+import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-identity-header'
+import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
 import { ProfileBioClamp } from '@/components/profile-bio-clamp'
 import { shareProfile } from '@/lib/profile-share'
@@ -122,9 +119,9 @@ function ProfileStat({
   showDivider?: boolean
 }) {
   const display = typeof count === 'number' ? count.toLocaleString() : (count ?? '—')
+  void showDivider
   const style: React.CSSProperties = {
     ...profileStatStyle,
-    borderRight: showDivider ? '1px solid var(--border)' : 'none',
   }
   const inner = (
     <>
@@ -743,29 +740,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     </div>
   )
 
-  const ownerHeroActions =
-    profile && isOwnProfile
-      ? ProfileHeroOwnerActions({ messagesUnreadCount: inboxUnread })
-      : null
-
-  const visitorHeroActions =
-    profile && !isOwnProfile
-      ? ProfileHeroVisitorActions({
-          signedOut: !user,
-          profileId: profile.id,
-          messageHref: messageEligibility.canOpenThread ? `/messages/${profile.username}` : undefined,
-          messageDisabled: !messageEligibility.canOpenThread,
-          messageTitle: messageEligibility.blockedReason || undefined,
-          followLabel,
-          followAccepted: followStatus === 'accepted',
-          onFollow: handleVisitorFollowClick,
-          followBusy,
-          socialReady: socialActionsReady,
-          messageUnreadCount: partnerUnread,
-          signInReturnTo: `/profile/${profile.username}`,
-        })
-      : null
-
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg)', position: 'relative' }}>
       <style>{`
@@ -792,37 +766,23 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 accountMenuTriggerRef={accountMenuTriggerRef}
                 onSignOut={() => { void handleSignOut() }}
                 onVisitorMenuOpen={() => setVisitorMenuOpen(true)}
-                showShare
-                shareBusy={shareBusy}
-                onShare={() => { void handleShareProfile() }}
               />
             </div>
 
-            <div className="margo-profile-block--hero">
+            <div className="margo-profile-block--identity-surface">
               {!isOwnProfile && user && !socialActionsReady ? (
-                <ProfileSocialActionsSkeleton />
+                <ProfileSurfaceIdentitySkeleton />
               ) : (
-                <ProfileHeroCluster
-                  portrait={{
-                    displayName: profile.displayName || profile.username,
-                    username: profile.username,
-                    avatarUrl: profile.avatarUrl,
-                    onAvatarClick: () => setAvatarLightboxOpen(true),
-                  }}
-                  leftFlank={ownerHeroActions?.left ?? visitorHeroActions?.left}
-                  rightFlank={ownerHeroActions?.right ?? visitorHeroActions?.right}
+                <ProfileSurfaceIdentityHeader
+                  displayName={profile.displayName || profile.username}
+                  username={profile.username}
+                  avatarUrl={profile.avatarUrl}
+                  isPrivate={profile.isPrivate}
+                  isArtist={profile.isArtist}
+                  artistStatus={profile.artistStatus}
+                  onAvatarClick={() => setAvatarLightboxOpen(true)}
                 />
               )}
-            </div>
-
-            <div className="margo-profile-block--identity">
-              <ProfileIdentityBlock
-                displayName={profile.displayName || profile.username}
-                username={profile.username}
-                isPrivate={profile.isPrivate}
-                isArtist={profile.isArtist}
-                artistStatus={profile.artistStatus}
-              />
             </div>
 
             {(profile.bio || isOwnProfile) ? (
@@ -836,6 +796,27 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             <div className="margo-profile-block--stats">
               {renderStats(profile)}
+            </div>
+
+            <div className="margo-profile-block--actions">
+              <ProfileSurfaceActionBar
+                isOwnProfile={isOwnProfile}
+                signedOut={!user}
+                showStudio={!!identity?.isArtist}
+                followLabel={followLabel}
+                followAccepted={followStatus === 'accepted'}
+                followBusy={followBusy}
+                profileId={profile.id}
+                signInReturnTo={`/profile/${profile.username}`}
+                onFollow={handleVisitorFollowClick}
+                socialReady={socialActionsReady}
+                messageHref={messageEligibility.canOpenThread ? `/messages/${profile.username}` : undefined}
+                messageDisabled={!messageEligibility.canOpenThread}
+                messageTitle={messageEligibility.blockedReason || undefined}
+                messageUnreadCount={isOwnProfile ? inboxUnread : partnerUnread}
+                onShare={() => { void handleShareProfile() }}
+                shareBusy={shareBusy}
+              />
             </div>
 
             {profile.isArtist ? (
@@ -865,19 +846,9 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 />
               </MargoLongPressHint>
             ) : isOwnProfile ? (
-              <div style={{ marginBottom: '12px', textAlign: 'center' }}>
-                <Link
-                  href="/profile/edit#signature"
-                  style={{
-                    fontFamily: font,
-                    fontSize: TYPE.meta,
-                    color: 'var(--text-muted)',
-                    textDecoration: 'none',
-                  }}
-                >
-                  Add signature lyric
-                </Link>
-              </div>
+              <Link href="/profile/edit#signature" className="margo-profile-add-tile">
+                Add signature lyric
+              </Link>
             ) : null}
             </div>
 
@@ -923,7 +894,11 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               </div>
             ) : null}
 
-            {(isOwnProfile || profileMemories.length > 0 || profileMemoriesLoading) ? (
+            {shouldShowProfileSurfaceSection('memories', {
+              isOwnProfile,
+              hasContent: profileMemories.length > 0,
+              loading: profileMemoriesLoading,
+            }) ? (
               <div className="margo-profile-block--memories margo-profile-memories--mobile">
                 <ProfileMemoriesStrip
                   memories={profileMemories}
@@ -933,7 +908,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               </div>
             ) : null}
 
-            {isOwnProfile || favoriteArtists.length > 0 || favoriteSongs.length > 0 ? (
+            {shouldShowProfileSurfaceSection('favorites', {
+              isOwnProfile,
+              hasContent: favoriteArtists.length > 0 || favoriteSongs.length > 0,
+            }) ? (
               <div className="margo-profile-block--favorites margo-profile-block--favorites--reserve">
                 <ProfileFavoriteArtistsRow
                   favorites={favoriteArtists}
@@ -993,7 +971,11 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 ) : null}
               </div>
             ) : null}
-            {(isOwnProfile || profileMemories.length > 0 || profileMemoriesLoading) ? (
+            {shouldShowProfileSurfaceSection('memories', {
+              isOwnProfile,
+              hasContent: profileMemories.length > 0,
+              loading: profileMemoriesLoading,
+            }) ? (
               <div className="margo-profile-block--memories margo-profile-memories--desktop">
                 <ProfileMemoriesStrip
                   memories={profileMemories}

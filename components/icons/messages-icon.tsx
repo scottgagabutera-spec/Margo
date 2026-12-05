@@ -14,7 +14,7 @@ export function MessagesIcon({ size = DEFAULT_ICON_SIZE, color = DEFAULT_ICON_CO
       <path
         d="M6 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H10l-4 3v-3H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"
         stroke={color}
-        strokeWidth="1.8"
+        strokeWidth="1.6"
         strokeLinejoin="round"
       />
     </svg>

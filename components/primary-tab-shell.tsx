@@ -517,6 +517,8 @@ interface PrimaryTabShellProps {
   chrome?: ReactNode
   /** Pre-mount the You pane so the first tap is a cache hit, like Feed. */
   youPane?: ReactNode
+  /** Bust you-pane cache when identity username changes (see compose tab). */
+  youPaneCacheKey?: string | null
 }
 
 /** Hub overlay listens for this so it closes in the same turn as a tab paint. */
@@ -576,6 +578,7 @@ export function PrimaryTabShell({
   enableSwipeGesture = false,
   chrome,
   youPane,
+  youPaneCacheKey = null,
 }: PrimaryTabShellProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -650,11 +653,30 @@ export function PrimaryTabShell({
     cacheRef.current.set(routeTab, children)
   }
 
-  // Seed You before the first tap so the pane is already in the keepalive
-  // cache — same instant paint as Feed/Discover after they have been visited.
-  if (youPane && ownProfileHref && !cacheRef.current.has('you')) {
-    cacheRef.current.set('you', youPane)
+  // Keep You pane in sync with identity (never freeze a pre-username skeleton).
+  if (youPane && ownProfileHref) {
+    if (cacheRef.current.get('you') !== youPane) {
+      cacheRef.current.set('you', youPane)
+      setCacheVersion((v) => v + 1)
+    }
   }
+
+  const youPaneCacheKeyRef = useRef<string | null>(null)
+  useEffect(() => {
+    const key = youPaneCacheKey ?? ''
+    if (youPaneCacheKeyRef.current !== null && youPaneCacheKeyRef.current !== key) {
+      if (cacheRef.current.has('you')) {
+        cacheRef.current.delete('you')
+        paneElsRef.current.delete('you')
+        delete frozenScrollRef.current.you
+        const map = readStoredScrollMap()
+        delete map.you
+        writeStoredScrollMap(map)
+        setCacheVersion((v) => v + 1)
+      }
+    }
+    youPaneCacheKeyRef.current = key
+  }, [youPaneCacheKey])
 
   useEffect(() => {
     const onPop = () => {

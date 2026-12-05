@@ -73,6 +73,8 @@ export function ProfileMemoryTile({
             variant="words"
             sampleBg={memoryWordsOnlySampleColor(memory.id)}
             useLora
+            maxPx={13}
+            minPx={11}
           />
           {dateChip ? (
             <span className="margo-memory-cover-caption__date margo-memory-cover-caption__date--words">{dateChip}</span>

@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { EditIcon, PenLineIcon } from '@/components/icons'
+import { SettingsIcon, StudioIcon } from '@/components/icons'
 import { PROFILE_ACCOUNT_MENU_MAX_WIDTH_PX } from '@/lib/profile-account-menu-layout'
 
 const MENU_RIGHT_INSET_PX = 12
@@ -185,11 +185,11 @@ export function ProfileAccountMenu({
         className="margo-options-menu"
         style={{ width: `${PROFILE_ACCOUNT_MENU_MAX_WIDTH_PX}px` }}
       >
-        <MenuRow href="/settings" onClick={close} icon={<EditIcon size={18} color="currentColor" />}>
+        <MenuRow href="/settings" onClick={close} icon={<SettingsIcon size={18} color="currentColor" />}>
           Account settings
         </MenuRow>
         {showStudio ? (
-          <MenuRow href="/studio" onClick={close} icon={<PenLineIcon size={18} color="currentColor" />}>
+          <MenuRow href="/studio" onClick={close} icon={<StudioIcon size={18} color="currentColor" />}>
             Studio
           </MenuRow>
         ) : null}

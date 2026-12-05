@@ -62,6 +62,7 @@ export function TabSwipeProvider({
         enableSwipeGesture
         chrome={chrome}
         youPane={youPane}
+        youPaneCacheKey={identity?.username ?? null}
       >
         {children}
       </PrimaryTabShell>

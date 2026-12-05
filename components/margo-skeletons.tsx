@@ -305,24 +305,26 @@ export function ProfilePageSkeleton() {
       <PulseStyle />
       <div className="margo-profile-shell">
         <div className="margo-profile-shell__left">
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-            <div style={bone({ width: 76, height: 96, borderRadius: 14, border: 'none' }, 0)} />
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
+            <div style={bone({ width: 64, height: 64, borderRadius: 18, border: 'none', flexShrink: 0 }, 0)} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, flex: 1 }}>
+              <div style={bone({ height: 20, width: 120, borderRadius: 4, border: 'none' }, 40)} />
+              <div style={bone({ height: 13, width: 88, borderRadius: 4, border: 'none' }, 80)} />
+              <div style={bone({ height: 11, width: 72, borderRadius: 4, border: 'none' }, 100)} />
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <div style={bone({ height: 14, width: 120, borderRadius: 4, border: 'none' }, 40)} />
-            <div style={bone({ height: 10, width: 88, borderRadius: 4, border: 'none' }, 80)} />
-            <div style={bone({ height: 10, width: '72%', maxWidth: 280, borderRadius: 4, border: 'none' }, 100)} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
-            {[0, 1, 2].map((i) => (
-              <div key={i} style={bone({ width: 72, height: 36, borderRadius: 8, border: 'none' }, 120 + i * 30)} />
+          <div style={bone({ height: 14, width: '92%', borderRadius: 4, border: 'none', marginBottom: 12 }, 110)} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: 12 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} style={bone({ width: 48, height: 32, borderRadius: 4, border: 'none' }, 120 + i * 20)} />
             ))}
           </div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-            <div style={bone({ flex: 1, height: 34, borderRadius: 10, border: 'none' }, 200)} />
-            <div style={bone({ flex: 1, height: 34, borderRadius: 10, border: 'none' }, 220)} />
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} style={bone({ width: i > 1 ? 44 : 88, height: 36, borderRadius: 10, border: 'none' }, 180 + i * 25)} />
+            ))}
           </div>
-          <div style={bone({ height: 56, width: '100%', borderRadius: 14, border: 'none', marginBottom: 20 }, 260)} />
+          <div style={bone({ height: 52, width: '100%', borderRadius: 12, border: 'none', marginBottom: 12 }, 260)} />
         </div>
         <div className="margo-profile-shell__right">
           <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
@@ -400,15 +402,28 @@ export function EditProfilePageSkeleton() {
   )
 }
 
-/** Fixed-size Message + Follow pills on profile header (prevents layout jump). */
-export function ProfileSocialActionsSkeleton() {
+/** Identity row while visitor social flags resolve (same 64 avatar + name stack). */
+export function ProfileSurfaceIdentitySkeleton() {
   return (
-    <div style={{ display: 'flex', flexWrap: 'nowrap', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+    <div
+      className="margo-profile-surface-identity"
+      style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%' }}
+      aria-hidden
+    >
       <PulseStyle />
-      <div style={bone({ flex: 1, height: 34, borderRadius: 10, border: 'none' })} />
-      <div style={bone({ flex: 1, height: 34, borderRadius: 10, border: 'none' }, 80)} />
+      <div style={bone({ width: 64, height: 64, borderRadius: 18, border: 'none', flexShrink: 0 })} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, flex: 1 }}>
+        <div style={bone({ height: 20, width: 120, borderRadius: 4, border: 'none' }, 40)} />
+        <div style={bone({ height: 13, width: 88, borderRadius: 4, border: 'none' }, 80)} />
+        <div style={bone({ height: 11, width: 72, borderRadius: 4, border: 'none' }, 100)} />
+      </div>
     </div>
   )
+}
+
+/** @deprecated use ProfileSurfaceIdentitySkeleton for header identity */
+export function ProfileSocialActionsSkeleton() {
+  return <ProfileSurfaceIdentitySkeleton />
 }
 
 /** Inbox / notifications / library shape while a Hub tile route is committing. */
