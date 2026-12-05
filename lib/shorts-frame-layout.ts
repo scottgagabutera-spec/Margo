@@ -9,12 +9,14 @@ export type ShortsFrameLayout = {
 }
 
 export const SHORTS_DESKTOP_MIN_WIDTH = 640
+export const SHORTS_DESKTOP_MAX_FRAME_W = 420
 export const SHORTS_DESKTOP_MAX_FRAME_H = 960
 export const SHORTS_DESKTOP_VERTICAL_RESERVE = 48
 export const SHORTS_ARROW_SIZE_PX = 52
 export const SHORTS_ARROW_GAP_PX = 24
 export const SHORTS_PHONE_WIDTH_MARGIN = 32
-export const SHORTS_PHONE_BOTTOM_RESERVE = 28
+/** Keep stride === visible card so snap never leaves a half card. */
+export const SHORTS_PHONE_BOTTOM_RESERVE = 0
 
 export type ShortsChromeInput = {
   navPx: number
@@ -44,11 +46,8 @@ export function computeShortsPhoneFrameLayout(
   viewportWidth: number,
   scrollAreaHeightPx: number,
 ): ShortsFrameLayout {
-  const frameWidthPx = Math.max(160, viewportWidth - SHORTS_PHONE_WIDTH_MARGIN)
-  const frameHeightPx = Math.max(
-    160,
-    scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE,
-  )
+  const frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, viewportWidth - SHORTS_PHONE_WIDTH_MARGIN))
+  const frameHeightPx = Math.max(160, scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE)
   return {
     frameWidthPx,
     frameHeightPx,
@@ -68,9 +67,9 @@ export function computeShortsDesktopFrameLayout(
     SHORTS_DESKTOP_MAX_FRAME_H,
     Math.max(200, scrollAreaHeightPx - SHORTS_DESKTOP_VERTICAL_RESERVE),
   )
-  let frameWidthPx = frameHeightPx * (9 / 16)
+  let frameWidthPx = Math.min(SHORTS_DESKTOP_MAX_FRAME_W, frameHeightPx * (9 / 16))
   if (frameWidthPx > maxWFromViewport) {
-    frameWidthPx = Math.max(160, maxWFromViewport)
+    frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, maxWFromViewport))
     frameHeightPx = frameWidthPx * (16 / 9)
   }
   frameHeightPx = Math.min(
@@ -78,7 +77,7 @@ export function computeShortsDesktopFrameLayout(
     scrollAreaHeightPx - SHORTS_DESKTOP_VERTICAL_RESERVE,
     SHORTS_DESKTOP_MAX_FRAME_H,
   )
-  frameWidthPx = frameHeightPx * (9 / 16)
+  frameWidthPx = Math.min(SHORTS_DESKTOP_MAX_FRAME_W, frameHeightPx * (9 / 16))
   return {
     frameWidthPx,
     frameHeightPx,

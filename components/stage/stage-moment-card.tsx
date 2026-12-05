@@ -349,6 +349,15 @@ export function StageMomentCard({
             vibeLabel={showPreviewVibeChip ? vibeLabel : null}
             onVibeChipClick={showPreviewVibeChip ? onVibeChipClick : undefined}
           />
+        ) : feedShortsFixedLyric ? (
+          <div
+            className="margo-feed-shorts-brand-mark"
+            role="img"
+            aria-label="From Margo"
+            title="From Margo"
+          >
+            <MargoSymbol size={18} variant={markVariant} />
+          </div>
         ) : brandWatermark ? (
           <div
             aria-hidden
@@ -387,6 +396,7 @@ export function StageMomentCard({
             <FeedShortsLyric
               lyric={lyric}
               ink={pickShortsBodyInk(theme.bg, theme.ink)}
+              inkMuted={theme.inkMuted}
             />
           ) : (
             <p

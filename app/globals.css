@@ -6796,7 +6796,7 @@ html, body {
 .margo-feed-shorts-slide {
   height: var(--margo-shorts-slide-h, 100%);
   min-height: var(--margo-shorts-slide-h, 100%);
-  scroll-snap-align: start;
+  scroll-snap-align: center;
   scroll-snap-stop: always;
   box-sizing: border-box;
   padding: 0;
@@ -6810,15 +6810,29 @@ html, body {
 .margo-feed-shorts-slide__frame {
   position: relative;
   flex: 0 0 auto;
-  width: var(--margo-shorts-frame-w, min(100%, 320px));
-  height: var(--margo-shorts-frame-h, auto);
-  max-width: 100%;
-  min-height: 0;
+  width: var(--margo-shorts-frame-w, min(100%, 420px));
+  height: var(--margo-shorts-frame-h, var(--margo-shorts-slide-h, 100%));
+  max-width: min(100%, 420px);
+  min-height: min(var(--margo-shorts-frame-h, 100%), var(--margo-shorts-slide-h, 100%));
+  container-type: inline-size;
+  container-name: margo-shorts-frame;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-radius: 18px;
+}
+.margo-feed-shorts-brand-mark {
+  position: absolute;
+  left: 9cqw;
+  bottom: 20cqw;
+  z-index: 3;
+  opacity: 0.22;
+  pointer-events: none;
+  line-height: 0;
+}
+.margo-feed-shorts-lyric__balanced {
+  text-wrap: balance;
 }
 .margo-feed-shorts-slide__frame .margo-shorts-canvas,
 .margo-feed-shorts-slide__frame [aria-label='Shorts preview, 9:16'] {
@@ -6876,18 +6890,21 @@ html, body {
   .margo-feed-shorts-slide__meta-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 10px;
     pointer-events: none;
+    width: 100%;
   }
   .margo-feed-shorts-slide__meta-row a,
   .margo-feed-shorts-slide__meta-row img {
     pointer-events: auto;
   }
   .margo-feed-shorts-slide__meta-art {
-    width: 40px;
-    height: 40px;
-    border-radius: 6px;
+    width: 12cqw;
+    height: 12cqw;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 2cqw;
     object-fit: cover;
     flex-shrink: 0;
   }
@@ -6932,11 +6949,27 @@ html, body {
     transition: none;
   }
 }
+.margo-feed-shorts-slide__footer-play {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: var(--margo-touch-min);
+  min-height: var(--margo-touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--margo-shorts-chrome-mute-border, rgba(255, 255, 255, 0.2));
+  border-radius: 999px;
+  background: var(--margo-shorts-chrome-mute-bg, rgba(8, 7, 12, 0.45));
+  color: var(--margo-shorts-chrome-icon, var(--gold));
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+}
 .margo-feed-shorts-slide__mute {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 4;
+  top: 3cqw;
+  right: 3cqw;
+  z-index: 6;
   min-width: var(--margo-touch-min);
   min-height: var(--margo-touch-min);
   display: inline-flex;
@@ -7041,10 +7074,11 @@ html, body {
     flex-direction: column;
     gap: 12px;
     position: absolute;
-    left: calc(50% + (var(--margo-shorts-frame-w, 360px) / 2) + 24px);
+    right: max(16px, calc((100% - min(var(--margo-shorts-frame-w, 360px), 420px)) / 2 - 68px));
     top: 50%;
     transform: translateY(-50%);
     z-index: 5;
+    pointer-events: auto;
   }
   .margo-feed-shorts-arrow {
     display: inline-flex;
@@ -7065,10 +7099,6 @@ html, body {
     opacity: 0.35;
     cursor: default;
   }
-  .margo-feed-shorts-slide__frame {
-    container-type: inline-size;
-    container-name: margo-shorts-frame;
-  }
   .margo-feed-shorts-slide__chrome-bottom {
     padding: 0 var(--margo-shorts-safe-side) var(--margo-shorts-safe-bottom);
     background: linear-gradient(180deg, transparent 0%, rgba(8, 7, 12, 0.88) 72%);
@@ -7085,9 +7115,10 @@ html, body {
   .margo-feed-shorts-slide__meta-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 3.5cqw;
     pointer-events: none;
+    width: 100%;
   }
   .margo-feed-shorts-slide__meta-row a,
   .margo-feed-shorts-slide__meta-row img {

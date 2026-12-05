@@ -164,6 +164,19 @@ function FeedShortsSlide({
         </Link>
         <span className="margo-feed-shorts-slide__artist">{clip.artist}</span>
       </div>
+      {desktopLayout && showCenterPlay ? (
+        <button
+          type="button"
+          className="margo-feed-shorts-slide__footer-play"
+          aria-label="Play Short"
+          onClick={(e) => {
+            e.stopPropagation()
+            onCenterPlay()
+          }}
+        >
+          <ShortsCenterPlayIcon />
+        </button>
+      ) : null}
     </div>
   )
 
@@ -232,7 +245,7 @@ function FeedShortsSlide({
             >
               <ShortsMuteIcon muted={!soundOn} color={chromeTokens.icon} />
             </button>
-            {showCenterPlay ? (
+            {showCenterPlay && !desktopLayout ? (
               <button
                 type="button"
                 className="margo-feed-shorts-slide__center-play"
@@ -259,7 +272,6 @@ function FeedShortsSlide({
                   Sign up
                 </button>
               ) : null}
-              <div className="margo-feed-shorts-slide__meta">{songBlock}</div>
               <div
                 className="margo-feed-shorts-slide__progress"
                 role="progressbar"
@@ -273,6 +285,7 @@ function FeedShortsSlide({
                   style={{ width: `${Math.min(100, Math.max(0, progressPct * 100))}%` }}
                 />
               </div>
+              <div className="margo-feed-shorts-slide__meta">{songBlock}</div>
             </div>
           </>
         ) : null}
