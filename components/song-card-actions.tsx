@@ -44,18 +44,20 @@ export function SongCardActions({
   }
 
   const items: CardOverflowItem[] = [
-    {
-      id: 'play-next',
-      label: 'Play Next',
-      disabled: !canQueue,
-      onSelect: () => queueSong('next'),
-    },
-    {
-      id: 'add-queue',
-      label: 'Add to Queue',
-      disabled: !canQueue,
-      onSelect: () => queueSong('add'),
-    },
+    ...(canQueue
+      ? [
+          {
+            id: 'play-next',
+            label: 'Play Next',
+            onSelect: () => queueSong('next'),
+          },
+          {
+            id: 'add-queue',
+            label: 'Add to Queue',
+            onSelect: () => queueSong('add'),
+          },
+        ]
+      : []),
     {
       id: 'listen-later',
       label: later ? 'Remove from Listen Later' : 'Listen Later',
@@ -81,7 +83,7 @@ export function SongCardActions({
         color: liked ? 'var(--gold)' : 'var(--text-secondary)',
       }}
     >
-      <HeartIcon filled={liked} size={14} color="currentColor" />
+      <HeartIcon filled={liked} size={16} color="currentColor" />
     </button>
   )
 

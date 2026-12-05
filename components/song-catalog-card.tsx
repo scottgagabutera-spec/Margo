@@ -62,6 +62,7 @@ export function SongCatalogCard({
   badge,
   onSelect,
   discoverTile = false,
+  profileRail = false,
 }: {
   song: SongCardData
   badge?: 'Trending' | 'Top' | null
@@ -69,6 +70,8 @@ export function SongCatalogCard({
   onSelect?: (song: SongCardData) => void
   /** Discover view-more tile typography (Geist 12 / 11). */
   discoverTile?: boolean
+  /** Profile surface rail — cover/title only, no like/overflow chrome. */
+  profileRail?: boolean
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const isActive = song.status === 'live' || song.status === 'active'
@@ -144,7 +147,7 @@ export function SongCatalogCard({
             {coverInner}
           </PendingNavLink>
         )}
-        <SongCardActions song={song} placement="cover" />
+        {profileRail ? null : <SongCardActions song={song} placement="cover" />}
       </div>
       {onSelect ? (
         <button

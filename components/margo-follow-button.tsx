@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { SignInLink } from '@/components/signin-link'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { createClient } from '@/lib/supabase/client'
@@ -19,6 +19,7 @@ export type MargoFollowButtonProps = {
   signInReturnTo?: string
   className?: string
   onFollowed?: (profileId: string) => void
+  leadingIcon?: ReactNode
 }
 
 /**
@@ -35,6 +36,7 @@ export function MargoFollowButton({
   signInReturnTo = '/feed',
   className,
   onFollowed,
+  leadingIcon,
 }: MargoFollowButtonProps) {
   const { user } = useAuthGate()
   const [localFollowing, setLocalFollowing] = useState(initialFollowing)
@@ -63,10 +65,11 @@ export function MargoFollowButton({
     }
   }, [following, localBusy, profileId, user])
 
+  const requested = displayLabel === 'Requested'
   const cls = [
     'margo-btn',
     'margo-btn--follow',
-    following ? 'margo-btn--secondary' : 'margo-btn--primary',
+    following || requested ? 'margo-btn--secondary' : 'margo-btn--primary',
     className,
   ]
     .filter(Boolean)
@@ -95,6 +98,7 @@ export function MargoFollowButton({
       }}
       aria-label={displayLabel}
     >
+      {leadingIcon}
       {displayLabel}
     </button>
   )

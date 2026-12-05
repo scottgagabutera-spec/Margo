@@ -23,15 +23,20 @@ export function ProfileMemoryMoreTile({ href, label }: { href: string; label?: s
   )
 }
 
-export function ProfileMemoryAddTile({ labeled }: { labeled?: boolean }) {
+export function ProfileMemoryAddTile({ labeled, compactStrip }: { labeled?: boolean; compactStrip?: boolean }) {
   return (
     <Link
       href="/memories/new"
-      className={`margo-profile-memory-tile margo-profile-memory-tile--add${labeled ? ' margo-profile-memory-tile--add-cta' : ''}`}
+      className={[
+        'margo-profile-memory-tile',
+        'margo-profile-memory-tile--add',
+        labeled && compactStrip ? 'margo-profile-memory-tile--add-compact' : '',
+        labeled && !compactStrip ? 'margo-profile-memory-tile--add-cta' : '',
+      ].filter(Boolean).join('')}
       aria-label="Add a memory"
     >
       <span className="margo-profile-memory-tile__plus" aria-hidden>
-        <PlusIcon size={22} color="var(--gold)" />
+        <PlusIcon size={compactStrip ? 18 : 22} color="var(--gold)" />
       </span>
       {labeled ? <span className="margo-profile-memory-tile__add-label">Add a memory</span> : null}
     </Link>

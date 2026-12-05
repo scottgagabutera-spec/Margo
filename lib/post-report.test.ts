@@ -2,12 +2,16 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   MAX_POST_REPORT_NOTE,
+  POST_REPORT_REASONS,
   normalizePostReportNote,
   parsePostReportBody,
   postReportSubmitEnabled,
 } from './post-report.ts'
 
 describe('post-report', () => {
+  it('includes Impersonation reason for unified ReportDialog', () => {
+    assert.ok(POST_REPORT_REASONS.includes('Impersonation'))
+  })
   it('parses valid reasons and trims note', () => {
     const r = parsePostReportBody({
       postId: '  abc  ',

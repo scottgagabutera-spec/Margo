@@ -125,7 +125,7 @@ export type ResolvedHubTile = HubTileConfig & {
 
 export function hubTileBadgeLabel(count: number): string {
   if (count <= 0) return ''
-  if (count > 9) return '9+'
+  if (count > 99) return '99+'
   return String(count)
 }
 

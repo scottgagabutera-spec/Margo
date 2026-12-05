@@ -1,10 +1,14 @@
 'use client'
-/**
- * Thin reader over MessagingProvider — unread is derived from the same
- * conversation store (sum of per-thread unreadCount), not a parallel query.
- */
+
 import { useMessaging } from '@/hooks/useMessaging'
 
-export function useUnreadMessagesCount() {
-  return useMessaging().unreadCount
+/**
+ * Unread DM badge count — reads the single MessagingProvider store (no per-mount Realtime).
+ */
+export function useUnreadMessagesCount(): number {
+  try {
+    return useMessaging().badgeUnreadCount
+  } catch {
+    return 0
+  }
 }

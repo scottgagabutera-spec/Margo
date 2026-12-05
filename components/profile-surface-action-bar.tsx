@@ -3,7 +3,10 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { MargoFollowButton } from '@/components/margo-follow-button'
-import { MessagesIcon, ShareTrayIcon, StudioIcon } from '@/components/icons'
+import { ProfileMessagesIcon } from '@/components/icons/profile-messages-icon'
+import { ShareTrayIcon, StudioIcon } from '@/components/icons'
+import { CheckIcon } from '@/components/icons'
+import { formatUnreadBadgeCount } from '@/lib/unread-badge-format'
 
 type Props = {
   isOwnProfile: boolean
@@ -45,9 +48,9 @@ function IconAction({
   const inner = (
     <>
       {children}
-      {badge && badge > 0 ? (
+          {badge && badge > 0 ? (
         <span className="margo-signal-badge margo-profile-hero-action__badge" aria-hidden>
-          {badge > 9 ? '9+' : badge}
+          {formatUnreadBadgeCount(badge)}
         </span>
       ) : null}
     </>
@@ -93,7 +96,8 @@ export function ProfileSurfaceActionBar(props: Props) {
     shareBusy,
   } = props
 
-  const following = followAccepted || followLabel === 'Following'
+  const isFollowing = followAccepted || followLabel === 'Following'
+  const isRequested = followLabel === 'Requested'
 
   return (
     <div className="margo-profile-action-row margo-profile-surface-action-row" data-testid="profile-surface-actions">
@@ -102,11 +106,18 @@ export function ProfileSurfaceActionBar(props: Props) {
           profileId={profileId}
           signInReturnTo={signInReturnTo}
           onToggle={onFollow}
-          following={signedOut ? false : following}
+          following={signedOut ? false : isFollowing}
           label={signedOut ? 'Follow' : followLabel}
           busy={followBusy}
-          disabled={!socialReady || followBusy || followLabel === 'Requested'}
-          className="margo-profile-surface-action margo-profile-surface-action--follow"
+          disabled={!socialReady || followBusy || isRequested}
+          className={[
+            'margo-profile-surface-action',
+            'margo-profile-surface-action--follow',
+            isRequested ? 'margo-profile-surface-action--muted' : '',
+          ].filter(Boolean).join(' ')}
+          leadingIcon={
+            isFollowing && !isRequested ? <CheckIcon size={16} color="currentColor" /> : undefined
+          }
         />
       ) : null}
 
@@ -139,11 +150,11 @@ export function ProfileSurfaceActionBar(props: Props) {
             title={messageTitle}
             badge={messageUnreadCount}
           >
-            <MessagesIcon size={18} color="var(--text)" />
+            <ProfileMessagesIcon size={20} color="var(--text)" />
           </IconAction>
 
           <IconAction label="Share profile" onClick={onShare} disabled={shareBusy}>
-            <ShareTrayIcon size={18} color="var(--text)" />
+            <ShareTrayIcon size={20} color="var(--text)" />
           </IconAction>
         </>
       )}

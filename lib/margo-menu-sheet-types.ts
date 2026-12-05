@@ -1,0 +1,48 @@
+import type { ReactNode } from 'react'
+
+export type MargoMenuSheetRowTone = 'default' | 'destructive'
+
+export type MargoMenuSheetRow = {
+  id: string
+  label: string
+  tone?: MargoMenuSheetRowTone
+  disabled?: boolean
+  icon?: ReactNode
+  href?: string
+  /** Thin rule above this row (e.g. before destructive actions). */
+  separatorBefore?: boolean
+  onSelect: () => void
+}
+
+export type MargoMenuPresentation = 'popover' | 'sheet' | 'confirm'
+
+export type MargoMenuSheetConfirmProps = {
+  variant: 'confirm'
+  presentation?: 'confirm'
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  message?: ReactNode
+  primaryLabel: string
+  secondaryLabel?: string
+  onPrimary: () => void
+  primaryBusy?: boolean
+  zIndex?: number
+  returnFocusRef?: React.RefObject<HTMLElement | null>
+  children?: ReactNode
+}
+
+export type MargoMenuSheetMenuProps = {
+  variant: 'menu'
+  presentation?: 'popover' | 'sheet'
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title?: string
+  message?: ReactNode
+  rows: MargoMenuSheetRow[]
+  zIndex?: number
+  returnFocusRef?: React.RefObject<HTMLElement | null>
+  anchorRef?: React.RefObject<HTMLElement | null>
+}
+
+export type MargoMenuSheetProps = MargoMenuSheetMenuProps | MargoMenuSheetConfirmProps

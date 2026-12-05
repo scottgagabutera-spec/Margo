@@ -1,5 +1,8 @@
 'use client'
 
+/** Menu / confirm overlays: `MargoMenuSheet` in `components/margo-menu-sheet.tsx`. */
+export { MargoMenuSheet } from '@/components/margo-menu-sheet'
+
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon } from '@/components/icons'

@@ -13,14 +13,13 @@ import { useOwnPrivatePosts } from '@/hooks/useOwnPrivatePosts'
 import { useProfileReplays } from '@/hooks/useProfileReplays'
 import { useAuthorLyricBacks } from '@/hooks/useAuthorLyricBacks'
 import { SongCatalogCard, type SongCardData } from '@/components/song-catalog-card'
-import { SongPreviewSheet, type SongPreviewSeed } from '@/components/song-preview-sheet'
 import { PostCard } from '@/components/post-card'
 import { CardExportModal } from '@/components/card-export-modal'
 import { resolveMargoMomentFromPost } from '@/lib/moment'
 import type { Post } from '@/hooks/usePosts'
 import { getPrimaryTabPaneEl, usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
 import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
-import { ProfileArtistLinks } from '@/components/profile-artist-links'
+import { ProfileLinksRow } from '@/components/profile-links-row'
 import { ProfileImageLightbox } from '@/components/profile-image-lightbox'
 import {
   fetchProfilePeek,
@@ -39,7 +38,8 @@ import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { PenLineIcon, PlusIcon } from '@/components/icons'
-import { MargoActionSheet } from '@/components/margo-action-sheet'
+import { FeedIconMore } from '@/components/feed-card-icons'
+import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
 import { MargoLongPressHint } from '@/components/margo-long-press-hint'
 import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
@@ -49,6 +49,9 @@ import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
 import { ProfileBioClamp } from '@/components/profile-bio-clamp'
 import { shareProfile } from '@/lib/profile-share'
+import { profileLyricsStatCount } from '@/lib/profile-lyrics-stat-count'
+import { ReportDialog } from '@/components/report-dialog'
+import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import {
   ProfileSignatureLyricSheet,
   ProfileSignaturePill,
@@ -58,6 +61,7 @@ import {
   type ProfileFavoriteArtist,
 } from '@/components/profile-favorite-artists-row'
 import { ProfileMemoriesStrip } from '@/components/profile-memories-strip'
+import { ProfileLyricRow } from '@/components/profile-lyric-row'
 import { MemoryCard } from '@/components/memory-card'
 import { useProfileMemories } from '@/hooks/useProfileMemories'
 import { memoryTimelineYear } from '@/lib/memory/date-label'
@@ -83,7 +87,7 @@ const sectionLabelStyle: React.CSSProperties = {
   fontWeight: 500,
   color: 'var(--text-muted)',
   letterSpacing: '-0.01em',
-  marginBottom: '8px',
+  marginBottom: '6px',
 }
 
 const emptyLyricStyle: React.CSSProperties = {
@@ -154,15 +158,15 @@ interface ArtistSongRow {
   is_ai_generated: boolean
 }
 
-type ProfileContentTab = 'lyrics' | 'memories' | 'reposts' | 'backs' | 'private'
+type ProfileContentTab = 'lyrics' | 'memories' | 'reposts' | 'backs'
 
 function parseProfileContentTab(raw: string | undefined | null): ProfileContentTab | null {
+  if (raw === 'private') return 'lyrics'
   if (
     raw === 'lyrics' ||
     raw === 'memories' ||
     raw === 'reposts' ||
-    raw === 'backs' ||
-    raw === 'private'
+    raw === 'backs'
   ) {
     return raw
   }
@@ -203,6 +207,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     hasMoreOlder: authorHasMoreOlder,
     loadingOlder: authorLoadingOlder,
     loadOlder: loadAuthorOlder,
+    reload: reloadAuthorPosts,
   } = useProfileAuthorPosts(ownAuthorId, postsLive && useAuthorScopedPosts)
   const posts = useAuthorScopedPosts ? authorScopedPosts : feedPosts
   const cached = username ? peekProfileCache(username) : null
@@ -218,7 +223,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [followBusy, setFollowBusy] = useState(false)
   const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
   const [signatureReadOpen, setSignatureReadOpen] = useState(false)
-  const [previewSong, setPreviewSong] = useState<SongPreviewSeed | null>(null)
   const [favoriteArtists, setFavoriteArtists] = useState<ProfileFavoriteArtist[]>(() => {
     const c = username ? peekProfileCache(username) : null
     if (c?.surfaceLoadedAt) return c.favoriteArtists ?? []
@@ -242,7 +246,9 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [artistSongs, setArtistSongs] = useState<ArtistSongRow[]>([])
   const [artistSongsLoading, setArtistSongsLoading] = useState(false)
   const [artistStats, setArtistStats] = useState({ totalPlays: 0, totalResonates: 0 })
-  const [signatureSheetOpen, setSignatureSheetOpen] = useState(false)
+  const signatureMenuRef = useRef<HTMLButtonElement>(null)
+  const [signatureMenuOpen, setSignatureMenuOpen] = useState(false)
+  const [signatureRemoveConfirmOpen, setSignatureRemoveConfirmOpen] = useState(false)
   const [signatureActionBusy, setSignatureActionBusy] = useState(false)
   const [signatureTrack, setSignatureTrack] = useState<{
     id: string
@@ -424,7 +430,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
   const signatureLongPress = useLongPress({
     disabled: !isOwnProfile,
-    onLongPress: () => setSignatureSheetOpen(true),
+    onLongPress: () => setSignatureMenuOpen(true),
   })
 
   useEffect(() => {
@@ -480,10 +486,27 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
   // Private lyrics: only fetched when the viewer owns this profile. RLS
   // also blocks other users from selecting status=private rows.
-  const { posts: privatePosts } = useOwnPrivatePosts(
+  const { posts: privatePosts, reload: reloadPrivatePosts } = useOwnPrivatePosts(
     isOwnProfile && profile ? profile.id : null,
     isOwnProfile
   )
+
+  const lyricsTabPosts = useMemo(() => {
+    const merged = isOwnProfile ? [...ownPosts, ...privatePosts] : [...ownPosts]
+    const seen = new Set<string>()
+    return merged
+      .filter((p) => {
+        if (seen.has(p.id)) return false
+        seen.add(p.id)
+        return true
+      })
+      .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+  }, [ownPosts, privatePosts, isOwnProfile])
+
+  const refreshLyricLists = useCallback(() => {
+    reloadAuthorPosts?.()
+    reloadPrivatePosts?.()
+  }, [reloadAuthorPosts, reloadPrivatePosts])
 
   const [contentTab, setContentTab] = useState<ProfileContentTab>('lyrics')
   const [memoryLayout, setMemoryLayout] = useState<'grid' | 'timeline'>('grid')
@@ -522,9 +545,11 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     [profile?.username],
   )
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const [visitorMenuOpen, setVisitorMenuOpen] = useState(false)
+  const [profileReportOpen, setProfileReportOpen] = useState(false)
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const [shareBusy, setShareBusy] = useState(false)
+  const [unfollowSheetOpen, setUnfollowSheetOpen] = useState(false)
+  const [unfollowBusy, setUnfollowBusy] = useState(false)
   const [followsViewer, setFollowsViewer] = useState(false)
   const inboxUnread = useUnreadMessagesCount()
   const { conversations } = useMessaging()
@@ -635,6 +660,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
       requireAuth()
       return
     }
+    if (followStatus === 'accepted') {
+      setUnfollowSheetOpen(true)
+      return
+    }
     void handleFollowClick()
   }
 
@@ -698,6 +727,13 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
   const memoriesVisibleCount = profileMemories.length
 
+  const lyricsStatCount = profileLyricsStatCount({
+    isOwnProfile,
+    serverPostsCount: postsCount,
+    publicPostsLoaded: ownPosts.length,
+    ownerTabCount: lyricsTabPosts.length,
+  })
+
   const renderStats = (p: WarmProfileRow) => (
     <div className="margo-profile-stats">
       {p.isArtist ? (
@@ -708,14 +744,14 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         />
       ) : (
         <ProfileStat
-          count={postsCount ?? (isOwnProfile ? ownPosts.length : null)}
+          count={lyricsStatCount}
           label="lyrics"
           showDivider
         />
       )}
       {p.isArtist ? (
         <ProfileStat
-          count={postsCount ?? (isOwnProfile ? ownPosts.length : null)}
+          count={lyricsStatCount}
           label="lyrics"
           showDivider
         />
@@ -765,7 +801,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 onAccountMenuOpenChange={setAccountMenuOpen}
                 accountMenuTriggerRef={accountMenuTriggerRef}
                 onSignOut={() => { void handleSignOut() }}
-                onVisitorMenuOpen={() => setVisitorMenuOpen(true)}
+                onVisitorMenuOpen={() => setProfileReportOpen(true)}
               />
             </div>
 
@@ -794,6 +830,12 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               </div>
             ) : null}
 
+            {profile.artistLinks ? (
+              <div className="margo-profile-block--links">
+                <ProfileLinksRow links={profile.artistLinks} />
+              </div>
+            ) : null}
+
             <div className="margo-profile-block--stats">
               {renderStats(profile)}
             </div>
@@ -819,18 +861,13 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               />
             </div>
 
-            {profile.isArtist ? (
-              <div className="margo-profile-block--artist-links">
-                <ProfileArtistLinks links={profile.artistLinks} variant="profile" />
-              </div>
-            ) : null}
-
             <div className="margo-profile-block--signature">
             {profile.signatureLyric ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <MargoLongPressHint
                 active={isOwnProfile ? signatureLongPress.pressing : false}
                 progress={signatureLongPress.progress}
-                style={{ marginBottom: 0 }}
+                style={{ marginBottom: 0, flex: 1, minWidth: 0 }}
               >
                 <ProfileSignaturePill
                   lyric={profile.signatureLyric}
@@ -845,6 +882,21 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   }}
                 />
               </MargoLongPressHint>
+              {isOwnProfile ? (
+                <button
+                  ref={signatureMenuRef}
+                  type="button"
+                  className="margo-profile-signature-owner-menu"
+                  aria-label="Signature actions"
+                  aria-haspopup="menu"
+                  aria-expanded={signatureMenuOpen}
+                  onClick={() => setSignatureMenuOpen(true)}
+                  style={{ minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <FeedIconMore size={20} />
+                </button>
+              ) : null}
+              </div>
             ) : isOwnProfile ? (
               <Link href="/profile/edit#signature" className="margo-profile-add-tile">
                 Add signature lyric
@@ -854,7 +906,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             {profile.isArtist ? (
               <div className="margo-profile-block--songs-preview margo-profile-songs-preview--mobile">
-                <p className="margo-profile-ui-label margo-profile-songs-preview__label">Songs</p>
+                <p className="margo-profile-surface-section-title margo-profile-songs-preview__label">Songs</p>
                 {artistSongs.length === 0 && isOwnProfile ? (
                   <Link href="/studio" className="margo-profile-cta-dash margo-profile-cta-dash--wide">
                     Add your first song
@@ -876,17 +928,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     }
                     return (
                       <div key={song.id} className="margo-profile-songs-preview__tile">
-                        <SongCatalogCard
-                          song={cardData}
-                          onSelect={() =>
-                            setPreviewSong({
-                              id: song.id,
-                              title: song.title,
-                              artist: song.artist_display_name,
-                              artwork: song.artwork_url,
-                            })
-                          }
-                        />
+                        <SongCatalogCard song={cardData} profileRail />
                       </div>
                     )
                   })}
@@ -930,7 +972,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
             <div className="margo-profile-shell__right">
             {profile.isArtist ? (
               <div className="margo-profile-block--songs-preview margo-profile-songs-preview--desktop">
-                <p className="margo-profile-ui-label margo-profile-songs-preview__label">Songs</p>
+                <p className="margo-profile-surface-section-title margo-profile-songs-preview__label">Songs</p>
                 {artistSongs.length === 0 && isOwnProfile ? (
                   <Link href="/studio" className="margo-profile-cta-dash margo-profile-cta-dash--wide">
                     Add your first song
@@ -953,17 +995,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                       }
                       return (
                         <div key={song.id} className="margo-profile-songs-preview__tile margo-profile-songs-preview__tile--desktop">
-                          <SongCatalogCard
-                            song={cardData}
-                            onSelect={() =>
-                              setPreviewSong({
-                                id: song.id,
-                                title: song.title,
-                                artist: song.artist_display_name,
-                                artwork: song.artwork_url,
-                              })
-                            }
-                          />
+                          <SongCatalogCard song={cardData} profileRail />
                         </div>
                       )
                     })}
@@ -1045,7 +1077,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                       }
                       return (
                         <div key={song.id} style={{ flexShrink: 0, width: '130px', scrollSnapAlign: 'start' }}>
-                          <SongCatalogCard song={cardData} onSelect={setPreviewSong} />
+                          <SongCatalogCard song={cardData} profileRail />
                         </div>
                       )
                     })}
@@ -1066,7 +1098,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     { id: 'memories' as const, label: 'Memories' },
                     { id: 'reposts' as const, label: 'Reposts' },
                     { id: 'backs' as const, label: 'Lyric Backs' },
-                    ...(isOwnProfile ? [{ id: 'private' as const, label: 'Private' }] : []),
                   ]).map(tab => {
                     const active = contentTab === tab.id
                     return (
@@ -1165,7 +1196,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   </>
                 )
               ) : contentTab === 'lyrics' ? (
-                ownPosts.length === 0 ? (
+                lyricsTabPosts.length === 0 ? (
                   isOwnProfile ? (
                     <MargoCtaButton
                       href="/compose"
@@ -1176,17 +1207,19 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     </MargoCtaButton>
                   ) : null
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {ownPosts.map(post => (
-                      <PostCard
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+                    {lyricsTabPosts.map(post => (
+                      <ProfileLyricRow
                         key={post.id}
-                        variant="row"
                         post={post}
-                        resonated={resonated.has(post.id)}
-                        resonateCount={resonateCounts[post.id] ?? post.resonates ?? 0}
-                        echoCount={post.replies ?? 0}
-                        onResonate={toggleResonate}
-                        onExport={handleExport}
+                        showOwnerMenu={isOwnProfile}
+                        onPrivacyChange={() => {
+                          refreshLyricLists()
+                        }}
+                        onDeleted={() => {
+                          refreshLyricLists()
+                          setPostsCount((c) => (c !== null ? Math.max(0, c - 1) : c))
+                        }}
                       />
                     ))}
                     {isOwnKeepaliveProfile && authorHasMoreOlder ? (
@@ -1227,25 +1260,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                           onExport={handleExport}
                         />
                       </div>
-                    ))}
-                  </div>
-                )
-              ) : contentTab === 'private' ? (
-                privatePosts.length === 0 ? (
-                  null
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {privatePosts.map(post => (
-                      <PostCard
-                        key={post.id}
-                        variant="row"
-                        post={post}
-                        resonated={resonated.has(post.id)}
-                        resonateCount={resonateCounts[post.id] ?? post.resonates ?? 0}
-                        echoCount={post.replies ?? 0}
-                        onResonate={toggleResonate}
-                        onExport={handleExport}
-                      />
                     ))}
                   </div>
                 )
@@ -1297,83 +1311,95 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           alt={profile.displayName || profile.username}
         />
       ) : null}
-      {previewSong ? (
-        <SongPreviewSheet
-          song={previewSong}
-          onClose={() => setPreviewSong(null)}
-          artistUsernameHint={profile?.username}
+      <MargoMenuSheet
+        variant="confirm"
+        open={unfollowSheetOpen}
+        onOpenChange={setUnfollowSheetOpen}
+        title={profile ? `Unfollow @${profile.username}?` : 'Unfollow?'}
+        primaryLabel="Unfollow"
+        primaryBusy={unfollowBusy}
+        onPrimary={async () => {
+          setUnfollowBusy(true)
+          try {
+            await handleFollowClick()
+            setUnfollowSheetOpen(false)
+          } finally {
+            setUnfollowBusy(false)
+          }
+        }}
+      />
+      {profile ? (
+        <ReportDialog
+          open={profileReportOpen}
+          onOpenChange={setProfileReportOpen}
+          target={{ kind: 'profile', profileId: profile.id }}
         />
       ) : null}
-      <MargoActionSheet
-        open={visitorMenuOpen}
-        onOpenChange={setVisitorMenuOpen}
-        title="Profile"
-        actions={[
-          {
-            id: 'share',
-            label: 'Share profile',
-            onSelect: () => { void handleShareProfile() },
-          },
-          {
-            id: 'report',
-            label: 'Report',
-            onSelect: () => { router.push('/help') },
-          },
-        ]}
-      />
-      <MargoActionSheet
-        open={signatureSheetOpen}
-        onOpenChange={setSignatureSheetOpen}
-        title="Signature lyric"
-        message={profile?.signatureLyric ? `\u201C${profile.signatureLyric}\u201D` : undefined}
-        actions={[
+      <MargoMenuSheet
+        variant="menu"
+        presentation="popover"
+        anchorRef={signatureMenuRef}
+        open={signatureMenuOpen}
+        onOpenChange={setSignatureMenuOpen}
+        rows={[
           {
             id: 'edit',
             label: 'Edit',
-            disabled: signatureActionBusy,
+            icon: <PenLineIcon size={20} />,
             onSelect: () => { router.push('/profile/edit') },
           },
           {
             id: 'replace',
             label: 'Replace',
-            disabled: signatureActionBusy,
+            icon: <PlusIcon size={20} />,
             onSelect: () => { router.push('/profile/edit#signature') },
           },
           {
             id: 'remove',
             label: 'Remove',
             tone: 'destructive',
-            disabled: signatureActionBusy,
-            onSelect: () => {
-              void (async () => {
-                setSignatureActionBusy(true)
-                const res = await updateSignatureLyric({
-                  lyric: '',
-                  song: '',
-                  artist: '',
-                  songId: null,
-                })
-                setSignatureActionBusy(false)
-                if (res.success && profile) {
-                  setProfile({
-                    ...profile,
-                    signatureLyric: null,
-                    signatureSong: null,
-                    signatureArtist: null,
-                    signatureSongId: null,
-                  })
-                  setSignatureTrack(null)
-                }
-              })()
-            },
+            separatorBefore: true,
+            icon: (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M4 6h16M9 6V4h6v2m-1 0v14H10V6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            ),
+            onSelect: () => setSignatureRemoveConfirmOpen(true),
           },
-          {
-            id: 'cancel',
-            label: 'Cancel',
-            tone: 'cancel',
-            onSelect: () => {},
-          },
-        ]}
+        ] satisfies MargoMenuSheetRow[]}
+      />
+      <MargoMenuSheet
+        variant="confirm"
+        presentation="confirm"
+        open={signatureRemoveConfirmOpen}
+        onOpenChange={setSignatureRemoveConfirmOpen}
+        title="Remove signature lyric?"
+        primaryLabel="Remove"
+        primaryBusy={signatureActionBusy}
+        onPrimary={() => {
+          void (async () => {
+            setSignatureActionBusy(true)
+            const res = await updateSignatureLyric({
+              lyric: '',
+              song: '',
+              artist: '',
+              songId: null,
+            })
+            setSignatureActionBusy(false)
+            setSignatureRemoveConfirmOpen(false)
+            setSignatureMenuOpen(false)
+            if (res.success && profile) {
+              setProfile({
+                ...profile,
+                signatureLyric: null,
+                signatureSong: null,
+                signatureArtist: null,
+                signatureSongId: null,
+              })
+              setSignatureTrack(null)
+            }
+          })()
+        }}
       />
     </main>
   )

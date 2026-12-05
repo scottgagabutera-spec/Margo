@@ -16,6 +16,7 @@ import { UI_FONT } from '@/lib/fonts'
 import type { ProfileFavoriteSong } from '@/lib/profile/load-favorite-songs'
 import Image from 'next/image'
 import { ProfileFavoriteRemovableCell } from '@/components/profile-favorite-removable-cell'
+import { ProfileSurfaceSectionTitle } from '@/components/profile-surface-section-title'
 
 const font = UI_FONT
 
@@ -33,14 +34,19 @@ type FavoritesChip = 'artists' | 'songs' | 'albums'
 
 function FavoritesPlusButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button
-      type="button"
-      className="margo-profile-favorites__plus"
-      aria-label={label}
-      onClick={onClick}
-    >
-      <PlusIcon size={18} color="var(--gold)" />
-    </button>
+    <div className="margo-profile-favorites__plus-wrap">
+      <button
+        type="button"
+        className="margo-profile-favorites__plus"
+        aria-label={label}
+        onClick={onClick}
+      >
+        <PlusIcon size={18} color="var(--gold)" />
+      </button>
+      <span className="margo-profile-favorites__plus-label" aria-hidden>
+        Add
+      </span>
+    </div>
   )
 }
 
@@ -273,6 +279,9 @@ export function ProfileFavoriteArtistsRow({
 
   return (
     <div className="margo-profile-favorites" ref={panelRef}>
+      <ProfileSurfaceSectionTitle className="margo-profile-favorites__section-title">
+        Favorites
+      </ProfileSurfaceSectionTitle>
       <div className="margo-profile-favorites__chips" role="tablist" aria-label="Favorites">
         {chipIds.map((id) => {
           const label = id === 'artists' ? 'Artists' : id === 'songs' ? 'Songs' : 'Albums'
