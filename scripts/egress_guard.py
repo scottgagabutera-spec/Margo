@@ -14,6 +14,7 @@ STORAGE_ALLOWLIST = {
     "lib/purge-user-account.ts",
     "lib/studio/song-media-delete.ts",
     "scripts/verify-account-deletion.mjs",
+    "scripts/audit-supabase-media-inventory.mjs",
 }
 
 STORAGE_PATTERNS = [
