@@ -56,6 +56,8 @@ interface StageMomentCardProps {
   hideShortsCreditRow?: boolean
   /** Feed Shorts: paint + layout use atmosphere from first frame (not gated on effectOwnsFill). */
   shortsFeedStableLook?: boolean
+  /** Feed Shorts: lyric enter motion when slide settles. */
+  shortsLyricAnimate?: boolean
   /**
    * Export customize: a living Effect replaces Color (platform room).
    * Off for compose/platform preview, where Color is not a user control.
@@ -148,6 +150,7 @@ export function StageMomentCard({
   hideVibeChrome = false,
   hideShortsCreditRow = false,
   shortsFeedStableLook = false,
+  shortsLyricAnimate = false,
   effectOwnsFill = false,
   artworkBackdrop = false,
   sourceCaption = null,
@@ -349,7 +352,7 @@ export function StageMomentCard({
             vibeLabel={showPreviewVibeChip ? vibeLabel : null}
             onVibeChipClick={showPreviewVibeChip ? onVibeChipClick : undefined}
           />
-        ) : brandWatermark ? (
+        ) : feedShortsFixedLyric ? null : brandWatermark ? (
           <div
             aria-hidden
             title="From Margo"
@@ -387,6 +390,8 @@ export function StageMomentCard({
             <FeedShortsLyric
               lyric={lyric}
               ink={pickShortsBodyInk(theme.bg, theme.ink)}
+              inkMuted={theme.inkMuted}
+              animateIn={shortsLyricAnimate}
             />
           ) : (
             <p
