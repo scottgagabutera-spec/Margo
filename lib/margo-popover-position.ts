@@ -33,13 +33,18 @@ export function computeMargoPopoverPosition(input: {
       left = edgePad + offsetLeft
     }
     let top = input.triggerRect.top
+    let openUp = false
+    if (top + input.menuHeight > input.triggerRect.bottom + 8) {
+      top = input.triggerRect.top - input.menuHeight
+      openUp = true
+    }
     if (top + input.menuHeight > vBottom - edgePad) {
-      top = Math.max(vTop + edgePad, input.triggerRect.bottom - input.menuHeight)
+      top = Math.max(vTop + edgePad, vBottom - edgePad - input.menuHeight)
     }
     if (top < vTop + edgePad) {
       top = vTop + edgePad
     }
-    return { top, left, openUp: false }
+    return { top, left, openUp }
   }
 
   const spaceBelow = vBottom - input.triggerRect.bottom - edgePad

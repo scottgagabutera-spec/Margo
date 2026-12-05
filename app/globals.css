@@ -2906,6 +2906,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-menu-sheet-root--popover-compact .margo-menu-sheet__panel {
   min-width: 0;
   max-width: 200px;
+  max-height: 196px;
+  overflow-y: auto;
   border-radius: 12px;
   pointer-events: auto;
 }

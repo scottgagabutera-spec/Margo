@@ -23,6 +23,8 @@ const POPOVER_WIDTH_DEFAULT = 240
 const POPOVER_WIDTH_COMPACT = 172
 const POPOVER_ROW_H = 40
 const POPOVER_ROW_H_COMPACT = 34
+/** Studio grid: cap menu height so the popover stays on one cover. */
+const POPOVER_MAX_HEIGHT_COMPACT = 196
 
 function trapFocus(container: HTMLElement, e: KeyboardEvent) {
   if (e.key !== 'Tab') return
@@ -119,7 +121,10 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     const compact = props.popoverCompact === true
     const rowH = compact ? POPOVER_ROW_H_COMPACT : POPOVER_ROW_H
     const menuWidth = compact ? POPOVER_WIDTH_COMPACT : POPOVER_WIDTH_DEFAULT
-    const menuHeight = head + props.rows.length * rowH + 8
+    const naturalHeight = head + props.rows.length * rowH + 8
+    const menuHeight = compact
+      ? Math.min(naturalHeight, POPOVER_MAX_HEIGHT_COMPACT)
+      : naturalHeight
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
     const pos = computeMargoPopoverPosition({
       triggerRect: rect,
