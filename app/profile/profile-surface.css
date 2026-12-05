@@ -18,9 +18,10 @@
   --profile-social-tile: 28px;
   --profile-chip-h: 28px;
   --profile-fav-avatar: 48px;
-  --profile-signature-h: 52px;
-  --profile-memory: 104px;
-  --profile-song-tile: 96px;
+  --profile-section-title-gap: 6px;
+  --profile-signature-h: 44px;
+  --profile-memory: 88px;
+  --profile-song-tile: 80px;
   --profile-tabs-h: 40px;
   --profile-add-tile-h: 84px;
   --profile-col-ipad: 320px;
@@ -64,9 +65,51 @@
   .margo-profile-flow-root .margo-profile-block--feed { order: 11; }
 }
 .margo-profile-shell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--profile-inner-gap);
   min-height: var(--profile-top-bar);
   height: var(--profile-top-bar);
   margin: 0 0 var(--profile-inner-gap);
+}
+.margo-profile-shell-header__trailing {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.margo-profile-shell-header__social {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+}
+.margo-profile-artist-header-icons {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.margo-profile-artist-header-icons__link,
+.margo-profile-artist-header-icons__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 .margo-profile-shell-header__menu-btn {
   width: 44px;
@@ -209,8 +252,8 @@
   font-weight: 500;
   border-radius: var(--profile-radius-btn);
   text-decoration: none;
-  border: 1px solid var(--border-hi);
-  background: transparent;
+  border: var(--margo-frame-border);
+  background: var(--margo-frame-fill);
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
@@ -240,9 +283,9 @@
   box-shadow: 0 4px 16px var(--gold-glow);
 }
 .margo-profile-surface-action--follow.margo-btn--secondary {
-  background: transparent;
+  background: var(--margo-frame-fill);
   color: var(--text);
-  border-color: var(--border-hi);
+  border: var(--margo-frame-border);
   box-shadow: none;
 }
 .margo-profile-surface-action--follow.margo-profile-surface-action--muted {
@@ -384,7 +427,7 @@
   font-size: var(--profile-type-body);
   font-weight: 600;
   color: var(--text);
-  margin: 0 0 var(--profile-inner-gap);
+  margin: 0 0 var(--profile-section-title-gap);
   padding: 0;
   text-align: left;
   letter-spacing: 0;
@@ -595,19 +638,13 @@
   scrollbar-width: none;
 }
 .margo-profile-flow-root .margo-profile-signature-pill__art {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
 }
 .margo-profile-flow-root .margo-profile-tabs-sticky {
   position: relative;
   top: auto;
-}
-@media (max-width: 390px) {
-  .margo-profile-flow-root {
-    --profile-song-tile: 88px;
-    --profile-memory: 96px;
-  }
 }
 .margo-profile-flow-root .margo-profile-memories-strip--reserve,
 .margo-profile-flow-root .margo-profile-block--favorites--reserve {

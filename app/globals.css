@@ -58,6 +58,8 @@
   /* Mobile primary tab labels — floor ~11px (Brand §14 readability) */
   --margo-tab-label-size: var(--margo-type-l);
   --margo-scrim: rgba(7, 6, 10, 0.97);
+  --margo-frame-border: 1px solid rgba(255, 255, 255, 0.3);
+  --margo-frame-fill: rgba(255, 255, 255, 0.06);
   --margo-menu-scrim: rgba(7, 6, 10, 0.45);
   --margo-menu-radius: 20px;
   --margo-menu-row-h: 48px;

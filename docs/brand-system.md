@@ -77,6 +77,23 @@ Everything else: neutral borders and text; secondary actions use outline/ghost s
 | Weight | 600 (semi-bold) |
 | Color | `var(--text)` |
 | Align | Left, flush with 16px page padding (no extra inset) |
-| Margin below | 8px (`innerGap`) |
+| Margin below | 6px (`--profile-section-title-gap` / `PROFILE_BRAND.sectionTitle.marginBottomPx`) |
+
+## Framed secondary actions (profile action row)
+
+| Token | Value |
+|-------|--------|
+| `--margo-frame-border` | `1px solid rgba(255,255,255,0.30)` |
+| `--margo-frame-fill` | `rgba(255,255,255,0.06)` |
+
+Applied to Edit profile, Message, Share, and Following (secondary follow state) on the profile surface.
+
+## Profile tile scale (mobile)
+
+| Token | px |
+|-------|-----|
+| `--profile-song-tile` | 80 |
+| `--profile-memory` | 88 |
+| `--profile-signature-h` | 44 |
 
 CSS class: `margo-profile-surface-section-title`. Canonical constants: `PROFILE_BRAND.sectionTitle` in `lib/profile-surface-tokens.ts`.

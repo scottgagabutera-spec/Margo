@@ -6,6 +6,7 @@ import { MargoFollowButton } from '@/components/margo-follow-button'
 import { ProfileMessagesIcon } from '@/components/icons/profile-messages-icon'
 import { ShareTrayIcon, StudioIcon } from '@/components/icons'
 import { CheckIcon } from '@/components/icons'
+import { formatUnreadBadgeCount } from '@/lib/unread-badge-format'
 
 type Props = {
   isOwnProfile: boolean
@@ -47,9 +48,9 @@ function IconAction({
   const inner = (
     <>
       {children}
-      {badge && badge > 0 ? (
+          {badge && badge > 0 ? (
         <span className="margo-signal-badge margo-profile-hero-action__badge" aria-hidden>
-          {badge > 9 ? '9+' : badge}
+          {formatUnreadBadgeCount(badge)}
         </span>
       ) : null}
     </>
@@ -149,11 +150,11 @@ export function ProfileSurfaceActionBar(props: Props) {
             title={messageTitle}
             badge={messageUnreadCount}
           >
-            <ProfileMessagesIcon size={18} color="var(--text)" />
+            <ProfileMessagesIcon size={20} color="var(--text)" />
           </IconAction>
 
           <IconAction label="Share profile" onClick={onShare} disabled={shareBusy}>
-            <ShareTrayIcon size={18} color="var(--text)" />
+            <ShareTrayIcon size={20} color="var(--text)" />
           </IconAction>
         </>
       )}
