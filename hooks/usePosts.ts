@@ -14,6 +14,7 @@ import {
 } from '@/lib/primary-tab-prefetch'
 import type { PostLine } from '@/lib/post-lines'
 import type { AtmosphereId } from '@/lib/atmosphere'
+import { FEED_REALTIME_REFETCH_DEBOUNCE_MS } from '@/lib/feed-realtime-refetch'
 
 const supabase = createClient()
 
@@ -66,7 +67,9 @@ export type UsePostsOptions = {
 
 export function usePosts(options: UsePostsOptions = {}) {
   const enabled = options.enabled ?? true
-  const { loading: authLoading } = useAuthGate()
+  const { user: authUser, loading: authLoading } = useAuthGate()
+  const viewerId =
+    !authLoading && authUser && !authUser.is_anonymous ? authUser.id : null
   const cached = peekFeedPostsCache()
   const [posts, setPosts] = useState<Post[]>(cached?.data ?? [])
   const [loading, setLoading] = useState(!cached)
@@ -84,6 +87,8 @@ export function usePosts(options: UsePostsOptions = {}) {
     return mapped
   }, [])
 
+  const realtimeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   useEffect(() => {
     if (!enabled) return
 
@@ -96,12 +101,33 @@ export function usePosts(options: UsePostsOptions = {}) {
       void load(stale && !neverLoaded)
     }
 
+    const scheduleDebouncedRefetch = () => {
+      if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current)
+      realtimeDebounceRef.current = setTimeout(() => {
+        realtimeDebounceRef.current = null
+        if (active) void load(true)
+      }, FEED_REALTIME_REFETCH_DEBOUNCE_MS)
+    }
+
     try {
       const topic = `posts-feed:${crypto.randomUUID()}`
       const next = supabase.channel(topic)
-      next.on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => {
+      next.on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
         if (!active) return
-        void load(true)
+        const row = payload.new as { author_profile_id?: string | null } | null
+        const ownInsert =
+          payload.eventType === 'INSERT' &&
+          !!viewerId &&
+          row?.author_profile_id === viewerId
+        if (ownInsert) {
+          if (realtimeDebounceRef.current) {
+            clearTimeout(realtimeDebounceRef.current)
+            realtimeDebounceRef.current = null
+          }
+          void load(true)
+          return
+        }
+        scheduleDebouncedRefetch()
       })
       next.subscribe()
       channel = next
@@ -111,9 +137,13 @@ export function usePosts(options: UsePostsOptions = {}) {
 
     return () => {
       active = false
+      if (realtimeDebounceRef.current) {
+        clearTimeout(realtimeDebounceRef.current)
+        realtimeDebounceRef.current = null
+      }
       if (channel) void supabase.removeChannel(channel)
     }
-  }, [enabled, load])
+  }, [enabled, load, viewerId])
 
   // After OAuth (and cold /feed loads), the first fetch can finish before
   // /api/auth/me hydrates the in-memory bearer. visibilityReady stays false
@@ -138,7 +168,6 @@ export function usePosts(options: UsePostsOptions = {}) {
   const visiblePosts = useMemo(() => {
     if (!visibilityReady) {
       if (lastVisibleRef.current.length > 0) return lastVisibleRef.current
-      if (posts.length > 0) return posts
       return []
     }
     const next = posts.filter(p => !p.authorUid || visibleAuthorIds.has(p.authorUid))
@@ -146,7 +175,7 @@ export function usePosts(options: UsePostsOptions = {}) {
     return next
   }, [posts, visibleAuthorIds, visibilityReady])
 
-  const waitingOnPrivacy = false
+  const waitingOnPrivacy = !visibilityReady
 
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [hasMoreOlder, setHasMoreOlder] = useState(true)

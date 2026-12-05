@@ -21,21 +21,6 @@ export async function GET(request: Request) {
 
   const supabase = await createClient()
 
-  const tUser0 = nowMs()
-  const { data: { user }, error: userError } = await supabase.auth.getUser()
-  const getUserMs = Math.round(nowMs() - tUser0)
-
-  if (userError || !user) {
-    const res = NextResponse.json({ user: null }, { status: 401 })
-    res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
-    if (wantPerf) {
-      const _perf = { getUserMs, getSessionMs: 0, totalMs: Math.round(nowMs() - t0), outcome: 'no_user' }
-      perfLog('auth/me', _perf)
-      res.headers.set('Server-Timing', `getUser;dur=${getUserMs},total;dur=${_perf.totalMs}`)
-    }
-    return res
-  }
-
   const tSess0 = nowMs()
   const { data: { session } } = await supabase.auth.getSession()
   const getSessionMs = Math.round(nowMs() - tSess0)
@@ -44,11 +29,26 @@ export async function GET(request: Request) {
     const res = NextResponse.json({ user: null }, { status: 401 })
     res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
     if (wantPerf) {
-      const _perf = { getUserMs, getSessionMs, totalMs: Math.round(nowMs() - t0), outcome: 'no_session' }
+      const _perf = { getUserMs: 0, getSessionMs, totalMs: Math.round(nowMs() - t0), outcome: 'no_session' }
+      perfLog('auth/me', _perf)
+      res.headers.set('Server-Timing', `getSession;dur=${getSessionMs},total;dur=${_perf.totalMs}`)
+    }
+    return res
+  }
+
+  const tUser0 = nowMs()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  const getUserMs = Math.round(nowMs() - tUser0)
+
+  if (userError || !user) {
+    const res = NextResponse.json({ user: null }, { status: 401 })
+    res.cookies.set(OPERATOR_SESSION_COOKIE, '', { ...supabaseCookieOptions, maxAge: 0 })
+    if (wantPerf) {
+      const _perf = { getUserMs, getSessionMs, totalMs: Math.round(nowMs() - t0), outcome: 'no_user' }
       perfLog('auth/me', _perf)
       res.headers.set(
         'Server-Timing',
-        `getUser;dur=${getUserMs},getSession;dur=${getSessionMs},total;dur=${_perf.totalMs}`,
+        `getSession;dur=${getSessionMs},getUser;dur=${getUserMs},total;dur=${_perf.totalMs}`,
       )
     }
     return res
