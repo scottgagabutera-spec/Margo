@@ -11,9 +11,10 @@ import {
   SHORTS_BATCH_SIZE,
   SHORTS_MIN_ELIGIBLE_SONGS,
   artistKeyForClip,
+  ownerProfileKeyForClip,
 } from './shorts-shelf-rotation.ts'
 
-function moment(songId: string, artist: string, lineId: number): LyricMoment {
+function moment(songId: string, artist: string, lineId: number, ownerProfileId: string): LyricMoment {
   return {
     line: 'test line here enough words',
     start: 0,
@@ -22,6 +23,7 @@ function moment(songId: string, artist: string, lineId: number): LyricMoment {
     songId,
     songTitle: `Title ${songId}`,
     artist,
+    ownerProfileId,
     audioUrl: 'https://example.com/a.mp3',
     vibes: ['HOPE'],
   }
@@ -31,7 +33,7 @@ function dailyClipsForArtists(artistCount: number, songsPerArtist: number): Lyri
   const out: LyricMoment[] = []
   for (let a = 0; a < artistCount; a++) {
     for (let s = 0; s < songsPerArtist; s++) {
-      out.push(moment(`a${a}-s${s}`, `Artist ${a}`, s))
+      out.push(moment(`a${a}-s${s}`, `Artist ${a}`, s, `profile-a${a}`))
     }
   }
   return out
@@ -44,7 +46,7 @@ describe('shorts shelf rotation', () => {
   })
 
   it('pickDailyMomentForSong is stable for same day', () => {
-    const pool = [moment('s1', 'A', 0), moment('s1', 'A', 1)]
+    const pool = [moment('s1', 'A', 0, 'p1'), moment('s1', 'A', 1, 'p1')]
     const a = pickDailyMomentForSong('s1', pool, '2026-10-22')
     const b = pickDailyMomentForSong('s1', pool, '2026-10-22')
     assert.equal(a?.lineId, b?.lineId)
@@ -60,16 +62,16 @@ describe('shorts shelf rotation', () => {
     const daily = dailyClipsForArtists(1, 25)
     const batch = rotateShortsBatch(daily, 42, { batchSize: 20 })
     assert.equal(batch.length, 20)
-    assert.equal(new Set(batch.map(artistKeyForClip)).size, 1)
+    assert.equal(new Set(batch.map(ownerProfileKeyForClip)).size, 1)
   })
 
   it('round-robin with 5 artists spreads evenly in first round', () => {
     const daily = dailyClipsForArtists(5, 8)
     const batch = rotateShortsBatch(daily, 7, { batchSize: 20 })
-    const artists = new Set(batch.map(artistKeyForClip))
+    const artists = new Set(batch.map(ownerProfileKeyForClip))
     assert.equal(artists.size, 5)
     for (const a of artists) {
-      const n = batch.filter((c) => artistKeyForClip(c) === a).length
+      const n = batch.filter((c) => ownerProfileKeyForClip(c) === a).length
       assert.ok(n <= 2)
       assert.ok(n >= 1)
     }
@@ -79,7 +81,7 @@ describe('shorts shelf rotation', () => {
     const daily = dailyClipsForArtists(50, 2)
     const batch = rotateShortsBatch(daily, 99, { batchSize: 20 })
     assert.equal(batch.length, 20)
-    assert.equal(new Set(batch.map(artistKeyForClip)).size, 20)
+    assert.equal(new Set(batch.map(ownerProfileKeyForClip)).size, 20)
   })
 
   it('meetsShortsMinimum', () => {
@@ -89,7 +91,7 @@ describe('shorts shelf rotation', () => {
   })
 
   it('buildShortsShelfClips returns empty when below minimum', () => {
-    const moments = Array.from({ length: 4 }, (_, i) => moment(`s${i}`, `A${i}`, 0))
+    const moments = Array.from({ length: 4 }, (_, i) => moment(`s${i}`, `A${i}`, 0, `profile-${i}`))
     const { clips, meetsMinimum, eligibleSongCount } = buildShortsShelfClips(
       moments,
       new Date('2026-10-22T12:00:00Z'),

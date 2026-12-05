@@ -40,6 +40,8 @@
     "test:shorts-frame-layout": "node --experimental-strip-types --test lib/shorts-frame-layout.test.ts",
     "test:feed-shorts-lyric-parse": "node --experimental-strip-types --test lib/feed-shorts-lyric-presentation.test.ts",
     "test:feed-shorts-session": "node --experimental-strip-types --test lib/analytics/feed-shorts-session.test.ts",
+    "test:feed-shorts-seen-device": "node --experimental-strip-types --test lib/feed-shorts-seen-device.test.ts",
+    "test:signup-once-logic": "node --experimental-strip-types --test lib/analytics/signup-once-logic.test.ts",
     "test:discover-view-more": "node --experimental-strip-types --test lib/discover-view-more-layout.test.ts lib/discover-view-more-logic.test.ts lib/discover-home-logic.test.ts lib/audio-engine/snippet-pause-advance.test.ts",
     "test:e2e:discover-view-more": "playwright test tests/e2e/discover-view-more.spec.ts --project=chromium",
     "test:e2e:discover-home": "playwright test tests/e2e/discover-home.spec.ts --project=chromium",

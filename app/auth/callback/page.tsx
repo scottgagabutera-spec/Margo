@@ -9,6 +9,7 @@ import { completeAuthAfterProfileReady } from '@/lib/auth-welcome-redirect'
 import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
 import { oauthCallbackClientReturnTo } from '@/lib/oauth-callback-navigation'
 import { createClient } from '@/lib/supabase/client'
+import { trackSignupOnce } from '@/lib/analytics/track-signup-once'
 import { UI_FONT } from '@/lib/fonts'
 
 const supabase = createClient()
@@ -61,7 +62,13 @@ function OAuthCallbackInner() {
           return
         }
         const { data: authData } = await supabase.auth.getUser()
-        const userId = authData.user?.id
+        const authUser = authData.user
+        if (authUser?.id) {
+          const prov = (authUser.app_metadata?.provider as string | undefined)
+            ?? authUser.identities?.[0]?.provider
+          trackSignupOnce(authUser.id, `oauth_${prov || 'unknown'}`, authUser.created_at)
+        }
+        const userId = authUser?.id
         const dest = await completeAuthAfterProfileReady(
           userId,
           await waitUntilReady(),

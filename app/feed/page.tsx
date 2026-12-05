@@ -1229,6 +1229,7 @@ function FeedPageInner() {
               signedIn={!!user?.id}
               onRequireSignIn={() => requireAuth({ returnTo: '/feed?tab=shorts' })}
               vibeFilterActive={vibeFilterActive}
+              followedArtistProfileIds={followingIds}
               tabActive={feedLive && uiFeedContentTab === 'shorts'}
               initialIndex={shortsInitialIndex}
             />

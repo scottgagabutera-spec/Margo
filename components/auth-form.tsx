@@ -41,7 +41,7 @@ import {
   SIGNUP_ALREADY_HAVE_ACCOUNT,
 } from '@/lib/auth-email-confirm-copy'
 import { SIGNUP_ALREADY_CONFIRMED_CODE } from '@/lib/auth-signup-duplicate'
-import { trackEvent } from '@/lib/analytics/track'
+import { trackSignupOnce } from '@/lib/analytics/track-signup-once'
 import { LoadingRing } from '@/components/loading-ring'
 
 const ui = UI_FONT
@@ -469,7 +469,10 @@ export function AuthForm({
         await rehydrate()
         const row = await waitUntilReady()
         if (isSignup) {
-          trackEvent('signup', { method: 'email_password' })
+          const { data: authData } = await createClient().auth.getUser()
+          if (authData.user?.id) {
+            trackSignupOnce(authData.user.id, 'email_password', authData.user.created_at, { force: true })
+          }
           toast.success('Welcome to Margo.')
         }
         if (onSuccess) {
