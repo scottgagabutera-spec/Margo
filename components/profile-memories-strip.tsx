@@ -1,7 +1,7 @@
 'use client'
 
 import { ProfileMemoryAddTile, ProfileMemoryMoreTile, ProfileMemoryTile } from '@/components/profile-memory-tile'
-import { MargoSectionHeader } from '@/components/margo-section-header'
+import { ProfileSurfaceSectionTitle } from '@/components/profile-surface-section-title'
 import type { MemoryPublic } from '@/lib/memory/types'
 
 export function ProfileMemoriesStrip({
@@ -25,7 +25,9 @@ export function ProfileMemoriesStrip({
 
   return (
     <div className="margo-profile-memories-strip margo-profile-memories-strip--reserve">
-      <MargoSectionHeader title="Memories" className="margo-profile-memories-strip__head" />
+      <div className="margo-profile-memories-strip__head">
+        <ProfileSurfaceSectionTitle>Memories</ProfileSurfaceSectionTitle>
+      </div>
       <div className="margo-profile-memories-strip__row">
         {loading && row.length === 0 ? (
           <>

@@ -81,7 +81,7 @@ export function SongCardActions({
         color: liked ? 'var(--gold)' : 'var(--text-secondary)',
       }}
     >
-      <HeartIcon filled={liked} size={14} color="currentColor" />
+      <HeartIcon filled={liked} size={16} color="currentColor" />
     </button>
   )
 

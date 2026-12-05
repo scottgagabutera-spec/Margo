@@ -3,7 +3,9 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { MargoFollowButton } from '@/components/margo-follow-button'
-import { MessagesIcon, ShareTrayIcon, StudioIcon } from '@/components/icons'
+import { ProfileMessagesIcon } from '@/components/icons/profile-messages-icon'
+import { ShareTrayIcon, StudioIcon } from '@/components/icons'
+import { CheckIcon } from '@/components/icons'
 
 type Props = {
   isOwnProfile: boolean
@@ -93,7 +95,8 @@ export function ProfileSurfaceActionBar(props: Props) {
     shareBusy,
   } = props
 
-  const following = followAccepted || followLabel === 'Following'
+  const isFollowing = followAccepted || followLabel === 'Following'
+  const isRequested = followLabel === 'Requested'
 
   return (
     <div className="margo-profile-action-row margo-profile-surface-action-row" data-testid="profile-surface-actions">
@@ -102,11 +105,18 @@ export function ProfileSurfaceActionBar(props: Props) {
           profileId={profileId}
           signInReturnTo={signInReturnTo}
           onToggle={onFollow}
-          following={signedOut ? false : following}
+          following={signedOut ? false : isFollowing}
           label={signedOut ? 'Follow' : followLabel}
           busy={followBusy}
-          disabled={!socialReady || followBusy || followLabel === 'Requested'}
-          className="margo-profile-surface-action margo-profile-surface-action--follow"
+          disabled={!socialReady || followBusy || isRequested}
+          className={[
+            'margo-profile-surface-action',
+            'margo-profile-surface-action--follow',
+            isRequested ? 'margo-profile-surface-action--muted' : '',
+          ].filter(Boolean).join(' ')}
+          leadingIcon={
+            isFollowing && !isRequested ? <CheckIcon size={16} color="currentColor" /> : undefined
+          }
         />
       ) : null}
 
@@ -139,7 +149,7 @@ export function ProfileSurfaceActionBar(props: Props) {
             title={messageTitle}
             badge={messageUnreadCount}
           >
-            <MessagesIcon size={18} color="var(--text)" />
+            <ProfileMessagesIcon size={18} color="var(--text)" />
           </IconAction>
 
           <IconAction label="Share profile" onClick={onShare} disabled={shareBusy}>

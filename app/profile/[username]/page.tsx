@@ -58,6 +58,7 @@ import {
   type ProfileFavoriteArtist,
 } from '@/components/profile-favorite-artists-row'
 import { ProfileMemoriesStrip } from '@/components/profile-memories-strip'
+import { ProfileLyricRow } from '@/components/profile-lyric-row'
 import { MemoryCard } from '@/components/memory-card'
 import { useProfileMemories } from '@/hooks/useProfileMemories'
 import { memoryTimelineYear } from '@/lib/memory/date-label'
@@ -154,15 +155,15 @@ interface ArtistSongRow {
   is_ai_generated: boolean
 }
 
-type ProfileContentTab = 'lyrics' | 'memories' | 'reposts' | 'backs' | 'private'
+type ProfileContentTab = 'lyrics' | 'memories' | 'reposts' | 'backs'
 
 function parseProfileContentTab(raw: string | undefined | null): ProfileContentTab | null {
+  if (raw === 'private') return 'lyrics'
   if (
     raw === 'lyrics' ||
     raw === 'memories' ||
     raw === 'reposts' ||
-    raw === 'backs' ||
-    raw === 'private'
+    raw === 'backs'
   ) {
     return raw
   }
@@ -203,6 +204,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     hasMoreOlder: authorHasMoreOlder,
     loadingOlder: authorLoadingOlder,
     loadOlder: loadAuthorOlder,
+    reload: reloadAuthorPosts,
   } = useProfileAuthorPosts(ownAuthorId, postsLive && useAuthorScopedPosts)
   const posts = useAuthorScopedPosts ? authorScopedPosts : feedPosts
   const cached = username ? peekProfileCache(username) : null
@@ -480,10 +482,27 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
   // Private lyrics: only fetched when the viewer owns this profile. RLS
   // also blocks other users from selecting status=private rows.
-  const { posts: privatePosts } = useOwnPrivatePosts(
+  const { posts: privatePosts, reload: reloadPrivatePosts } = useOwnPrivatePosts(
     isOwnProfile && profile ? profile.id : null,
     isOwnProfile
   )
+
+  const lyricsTabPosts = useMemo(() => {
+    const merged = isOwnProfile ? [...ownPosts, ...privatePosts] : [...ownPosts]
+    const seen = new Set<string>()
+    return merged
+      .filter((p) => {
+        if (seen.has(p.id)) return false
+        seen.add(p.id)
+        return true
+      })
+      .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+  }, [ownPosts, privatePosts, isOwnProfile])
+
+  const refreshLyricLists = useCallback(() => {
+    reloadAuthorPosts?.()
+    reloadPrivatePosts?.()
+  }, [reloadAuthorPosts, reloadPrivatePosts])
 
   const [contentTab, setContentTab] = useState<ProfileContentTab>('lyrics')
   const [memoryLayout, setMemoryLayout] = useState<'grid' | 'timeline'>('grid')
@@ -525,6 +544,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [visitorMenuOpen, setVisitorMenuOpen] = useState(false)
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const [shareBusy, setShareBusy] = useState(false)
+  const [unfollowSheetOpen, setUnfollowSheetOpen] = useState(false)
   const [followsViewer, setFollowsViewer] = useState(false)
   const inboxUnread = useUnreadMessagesCount()
   const { conversations } = useMessaging()
@@ -635,6 +655,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
       requireAuth()
       return
     }
+    if (followStatus === 'accepted') {
+      setUnfollowSheetOpen(true)
+      return
+    }
     void handleFollowClick()
   }
 
@@ -708,14 +732,18 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         />
       ) : (
         <ProfileStat
-          count={postsCount ?? (isOwnProfile ? ownPosts.length : null)}
+          count={
+            postsCount ?? (isOwnProfile ? lyricsTabPosts.length : ownPosts.length)
+          }
           label="lyrics"
           showDivider
         />
       )}
       {p.isArtist ? (
         <ProfileStat
-          count={postsCount ?? (isOwnProfile ? ownPosts.length : null)}
+          count={
+            postsCount ?? (isOwnProfile ? lyricsTabPosts.length : ownPosts.length)
+          }
           label="lyrics"
           showDivider
         />
@@ -854,7 +882,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             {profile.isArtist ? (
               <div className="margo-profile-block--songs-preview margo-profile-songs-preview--mobile">
-                <p className="margo-profile-ui-label margo-profile-songs-preview__label">Songs</p>
+                <p className="margo-profile-surface-section-title margo-profile-songs-preview__label">Songs</p>
                 {artistSongs.length === 0 && isOwnProfile ? (
                   <Link href="/studio" className="margo-profile-cta-dash margo-profile-cta-dash--wide">
                     Add your first song
@@ -930,7 +958,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
             <div className="margo-profile-shell__right">
             {profile.isArtist ? (
               <div className="margo-profile-block--songs-preview margo-profile-songs-preview--desktop">
-                <p className="margo-profile-ui-label margo-profile-songs-preview__label">Songs</p>
+                <p className="margo-profile-surface-section-title margo-profile-songs-preview__label">Songs</p>
                 {artistSongs.length === 0 && isOwnProfile ? (
                   <Link href="/studio" className="margo-profile-cta-dash margo-profile-cta-dash--wide">
                     Add your first song
@@ -1066,7 +1094,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     { id: 'memories' as const, label: 'Memories' },
                     { id: 'reposts' as const, label: 'Reposts' },
                     { id: 'backs' as const, label: 'Lyric Backs' },
-                    ...(isOwnProfile ? [{ id: 'private' as const, label: 'Private' }] : []),
                   ]).map(tab => {
                     const active = contentTab === tab.id
                     return (
@@ -1165,7 +1192,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   </>
                 )
               ) : contentTab === 'lyrics' ? (
-                ownPosts.length === 0 ? (
+                lyricsTabPosts.length === 0 ? (
                   isOwnProfile ? (
                     <MargoCtaButton
                       href="/compose"
@@ -1176,17 +1203,19 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     </MargoCtaButton>
                   ) : null
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {ownPosts.map(post => (
-                      <PostCard
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+                    {lyricsTabPosts.map(post => (
+                      <ProfileLyricRow
                         key={post.id}
-                        variant="row"
                         post={post}
-                        resonated={resonated.has(post.id)}
-                        resonateCount={resonateCounts[post.id] ?? post.resonates ?? 0}
-                        echoCount={post.replies ?? 0}
-                        onResonate={toggleResonate}
-                        onExport={handleExport}
+                        showOwnerMenu={isOwnProfile}
+                        onPrivacyChange={() => {
+                          refreshLyricLists()
+                        }}
+                        onDeleted={() => {
+                          refreshLyricLists()
+                          setPostsCount((c) => (c !== null ? Math.max(0, c - 1) : c))
+                        }}
                       />
                     ))}
                     {isOwnKeepaliveProfile && authorHasMoreOlder ? (
@@ -1227,25 +1256,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                           onExport={handleExport}
                         />
                       </div>
-                    ))}
-                  </div>
-                )
-              ) : contentTab === 'private' ? (
-                privatePosts.length === 0 ? (
-                  null
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {privatePosts.map(post => (
-                      <PostCard
-                        key={post.id}
-                        variant="row"
-                        post={post}
-                        resonated={resonated.has(post.id)}
-                        resonateCount={resonateCounts[post.id] ?? post.resonates ?? 0}
-                        echoCount={post.replies ?? 0}
-                        onResonate={toggleResonate}
-                        onExport={handleExport}
-                      />
                     ))}
                   </div>
                 )
@@ -1304,6 +1314,28 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           artistUsernameHint={profile?.username}
         />
       ) : null}
+      <MargoActionSheet
+        open={unfollowSheetOpen}
+        onOpenChange={setUnfollowSheetOpen}
+        title={profile ? `Unfollow @${profile.username}?` : 'Unfollow?'}
+        actions={[
+          {
+            id: 'unfollow',
+            label: 'Unfollow',
+            tone: 'destructive',
+            onSelect: () => {
+              setUnfollowSheetOpen(false)
+              void handleFollowClick()
+            },
+          },
+          {
+            id: 'cancel',
+            label: 'Cancel',
+            tone: 'cancel',
+            onSelect: () => setUnfollowSheetOpen(false),
+          },
+        ]}
+      />
       <MargoActionSheet
         open={visitorMenuOpen}
         onOpenChange={setVisitorMenuOpen}

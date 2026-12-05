@@ -2,6 +2,23 @@
  * Profile surface (You / public profile) — approved redesign scale.
  * Five sizes only: 20, 16, 14, 13, 11 (px).
  */
+/** Section title + button spec — must match docs/brand-system.md (see brand-system-sync.test.ts). */
+export const PROFILE_BRAND = {
+  sectionTitle: {
+    fontFamily: 'var(--font-sora), sans-serif',
+    fontSizeRem: '0.875rem',
+    fontSizePx: 14,
+    fontWeight: 600,
+    marginBottomPx: 8,
+  },
+  button: {
+    heightPx: 36,
+    fontSizeRem: '0.8125rem',
+    fontSizePx: 13,
+    minTouchPx: 44,
+  },
+} as const
+
 export const PROFILE_SURFACE = {
   padX: 16,
   sectionGap: 12,

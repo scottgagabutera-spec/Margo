@@ -58,8 +58,8 @@
   .margo-profile-flow-root .margo-profile-block--artist-links { order: 5; }
   .margo-profile-flow-root .margo-profile-block--signature { order: 6; }
   .margo-profile-flow-root .margo-profile-block--songs-preview { order: 7; }
-  .margo-profile-flow-root .margo-profile-block--favorites { order: 8; }
-  .margo-profile-flow-root .margo-profile-block--memories { order: 9; }
+  .margo-profile-flow-root .margo-profile-block--memories { order: 8; }
+  .margo-profile-flow-root .margo-profile-block--favorites { order: 9; }
   .margo-profile-flow-root .margo-profile-block--tabs { order: 10; }
   .margo-profile-flow-root .margo-profile-block--feed { order: 11; }
 }
@@ -233,6 +233,108 @@
   font-size: var(--profile-type-btn);
   border-radius: var(--profile-radius-btn);
 }
+.margo-profile-surface-action--follow.margo-btn--primary {
+  background: var(--gold);
+  color: var(--text-on-gold);
+  border-color: transparent;
+  box-shadow: 0 4px 16px var(--gold-glow);
+}
+.margo-profile-surface-action--follow.margo-btn--secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border-hi);
+  box-shadow: none;
+}
+.margo-profile-surface-action--follow.margo-profile-surface-action--muted {
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-card-corner-menu {
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-card-corner-menu--like {
+  right: 40px;
+  left: auto;
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-card-corner-menu .margo-card-corner-menu__btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  max-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(7, 6, 10, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.margo-profile-flow-root .margo-profile-songs-preview__tile .margo-card-corner-menu .margo-card-corner-menu__btn svg {
+  width: 16px;
+  height: 16px;
+}
+.margo-profile-favorites__plus-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.margo-profile-favorites__plus-label {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: var(--profile-type-label);
+  color: var(--text-muted);
+  line-height: 1.1;
+}
+.margo-profile-lyric-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.margo-profile-lyric-row__main {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  text-align: left;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  padding: 12px 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  min-height: var(--margo-touch-min);
+}
+.margo-profile-lyric-row__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.margo-profile-lyric-row__lock {
+  flex-shrink: 0;
+  display: inline-flex;
+}
+.margo-profile-lyric-row__menu {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  align-self: center;
+}
 .margo-profile-flow-root .margo-profile-artist-icon-row {
   justify-content: flex-start;
   margin: 0;
@@ -274,15 +376,23 @@
   text-decoration: none;
   box-sizing: border-box;
 }
+.margo-profile-surface-section-title,
 .margo-profile-flow-root .margo-profile-songs-preview__label,
-.margo-profile-flow-root .margo-profile-memories-strip__label,
-.margo-profile-flow-root .margo-profile-favorite-artists__label {
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  font-size: var(--profile-type-btn);
+.margo-profile-flow-root .margo-profile-memories-strip__head .margo-profile-surface-section-title,
+.margo-profile-flow-root .margo-profile-favorites__section-title {
+  font-family: var(--font-sora), sans-serif;
+  font-size: var(--profile-type-body);
   font-weight: 600;
   color: var(--text);
   margin: 0 0 var(--profile-inner-gap);
+  padding: 0;
   text-align: left;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.margo-profile-flow-root .margo-profile-memories-strip__head {
+  margin-bottom: 0;
+  padding: 0;
 }
 .margo-profile-flow-root .margo-profile-songs-preview__tile {
   flex: 0 0 var(--profile-song-tile);
