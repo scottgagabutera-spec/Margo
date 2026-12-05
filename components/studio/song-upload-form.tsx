@@ -18,6 +18,7 @@ import {
   depthInput,
   depthSectionTitle,
 } from '@/lib/depth-page-brand'
+import { lyricsDraftNeedsShortsLineTip } from '@/lib/studio/lyrics-shorts-line-tip'
 
 const supabase = createClient()
 const font = DEPTH_PAGE.fontUi
@@ -1050,6 +1051,11 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
             Editing a line keeps its timing. New lines append; removed trailing lines are dropped.
             Replacing audio or regenerating lyrics rebuilds this lyric list.
           </p>
+          {lyricsDraftNeedsShortsLineTip(lyricsDraft) ? (
+            <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
+              Tip: one short line per row looks best in Shorts.
+            </p>
+          ) : null}
         </div>
       )}
 

@@ -95,20 +95,7 @@ export function StoriesDock({ onAddStory }: { onAddStory?: () => void }) {
         />
       ) : null}
 
-      <div
-        className="margo-stories-dock"
-        style={{
-          position: 'fixed',
-          zIndex: 70,
-          right: '12px',
-          bottom: 'calc(var(--margo-page-bottom) + 12px)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '8px',
-          pointerEvents: 'none',
-        }}
-      >
+      <div className="margo-stories-dock">
         {expanded && authors.length > 0 ? (
           <div
             role="list"

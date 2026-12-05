@@ -1,0 +1,101 @@
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { TextMeasureFn } from './moment-export/layout/types.ts'
+import {
+  FEED_SHORTS_MAX_PRESENT_ROWS,
+  feedShortsLyricSizeTierCqw,
+  layoutFeedShortsLyricDisplay,
+  presentLyricMomentRows,
+  splitLongPrimaryAtCapitalBoundaries,
+} from './lyric-moment-presenter.ts'
+
+const DRIBBLE =
+  '♪ Dribble, dribble, yeah. Dribble, dribble, yeah. Yeah. Faster more, you caught my eye. Now you\'re mine. Tonight we vibe'
+
+describe('presentLyricMomentRows — catalog fixtures', () => {
+  test('Dribble long single line → five primary rows', () => {
+    const rows = presentLyricMomentRows(DRIBBLE, 'feedShorts')
+    assert.equal(rows.length, 5)
+    assert.ok(rows.every((r) => r.role === 'primary'))
+    assert.deepEqual(
+      rows.map((r) => r.text),
+      [
+        'Dribble, dribble, yeah.',
+        'Dribble, dribble, yeah. Yeah.',
+        'Faster more, you caught my eye.',
+        'Now you\'re mine.',
+        'Tonight we vibe',
+      ],
+    )
+  })
+
+  test('Betrayal phrase — two primary rows', () => {
+    const rows = presentLyricMomentRows('Sometimes we\'re wounded Sometimes we\'re the wound', 'feedShorts')
+    assert.equal(rows.length, 2)
+    assert.equal(rows[0].text, 'Sometimes we\'re wounded')
+    assert.equal(rows[1].text, 'Sometimes we\'re the wound')
+  })
+
+  test('Harvest — capital split', () => {
+    const rows = presentLyricMomentRows('Not every harvest comes on time Still you kept believing', 'feedShorts')
+    assert.equal(rows.length, 2)
+    assert.equal(rows[0].text, 'Not every harvest comes on time')
+    assert.equal(rows[1].text, 'Still you kept believing')
+  })
+
+  test('Title Case line stays one row', () => {
+    const line = 'The Old Song Still Moves With The Wind'
+    assert.deepEqual(splitLongPrimaryAtCapitalBoundaries(line), [line])
+    const rows = presentLyricMomentRows(line, 'feedShorts')
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].text, line)
+  })
+
+  test('Lowercase sentence stays one row', () => {
+    const line = 'She still left, that kind of love you never forget'
+    assert.deepEqual(splitLongPrimaryAtCapitalBoundaries(line), [line])
+    const rows = presentLyricMomentRows(line, 'feedShorts')
+    assert.equal(rows.length, 1)
+  })
+
+  test('Hindi inline + Latin secondary', () => {
+    const rows = presentLyricMomentRows('वो कभी नहीं गया Wo kabhi nahin gaya', 'feedShorts')
+    assert.equal(rows.length, 2)
+    assert.equal(rows[0].role, 'primary')
+    assert.match(rows[0].text, /नहीं गया/)
+    assert.equal(rows[1].role, 'secondary')
+    assert.equal(rows[1].text, 'Wo kabhi nahin gaya')
+  })
+})
+
+describe('presentLyricMomentRows — caps and tiers', () => {
+  test('six row cap', () => {
+    const long =
+      'Something one. Something two. Something three. Something four. Something five. Something six. Something seven.'
+    const rows = presentLyricMomentRows(long, 'feedShorts')
+    assert.ok(rows.length > FEED_SHORTS_MAX_PRESENT_ROWS - 1)
+    assert.equal(rows.length, FEED_SHORTS_MAX_PRESENT_ROWS)
+  })
+
+  test('tier boundaries', () => {
+    assert.equal(feedShortsLyricSizeTierCqw(45), 7.6)
+    assert.equal(feedShortsLyricSizeTierCqw(46), 6.6)
+    assert.equal(feedShortsLyricSizeTierCqw(90), 6.6)
+    assert.equal(feedShortsLyricSizeTierCqw(91), 6.0)
+  })
+})
+
+describe('layoutFeedShortsLyricDisplay', () => {
+  const mockMeasure: TextMeasureFn = (text, _font) => text.length * 7.2
+
+  test('one display row per semantic row when widths fit', () => {
+    const { rows, mainSizeCqw } = layoutFeedShortsLyricDisplay(
+      'Sometimes we\'re wounded Sometimes we\'re the wound',
+      390,
+      mockMeasure,
+    )
+    assert.equal(rows.length, 2)
+    assert.ok(mainSizeCqw <= 7.6)
+    assert.ok(rows.every((r) => !r.balanceWrap))
+  })
+})

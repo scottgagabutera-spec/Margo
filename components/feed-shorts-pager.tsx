@@ -77,10 +77,10 @@ function persistShortsUnmutePref(unmuted: boolean): void {
   }
 }
 
-function findSettledSlideIndex(scroller: HTMLElement): number {
+function findSettledSlideIndex(scroller: HTMLElement, stridePx: number): number {
   const slides = scroller.querySelectorAll<HTMLElement>('[data-shorts-slide]')
   if (!slides.length) return 0
-  const stride = slides[0].offsetHeight
+  const stride = stridePx > 0 ? stridePx : slides[0].offsetHeight
   if (stride > 0) {
     const idx = Math.round(scroller.scrollTop / stride)
     return Math.max(0, Math.min(slides.length - 1, idx))
@@ -106,6 +106,7 @@ type SlideProps = {
   onToggleMute: () => void
   onCenterPlay: () => void
   onSignup: () => void
+  lyricAnimate: boolean
 }
 
 function chromeStyleVars(tokens: ReturnType<typeof getShortsChromeTokens>): CSSProperties {
@@ -142,6 +143,7 @@ function FeedShortsSlide({
   onToggleMute,
   onCenterPlay,
   onSignup,
+  lyricAnimate,
 }: SlideProps) {
   const [tapFlash, setTapFlash] = useState<'play' | 'pause' | null>(null)
   const effectOwnsFill = !reduceMotion && isLivingAtmosphere(atmosphereId)
@@ -164,6 +166,19 @@ function FeedShortsSlide({
         </Link>
         <span className="margo-feed-shorts-slide__artist">{clip.artist}</span>
       </div>
+      {desktopLayout && showCenterPlay ? (
+        <button
+          type="button"
+          className="margo-feed-shorts-slide__footer-play"
+          aria-label="Play Short"
+          onClick={(e) => {
+            e.stopPropagation()
+            onCenterPlay()
+          }}
+        >
+          <ShortsCenterPlayIcon />
+        </button>
+      ) : null}
     </div>
   )
 
@@ -199,16 +214,17 @@ function FeedShortsSlide({
             shapeId="vertical"
             hideVibeChrome
             hideShortsCreditRow
+            shortsLyricAnimate={lyricAnimate}
             canPlay={false}
             playing={isPlaying}
             style={{ height: '100%', minHeight: '100%' }}
           />
         </MomentExportPreviewFrame>
-        {isSettled ? (
-          <>
-            <button
-              type="button"
-              className="margo-feed-shorts-slide__tap-surface"
+            {isSettled ? (
+              <>
+                <button
+                  type="button"
+                  className="margo-feed-shorts-slide__tap-surface"
               aria-label={isPlaying ? 'Pause Short' : 'Play Short'}
               onClick={() => {
                 if (!reduceMotion) setTapFlash(isPlaying ? 'pause' : 'play')
@@ -232,7 +248,7 @@ function FeedShortsSlide({
             >
               <ShortsMuteIcon muted={!soundOn} color={chromeTokens.icon} />
             </button>
-            {showCenterPlay ? (
+            {showCenterPlay && !desktopLayout ? (
               <button
                 type="button"
                 className="margo-feed-shorts-slide__center-play"
@@ -259,7 +275,6 @@ function FeedShortsSlide({
                   Sign up
                 </button>
               ) : null}
-              <div className="margo-feed-shorts-slide__meta">{songBlock}</div>
               <div
                 className="margo-feed-shorts-slide__progress"
                 role="progressbar"
@@ -273,6 +288,7 @@ function FeedShortsSlide({
                   style={{ width: `${Math.min(100, Math.max(0, progressPct * 100))}%` }}
                 />
               </div>
+              <div className="margo-feed-shorts-slide__meta">{songBlock}</div>
             </div>
           </>
         ) : null}
@@ -337,15 +353,21 @@ export function FeedShortsPager({
   const completedKeysRef = useRef(new Set<string>())
   const [seenRevision, setSeenRevision] = useState(0)
   const intentionalReplaySongIdsRef = useRef(new Set<string>())
+  /** Active slide — never demote while viewer is on it (even after seen revision). */
+  const settledPinSongIdRef = useRef<string | null>(null)
 
   const displayClips = useMemo(
-    () =>
-      deprioritizeSeenShortsClips(clips, {
+    () => {
+      const pinSongIds = new Set(intentionalReplaySongIdsRef.current)
+      const settledPin = settledPinSongIdRef.current
+      if (settledPin) pinSongIds.add(settledPin)
+      return deprioritizeSeenShortsClips(clips, {
         skipDeprioritize: vibeFilterActive,
-        pinSongIds: intentionalReplaySongIdsRef.current,
+        pinSongIds: pinSongIds.size > 0 ? pinSongIds : undefined,
         exemptArtistKeys: followedArtistProfileIds,
         entries: readShortsSeenDevice(),
-      }),
+      })
+    },
     [clips, seenRevision, vibeFilterActive, followedArtistProfileIds],
   )
 
@@ -365,13 +387,18 @@ export function FeedShortsPager({
       window.innerHeight,
       { navPx: nav, feedTabBarPx: tabBar, vibeBarPx: vibeBar, mobileTabBarPx: mobileTabBar },
     )
-    layoutRef.current = layout
-    root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
-    root.style.setProperty('--margo-shorts-frame-h', `${layout.frameHeightPx}px`)
-    root.style.setProperty('--margo-shorts-slide-h', `${layout.slideStridePx}px`)
-    root.dataset.shortsCols = '1'
     const shell = root.parentElement
-    if (shell?.classList.contains('margo-feed-shorts-shell')) {
+    const viewportH =
+      shell instanceof HTMLElement
+        ? Math.round(shell.getBoundingClientRect().height)
+        : Math.max(1, root.clientHeight || layout.slideStridePx)
+    const stridePx = Math.max(1, viewportH)
+    layoutRef.current = { ...layout, slideStridePx: stridePx, frameHeightPx: stridePx }
+    root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
+    root.style.setProperty('--margo-shorts-frame-h', `${stridePx}px`)
+    root.style.setProperty('--margo-shorts-slide-h', `${stridePx}px`)
+    root.dataset.shortsCols = '1'
+    if (shell instanceof HTMLElement && shell.classList.contains('margo-feed-shorts-shell')) {
       shell.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
     }
     root.querySelectorAll<HTMLElement>('.margo-feed-shorts-slide__frame').forEach((frame) => {
@@ -389,12 +416,7 @@ export function FeedShortsPager({
     if (!root || !layout || displayClips.length === 0) return
     const next = Math.max(0, Math.min(displayClips.length - 1, index))
     root.scrollTo({ top: next * layout.slideStridePx, behavior })
-    if (typeof window !== 'undefined' && 'onscrollend' in window) {
-      window.requestAnimationFrame(() => {
-        root.dispatchEvent(new Event('scrollend'))
-      })
-    }
-  }, [displayClips.length, displayClips])
+  }, [displayClips.length])
 
   useEffect(() => {
     if (!tabActive || displayClips.length === 0) return
@@ -436,11 +458,17 @@ export function FeedShortsPager({
     setUserPaused(false)
     setProgressPct(0)
     setPlayingKey(null)
-    lastAutoIndexRef.current = -1
-    const idx = findSettledSlideIndex(root)
+    const stride = layoutRef.current?.slideStridePx ?? 0
+    const idx = findSettledSlideIndex(root, stride)
+    const settledClip = displayClips[idx] ?? null
+    settledPinSongIdRef.current = settledClip?.songId ?? null
     settledIndexRef.current = idx
     setSettledIndex(idx)
     writeFeedReturnSnapshot({ tab: 'shorts', shortsAt: idx })
+    if (idx !== prevIdx) {
+      lastAutoIndexRef.current = -1
+      setSeenRevision((v) => v + 1)
+    }
   }, [displayClips, flushShortsWatch])
 
   useEffect(() => {
@@ -499,6 +527,17 @@ export function FeedShortsPager({
   }, [signedIn])
 
   useEffect(() => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement
+    if (tabActive) {
+      root.setAttribute('data-margo-feed-shorts-active', '1')
+    } else {
+      root.removeAttribute('data-margo-feed-shorts-active')
+    }
+    return () => root.removeAttribute('data-margo-feed-shorts-active')
+  }, [tabActive])
+
+  useEffect(() => {
     tabActiveRef.current = tabActive
     if (!tabActive) {
       flushShortsWatch(activeClipRef.current, 'leave')
@@ -510,10 +549,10 @@ export function FeedShortsPager({
       syncFrameMetrics()
       const root = scrollerRef.current
       if (root) {
-        const idx = findSettledSlideIndex(root)
+        const stride = layoutRef.current?.slideStridePx ?? 0
+        const idx = findSettledSlideIndex(root, stride)
         settledIndexRef.current = idx
         setSettledIndex(idx)
-        lastAutoIndexRef.current = -1
       }
     }
   }, [flushShortsWatch, syncFrameMetrics, tabActive])
@@ -561,7 +600,6 @@ export function FeedShortsPager({
     if (!clip) return
     const dwellTimer = window.setTimeout(() => {
       recordShortsSeenOnDevice(clip.songId, artistKeyForSeen(clip))
-      setSeenRevision((v) => v + 1)
     }, SHORTS_SEEN_DWELL_MS)
     return () => window.clearTimeout(dwellTimer)
   }, [displayClips, settledIndex, tabActive])
@@ -892,6 +930,7 @@ export function FeedShortsPager({
             onToggleMute={toggleMutePref}
             onCenterPlay={handleCenterPlay}
             onSignup={onRequireSignIn}
+            lyricAnimate={isSettled && tabActive && !reduceMotion}
           />
         )
       })}
