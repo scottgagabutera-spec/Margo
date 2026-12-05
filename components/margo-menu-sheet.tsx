@@ -179,6 +179,8 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     presentation === 'popover' && props.variant === 'menu' && props.popoverCompact
       ? 'margo-menu-sheet-root--popover-compact'
       : '',
+    isConfirm && props.primaryTone === 'brand' ? 'margo-menu-sheet-root--confirm-brand' : '',
+    isConfirm && props.primaryTone !== 'brand' ? 'margo-menu-sheet-root--confirm-destructive' : '',
   ].filter(Boolean).join(' ')
 
   const panelStyle =

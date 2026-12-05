@@ -8,9 +8,15 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import { toast } from 'sonner'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { SpeakerIcon } from '@/components/speaker-icon'
+import { MargoSongLine } from '@/components/margo-song-line'
+import { toast } from 'sonner'
+import {
+  promoteErrorToast,
+  promotePublishSuccessToast,
+  promoteStatusToast,
+} from '@/lib/promote/promote-ui-toast'
 import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import { MomentExportCustomizeBar } from '@/components/moment-export-customize-bar'
 import { PromoteQueuePreviewFrame } from '@/components/promote/promote-queue-preview-frame'
@@ -62,6 +68,8 @@ interface PromoteQueueCardProps {
   onUpdated: (options?: PromoteQueueUpdateOptions) => void | Promise<void>
   onPublishAbortRegister?: (abort: () => void) => () => void
   scrollActive?: boolean
+  activePreviewCardId?: string | null
+  onPreviewExclusive?: (queueId: string | null) => void
   onVisibilityReport?: (queueId: string, ratio: number) => void
 }
 
@@ -74,12 +82,13 @@ export function PromoteQueueCard({
   onUpdated,
   onPublishAbortRegister,
   scrollActive = false,
+  activePreviewCardId = null,
+  onPreviewExclusive,
   onVisibilityReport,
 }: PromoteQueueCardProps) {
   const [busy, setBusy] = useState<string | null>(null)
-  const toastIdRef = useRef<string | number | null>(null)
+  const statusToastRef = useRef<string | number | null>(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
-  const [publishResult, setPublishResult] = useState<{ videoUrl: string; videoId: string } | null>(null)
   const [localStatus, setLocalStatus] = useState(item.status)
   const [themeId, setThemeId] = useState<StageCardThemeId>(
     asStageTheme(item.overrideThemeId ?? item.defaultThemeId),
@@ -128,31 +137,21 @@ export function PromoteQueueCard({
     )
     setPlatformRows([])
     setConfirmPublish(false)
-    if (toastIdRef.current != null) {
-      toast.dismiss(toastIdRef.current)
-      toastIdRef.current = null
+    if (statusToastRef.current != null) {
+      toast.dismiss(statusToastRef.current)
+      statusToastRef.current = null
     }
-    setPublishResult(null)
     setLocalStatus(item.status)
   }, [item.id])
 
   useEffect(() => {
     if (publishInFlightRef.current) return
-    if (publishResult && item.status !== 'published') return
     setLocalStatus((prev) => {
       if (prev === 'approved' && item.status === 'pending_review') return prev
-      if (prev === 'published' && item.status !== 'published') return prev
+      if (prev === 'publishing' && item.status === 'approved') return prev
       return item.status
     })
-  }, [item.status, publishResult])
-
-  useEffect(() => {
-    if (item.status !== 'published' && item.status !== 'partial') return
-    const published = item.targets.find((t) => t.status === 'published' && t.externalPostUrl && t.externalPostId)
-    if (published?.externalPostUrl && published.externalPostId) {
-      setPublishResult({ videoUrl: published.externalPostUrl, videoId: published.externalPostId })
-    }
-  }, [item.status, item.targets])
+  }, [item.status])
 
   const buildPreviewRow = useCallback((
     prefs: { themeId: StageCardThemeId; atmosphereId: AtmosphereId; shapeId: MomentShapeId },
@@ -210,14 +209,16 @@ export function PromoteQueueCard({
   }, [item.profileId, item.songTitle, item.artistName, resolvedSongId])
 
   const pushToast = useCallback((message: string) => {
-    if (toastIdRef.current != null) toast.dismiss(toastIdRef.current)
-    toastIdRef.current = toast.message(message)
+    if (statusToastRef.current != null) toast.dismiss(statusToastRef.current)
+    statusToastRef.current = promoteStatusToast(message)
   }, [])
 
   const pushErrorToast = useCallback((message: string) => {
-    if (toastIdRef.current != null) toast.dismiss(toastIdRef.current)
-    toastIdRef.current = null
-    toast.error(message)
+    if (statusToastRef.current != null) {
+      toast.dismiss(statusToastRef.current)
+      statusToastRef.current = null
+    }
+    promoteErrorToast(message)
   }, [])
 
   const startPreviewPlayback = useCallback(() => {
@@ -256,21 +257,30 @@ export function PromoteQueueCard({
       return
     }
     const s = getAudioEngineState()
+    const sameCard = activePreviewCardId === item.id
     const same =
-      s.mode === 'snippet'
+      sameCard
+      && s.mode === 'snippet'
       && s.songId === playbackSongId
       && s.snippet?.startSec === resolvedStart
     if (same && s.playing) {
       toggleMute()
       return
     }
+    if (activePreviewCardId !== item.id) {
+      stop()
+    }
+    onPreviewExclusive?.(item.id)
     startPreviewPlayback()
   }, [
     canPlayInline,
     audioReady,
+    activePreviewCardId,
+    item.id,
     playbackSongId,
     resolvedStart,
     pushErrorToast,
+    onPreviewExclusive,
     startPreviewPlayback,
   ])
 
@@ -292,12 +302,13 @@ export function PromoteQueueCard({
   }, [item.id, onVisibilityReport])
 
   useEffect(() => {
-    if (scrollActive) return
+    if (scrollActive || activePreviewCardId !== item.id) return
     const s = getAudioEngineState()
     if (s.mode === 'snippet' && s.songId === playbackSongId && s.playing) {
       stop()
+      onPreviewExclusive?.(null)
     }
-  }, [scrollActive, playbackSongId])
+  }, [scrollActive, activePreviewCardId, item.id, playbackSongId, onPreviewExclusive])
 
   const saveOverrides = useCallback(async () => {
     const prefs = prefsRef.current
@@ -330,9 +341,9 @@ export function PromoteQueueCard({
 
   useEffect(() => {
     if (!busy) {
-      if (toastIdRef.current != null) {
-        toast.dismiss(toastIdRef.current)
-        toastIdRef.current = null
+      if (statusToastRef.current != null) {
+        toast.dismiss(statusToastRef.current)
+        statusToastRef.current = null
       }
       return
     }
@@ -387,7 +398,7 @@ export function PromoteQueueCard({
       if (!gate.ok) throw new Error(gate.message)
 
       setBusy('Creating Moment…')
-      const result = await publishQueueMomentVideo(
+      await publishQueueMomentVideo(
         item.id,
         moment,
         (msg) => {
@@ -397,10 +408,8 @@ export function PromoteQueueCard({
         ac.signal,
         { youtubePrivacy, tiktokPrivacy },
       )
-      setPublishResult(result)
-      setLocalStatus('published')
       setBusy(null)
-      toast.success('Published')
+      promotePublishSuccessToast()
       await onUpdated({ silent: true })
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
@@ -433,6 +442,7 @@ export function PromoteQueueCard({
       })
       if (!res.ok) throw new Error('Approve failed')
       setLocalStatus('approved')
+      promoteStatusToast('Approved — you can still change color or effect.')
       actionLockRef.current = false
       setBusy(null)
       await onUpdated({ silent: true })
@@ -496,7 +506,7 @@ export function PromoteQueueCard({
   }
 
   const publishedTargets = item.targets.filter((t) => t.status === 'published' && t.externalPostUrl)
-  const status = publishResult ? 'published' : localStatus
+  const status = localStatus
   const isPublished = status === 'published' || status === 'partial'
   const canCustomizeVisuals = (status === 'pending_review' || status === 'approved') && !busy
   const showPlatformPicker = !isPublished && status !== 'rejected' && status !== 'failed'
@@ -565,18 +575,9 @@ export function PromoteQueueCard({
           </MargoCtaButton>
         )}
       </div>
-      <p style={{
-        fontFamily: font,
-        fontSize: TYPE.secondary,
-        fontWeight: 600,
-        color: 'var(--text)',
-        margin: '0 0 10px',
-      }}>
-        {item.songTitle}
-        {item.artistName ? (
-          <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {item.artistName}</span>
-        ) : null}
-      </p>
+      <div style={{ margin: '0 0 10px' }}>
+        <MargoSongLine title={item.songTitle} artist={item.artistName} layout="inline" />
+      </div>
 
       <div style={{ position: 'relative', width: 'fit-content', margin: '0 auto' }}>
         <PromoteQueuePreviewFrame shapeId={shapeId}>
@@ -731,39 +732,53 @@ export function PromoteQueueCard({
           </div>
         )}
 
-        {!isPublished ? (
-          <div style={{
-            display: 'flex',
-            gap: 10,
-            alignItems: 'center',
-            minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
-          }}>
-            <button
-              type="button"
-              onClick={() => {
-                if (actionsLocked) return
-                if (canApprove) void approve()
-                else if (canPublish) requestPublish()
-              }}
-              disabled={
-                actionsLocked
-                || !canPublishToSelection
-                || (!canApprove && !canPublish)
-              }
-              style={{ ...primaryBtn, flex: 1, opacity: !canApprove && !canPublish ? 0.45 : 1 }}
-            >
-              {primaryLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (!actionsLocked) void reject() }}
-              disabled={actionsLocked}
-              style={ghostBtn}
-            >
-              {busy === 'Rejecting…' ? 'Rejecting…' : 'Reject'}
-            </button>
-          </div>
-        ) : null}
+        <div style={{
+          display: 'flex',
+          gap: 10,
+          alignItems: 'center',
+          minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
+        }}>
+          {isPublished ? (
+            <span style={{
+              flex: 1,
+              textAlign: 'center',
+              fontFamily: font,
+              fontSize: TYPE.label,
+              letterSpacing: '1.2px',
+              textTransform: 'uppercase',
+              color: 'var(--gold)',
+            }}>
+              Published
+            </span>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (actionsLocked) return
+                  if (canApprove) void approve()
+                  else if (canPublish) requestPublish()
+                }}
+                disabled={
+                  actionsLocked
+                  || !canPublishToSelection
+                  || (!canApprove && !canPublish)
+                }
+                style={{ ...primaryBtn, flex: 1, opacity: !canApprove && !canPublish ? 0.45 : 1 }}
+              >
+                {primaryLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => { if (!actionsLocked) void reject() }}
+                disabled={actionsLocked}
+                style={ghostBtn}
+              >
+                {busy === 'Rejecting…' ? 'Rejecting…' : 'Reject'}
+              </button>
+            </>
+          )}
+        </div>
 
       <MargoMenuSheet
         variant="confirm"
@@ -773,22 +788,11 @@ export function PromoteQueueCard({
         message="This sends your Moment to the platforms you selected. You cannot undo this from Margo."
         primaryLabel="Confirm publish"
         secondaryLabel="Not now"
+        primaryTone="brand"
         onPrimary={() => { void runPublish() }}
         primaryBusy={!!busy}
         zIndex={340}
       />
-
-        {canCustomizeVisuals && status === 'approved' && !confirmPublish && !isPublished && !isPublishing ? (
-          <p style={{
-            fontFamily: font,
-            fontSize: TYPE.secondary,
-            color: 'var(--text-muted)',
-            margin: 0,
-            lineHeight: 1.4,
-          }}>
-            Approved. You can still change color or effect above before publishing.
-          </p>
-        ) : null}
       </div>
     </div>
   )

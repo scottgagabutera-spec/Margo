@@ -16,8 +16,11 @@ import {
   writePromoteQueueSessionCache,
 } from '@/lib/promote/promote-queue-session-cache'
 import type { PromoteQueueRow } from '@/lib/promote/types'
-import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
 import { PromoteInlineStatus, PromotePageFrame } from '@/components/promote/promote-page-shell'
+import { PromoteQueueSkeleton } from '@/components/promote/promote-queue-skeleton'
+import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
+import { resolveExportMediaFetchUrl } from '@/lib/moment-export/video/resolve-export-media-url'
+import { warmUrl } from '@/lib/audio-engine'
 
 const font = UI_FONT
 const supabase = createClient()
@@ -43,7 +46,8 @@ function StudioPromotePageInner() {
   const isActiveArtist = identity?.isArtist && identity.artistStatus === 'active'
   const hasQueueSnapshot = items.length > 0
   const visibilityRatios = useRef(new Map<string, number>())
-  const [autoplayCardId, setAutoplayCardId] = useState<string | null>(null)
+  const [visibleCardId, setVisibleCardId] = useState<string | null>(null)
+  const [activePreviewCardId, setActivePreviewCardId] = useState<string | null>(null)
 
   const reportCardVisibility = useCallback((id: string, ratio: number) => {
     visibilityRatios.current.set(id, ratio)
@@ -55,8 +59,22 @@ function StudioPromotePageInner() {
         bestId = cid
       }
     }
-    setAutoplayCardId((prev) => (prev === bestId ? prev : bestId))
+    setVisibleCardId((prev) => (prev === bestId ? prev : bestId))
   }, [])
+
+  useEffect(() => {
+    if (!visibleCardId) return
+    const item = items.find((i) => i.id === visibleCardId)
+    if (!item) return
+    const audio = item.sourcePostId
+      ? audioByPost[item.sourcePostId]
+      : audioByPost[item.id]
+    const start = audio?.snippetStart
+    const raw = audio?.audioUrl
+    if (!raw || start == null) return
+    const fetchUrl = resolveExportMediaFetchUrl(raw)
+    warmUrl(fetchUrl, Math.max(0, start))
+  }, [visibleCardId, items, audioByPost])
 
   const registerPublishAbort = useCallback((abort: () => void) => {
     publishAbortHandlers.current.add(abort)
@@ -241,7 +259,7 @@ function StudioPromotePageInner() {
   if (identityLoading && !hasQueueSnapshot) {
     return (
       <PromotePageFrame>
-        <PromoteInlineStatus message="Loading promotion queue…" />
+        <PromoteQueueSkeleton />
       </PromotePageFrame>
     )
   }
@@ -259,7 +277,7 @@ function StudioPromotePageInner() {
   if (bootstrapping && !hasQueueSnapshot) {
     return (
       <PromotePageFrame>
-        <PromoteInlineStatus message="Loading promotion queue…" />
+        <PromoteQueueSkeleton />
       </PromotePageFrame>
     )
   }
@@ -306,7 +324,9 @@ function StudioPromotePageInner() {
                 snippetEnd={audio?.snippetEnd ?? item.snippetEndSec}
                 onUpdated={(options) => void loadQueue(options)}
                 onPublishAbortRegister={registerPublishAbort}
-                scrollActive={autoplayCardId === item.id}
+                scrollActive={visibleCardId === item.id}
+                activePreviewCardId={activePreviewCardId}
+                onPreviewExclusive={setActivePreviewCardId}
                 onVisibilityReport={reportCardVisibility}
               />
             )

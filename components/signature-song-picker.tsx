@@ -14,6 +14,7 @@ import { matchLyricWindowFromLines } from '@/lib/lyric-match'
 import { buildCatalogLyricUnits } from '@/lib/catalog-lyric-unit'
 import { useIsBuffering, useIsPlaying } from '@/hooks/useAudioEngine'
 import { ComposeLinePicker } from '@/components/compose-line-picker'
+import { MargoSongLine } from '@/components/margo-song-line'
 import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
 import type { ComposeLyricLine } from '@/components/compose-line-picker'
 
@@ -103,6 +104,7 @@ export function SignatureSongPicker({
   const [lines, setLines] = useState<ComposeLyricLine[]>([])
   const [linesLoading, setLinesLoading] = useState(false)
   const genRef = useRef(0)
+  const searchAnchorRef = useRef<HTMLDivElement>(null)
   const pickerOpen = linePickerOpen !== undefined
     ? linePickerOpen
     : !!(catalogSongId && !(currentLyric || '').trim())
@@ -254,13 +256,15 @@ export function SignatureSongPicker({
 
   return (
     <div>
-      <MargoSearchInput
-        value={query}
-        onChange={setQuery}
-        hintText={MARGO_SEARCH_HINT_CATALOG}
-        ariaLabel="Search songs"
-        loading={loading}
-      />
+      <div ref={searchAnchorRef}>
+        <MargoSearchInput
+          value={query}
+          onChange={setQuery}
+          hintText={MARGO_SEARCH_HINT_CATALOG}
+          ariaLabel="Search songs"
+          loading={loading}
+        />
+      </div>
       <ComposeSearchDropdown
         open={showResults && query.trim().length >= 2}
         loading={loading}
@@ -268,7 +272,8 @@ export function SignatureSongPicker({
         highlightQuery={query}
         onSelect={selectSearchHit}
         onClose={() => setShowResults(false)}
-        variant="compose"
+        variant="panel"
+        anchorRef={searchAnchorRef}
       />
 
       {selectedLabel ? (
@@ -319,21 +324,19 @@ export function SignatureSongPicker({
                 WebkitTapHighlightColor: 'transparent',
               }}
             >
-              {selectedLabel}
+              <MargoSongLine
+                title={selected?.title || songTitle}
+                artist={selected?.artist || artistName}
+                layout="inline"
+              />
             </button>
           ) : (
-            <span style={{
-              flex: 1,
-              minWidth: 0,
-              fontFamily: font,
-              fontSize: TYPE.secondary,
-              color: 'var(--text)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {selectedLabel}
-            </span>
+            <MargoSongLine
+              title={selected?.title || songTitle}
+              artist={selected?.artist || artistName}
+              layout="inline"
+              style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}
+            />
           )}
           <button
             type="button"

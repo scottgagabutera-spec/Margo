@@ -501,6 +501,7 @@ function EditProfilePageInner() {
             message="Unsaved edits on this page will be lost."
             primaryLabel="Discard"
             secondaryLabel="Keep editing"
+            primaryTone="destructive"
             onPrimary={() => {
               setDiscardConfirmOpen(false)
               leaveEditProfile()

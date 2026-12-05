@@ -13,6 +13,10 @@ import {
   runArtistSearch,
   type ArtistSearchResult,
 } from '@/lib/catalog-artist/search-client'
+import { createClient } from '@/lib/supabase/client'
+import { fetchUnifiedSongSearchHits } from '@/lib/song-search/unified-song-search'
+
+const favoritesSupabase = createClient()
 
 export type ProfileFavoritesSearchKind = 'artists' | 'songs' | 'albums'
 
@@ -76,11 +80,8 @@ export function useProfileFavoritesSearch(kind: ProfileFavoritesSearchKind, acti
     }
     const t = window.setTimeout(() => {
       setSearching(true)
-      void fetch(`/api/songs/search?q=${encodeURIComponent(q)}&limit=${RESULT_LIMIT}`)
-        .then((r) => (r.ok ? r.json() : { hits: [] }))
-        .then((data: { hits?: ComposeSearchHit[] }) => {
-          setSongResults((data.hits || []).slice(0, RESULT_LIMIT))
-        })
+      void fetchUnifiedSongSearchHits(favoritesSupabase, q, RESULT_LIMIT)
+        .then((hits) => setSongResults(hits.slice(0, RESULT_LIMIT)))
         .catch(() => setSongResults([]))
         .finally(() => setSearching(false))
     }, DEBOUNCE_MS)

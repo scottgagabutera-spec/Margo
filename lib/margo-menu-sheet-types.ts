@@ -27,6 +27,8 @@ export type MargoMenuSheetConfirmProps = {
   secondaryLabel?: string
   onPrimary: () => void
   primaryBusy?: boolean
+  /** Gold brand primary (publish). Default destructive (delete). */
+  primaryTone?: 'brand' | 'destructive'
   zIndex?: number
   returnFocusRef?: React.RefObject<HTMLElement | null>
   children?: ReactNode

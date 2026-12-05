@@ -35,10 +35,11 @@ export function StudioCoverMenuOverlay({
         zIndex: 6,
         borderRadius: 16,
         overflow: 'hidden',
-        background: 'rgba(7, 6, 10, 0.88)',
+        background: 'rgba(7, 6, 10, 0.9)',
         backdropFilter: 'blur(10px)',
         display: 'flex',
         flexDirection: 'column',
+        minHeight: 0,
       }}
       onClick={onClose}
     >
@@ -87,13 +88,14 @@ function rowStyle(tone?: 'destructive' | 'default', disabled?: boolean): CSSProp
     fontFamily: font,
     fontSize: TYPE.secondary,
     fontWeight: 600,
-    color: tone === 'destructive' ? 'var(--text-secondary)' : 'var(--text)',
+    color: tone === 'destructive' ? 'var(--destructive)' : 'var(--text)',
     background: 'transparent',
     border: 'none',
-    padding: '11px 14px',
+    padding: '8px 12px',
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.45 : 1,
-    minHeight: 'var(--margo-touch-min)',
+    minHeight: 40,
+    lineHeight: 1.25,
   }
 }
 
@@ -105,7 +107,7 @@ function MenuRows({
   onClose: () => void
 }) {
   return (
-    <div style={{ flex: 1, overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+    <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }} onClick={(e) => e.stopPropagation()}>
       {rows.map((row) => (
         <div key={row.id}>
           {row.separatorBefore ? (

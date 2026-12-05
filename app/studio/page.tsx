@@ -16,6 +16,7 @@ import { MoreIcon } from '@/components/icons'
 import { LoadingRing } from '@/components/loading-ring'
 import { shareSong } from '@/lib/song-share'
 import { UI_FONT } from '@/lib/fonts'
+import { MargoSongLine } from '@/components/margo-song-line'
 import { DEPTH_PAGE, depthPageShell, depthPageTitle, depthSectionTitle } from '@/lib/depth-page-brand'
 
 const supabase = createClient()
@@ -114,6 +115,13 @@ export default function StudioPage() {
   const longPressFired = useRef(false)
 
   const userId = user?.id ?? null
+
+  useEffect(() => {
+    if (!overflowSong) return
+    const onScroll = () => setOverflowSong(null)
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => window.removeEventListener('scroll', onScroll, { capture: true })
+  }, [overflowSong])
 
   const loadSongs = useCallback(async () => {
     if (!userId) {
@@ -528,11 +536,14 @@ export default function StudioPage() {
       border: '1px solid var(--border)',
       background: 'var(--surface)',
       display: 'flex',
-      flexWrap: 'wrap',
+      flexWrap: 'nowrap',
       alignItems: 'center',
-      gap: '8px',
+      gap: '6px',
+      overflowX: 'auto',
+      WebkitOverflowScrolling: 'touch',
+      paddingBottom: '2px',
     }}>
-      <span style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text)', fontWeight: 600, marginRight: '4px' }}>
+      <span style={{ fontFamily: font, fontSize: '0.72rem', color: 'var(--text)', fontWeight: 600, flexShrink: 0 }}>
         {selectedCount} selected
       </span>
       <button
@@ -564,9 +575,10 @@ export default function StudioPage() {
         className="margo-btn margo-btn--secondary"
         disabled={actionBusy}
         onClick={exitSelectMode}
-        style={{ marginLeft: 'auto' }}
+        style={{ marginLeft: 'auto', flexShrink: 0, minWidth: '44px' }}
+        aria-label="Exit select mode"
       >
-        Cancel
+        ✕
       </button>
     </div>
   ) : null
@@ -747,14 +759,12 @@ export default function StudioPage() {
                       </span>
                     )}
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px' }}>
-                      <p style={{
-                        fontFamily: font, fontSize: '0.9rem', fontWeight: 600, color: 'var(--text)',
-                        marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis',
-                        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const,
-                        lineHeight: 1.25,
-                      }}>
-                        {song.title}
-                      </p>
+                      <MargoSongLine
+                        title={song.title}
+                        artist={song.artist_display_name}
+                        layout="stack"
+                        style={{ marginBottom: '4px' }}
+                      />
                       <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-2)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                         {stat ? `${stat.plays} plays · ${stat.resonate_count} resonates` : '—'}
                       </p>
