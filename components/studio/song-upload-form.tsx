@@ -12,10 +12,15 @@ import {
 import { GeneratePromotionBlock } from '@/components/studio/generate-promotion-block'
 import { putCatalogFileWithRetry } from '@/lib/r2/client-catalog-upload'
 import { uploadCatalogFileResilient, CATALOG_AUDIO_MAX_BYTES } from '@/lib/studio/chunked-catalog-upload'
+import {
+  DEPTH_PAGE,
+  depthFieldLabel,
+  depthInput,
+  depthSectionTitle,
+} from '@/lib/depth-page-brand'
 
 const supabase = createClient()
-
-const font = 'var(--font-lora), serif'
+const font = DEPTH_PAGE.fontUi
 
 interface SongUploadFormProps {
   artistDisplayName: string
@@ -44,18 +49,13 @@ type Stage =
   | 'done'
   | 'error'
 
-const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '12px 14px',
-  background: 'var(--surface-2)', border: '1px solid var(--border)',
-  borderRadius: '10px', color: 'var(--text)',
-  fontFamily: font, fontSize: '1rem',
-  outline: 'none', boxSizing: 'border-box', minHeight: '44px',
-}
+const inputStyle: React.CSSProperties = { ...depthInput, minHeight: 44 }
 
-const labelStyle: React.CSSProperties = {
-  display: 'block', fontFamily: font,
-  fontSize: '0.75rem', color: 'var(--text-muted)',
-  textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: '6px',
+const labelStyle: React.CSSProperties = depthFieldLabel
+
+const sectionTitleStyle: React.CSSProperties = {
+  ...depthSectionTitle,
+  marginTop: DEPTH_PAGE.sectionGap,
 }
 
 function ChevronIcon({ open }: { open: boolean }) {
@@ -726,17 +726,17 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
   return (
     <div style={{
       background: 'var(--surface)', border: '1px solid var(--border)',
-      borderRadius: '16px', padding: '24px',
+      borderRadius: DEPTH_PAGE.radiusCard, padding: DEPTH_PAGE.padX,
     }}>
-      <h3 style={{ fontFamily: font, fontSize: '1.15rem', color: 'var(--text)', marginBottom: '20px', fontWeight: 600 }}>
-        {isEdit ? 'Edit Song' : 'Upload a Song'}
+      <h3 style={{ ...sectionTitleStyle, marginTop: 0 }}>
+        {isEdit ? 'Edit song' : 'Upload a song'}
       </h3>
 
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'minmax(180px, 260px) 1fr',
-        gap: '24px',
-        marginBottom: '20px',
+        gap: DEPTH_PAGE.padX,
+        marginBottom: DEPTH_PAGE.sectionGap,
       }}
       className="studio-poster-grid"
       >

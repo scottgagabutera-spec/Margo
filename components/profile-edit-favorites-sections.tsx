@@ -157,14 +157,16 @@ function SectionSearch({
           compact
           className="margo-search margo-search--profile-favorites"
         />
-        <button
-          type="button"
-          className="margo-profile-favorites-inline-search__close"
-          aria-label="Clear search and close"
-          onClick={close}
-        >
-          <CloseIcon size={14} color="var(--text-secondary)" />
-        </button>
+        {(active || search.query.length > 0) ? (
+          <button
+            type="button"
+            className="margo-profile-favorites-inline-search__close"
+            aria-label="Clear search and close"
+            onClick={close}
+          >
+            <CloseIcon size={14} color="var(--text-secondary)" />
+          </button>
+        ) : null}
       </div>
       <ProfileFavoritesSearchResults
         kind={kind}

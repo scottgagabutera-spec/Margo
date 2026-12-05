@@ -139,3 +139,17 @@ Single shared component for post and profile reports (replace legacy `MargoRepor
 Under bio, above stats (`margo-profile-block--links`): **24px** icons, **16px** gap, **36px** tap target, left-aligned with **16px** page padding. Order: Spotify → Apple Music → YouTube → Instagram → TikTok → X → remaining. Show up to **5** icons, then **+N** chip opening the same popover menu (icon + name rows). Header keeps back + ⋯ only — **no** social icons in the header. Tabs offset estimate adds **36px** when `hasProfileLinksRow` is set.
 
 CSS class: `margo-profile-surface-section-title`. Canonical constants: `PROFILE_BRAND.sectionTitle` in `lib/profile-surface-tokens.ts`.
+
+## Depth pages (Settings, Edit profile, Studio, upload)
+
+Shared tokens: `lib/depth-page-brand.ts` (same **20/16/14/13/11** scale, **16px** horizontal pad, **12px** card radius, **12px** section gap).
+
+| Property | Value |
+|----------|--------|
+| Section titles | Sora **14px** semibold — sentence case, not uppercase |
+| Field labels | Geist **11px** muted — sentence case |
+| Inputs | **13px**, **12px** radius, **40px** min height (artist links **36px** compact) |
+| Groups | `depthRowGroup` — bordered **12px** radius, tight vertical padding (no 24px card slabs) |
+| Confirms | `MargoMenuSheet` `variant="confirm"` (discard, delete) |
+
+Promote queue candidates expire after **4 hours** (`PROMOTE_CANDIDATE_EXPIRY_MS` in `lib/promote/types.ts`).

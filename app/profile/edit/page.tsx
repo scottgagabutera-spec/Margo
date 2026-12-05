@@ -1,6 +1,15 @@
 'use client'
-import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef, useMemo, type CSSProperties } from 'react'
 import { MargoActionSheet } from '@/components/margo-action-sheet'
+import { MargoMenuSheet } from '@/components/margo-menu-sheet'
+import {
+  DEPTH_PAGE,
+  depthArtistLinkInput,
+  depthFieldLabel,
+  depthInput,
+  depthPageShell,
+  depthPageTitle,
+} from '@/lib/depth-page-brand'
 import { useRouter } from 'next/navigation'
 import { useIdentity } from '@/hooks/useIdentity'
 import { useAuthGate } from '@/components/supabase-auth-provider'
@@ -35,17 +44,8 @@ import type { ProfileFavoriteSong } from '@/lib/profile/load-favorite-songs'
 const font = UI_FONT
 const lyricFont = LYRIC_FONT
 
-const inputStyle: React.CSSProperties = {
-  width: '100%', height: '44px', padding: '0 14px',
-  background: 'var(--gold-faint)', border: '1px solid var(--border)',
-  borderRadius: '12px', color: 'var(--text)', fontFamily: font,
-  fontSize: TYPE.body, outline: 'none', boxSizing: 'border-box',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'block', fontFamily: font, fontSize: TYPE.label, color: 'var(--text-muted)',
-  textTransform: 'uppercase', letterSpacing: '0.16em', marginBottom: '8px', fontWeight: 700,
-}
+const inputStyle: CSSProperties = depthInput
+const labelStyle: CSSProperties = depthFieldLabel
 
 function EditProfilePageInner() {
   const router = useRouter()
@@ -430,8 +430,8 @@ function EditProfilePageInner() {
 
   return (
     <main style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      <div style={{ paddingTop: 'calc(var(--nav-height, 72px) + 8px)', paddingBottom: 'var(--margo-page-padding-bottom)', paddingLeft: '20px', paddingRight: '20px' }}>
-        <div style={{ maxWidth: '560px', margin: '0 auto' }}>
+      <div style={{ ...depthPageShell, paddingTop: 'calc(var(--nav-height, 72px) + 12px)' }}>
+        <div style={{ maxWidth: DEPTH_PAGE.maxWidth, margin: '0 auto' }}>
           <div style={{
             display: 'flex',
             alignItems: 'center',
@@ -454,10 +454,8 @@ function EditProfilePageInner() {
                 border: 'none',
                 cursor: 'pointer',
                 fontFamily: font,
-                fontSize: TYPE.label,
-                fontWeight: 700,
-                letterSpacing: '0.16em',
-                textTransform: 'uppercase',
+                fontSize: DEPTH_PAGE.type.btn,
+                fontWeight: 500,
                 color: 'var(--text-muted)',
                 flexShrink: 0,
               }}
@@ -466,15 +464,10 @@ function EditProfilePageInner() {
               Close
             </button>
             <h1 style={{
-              fontFamily: font,
-              fontSize: TYPE.label,
-              fontWeight: 700,
-              letterSpacing: '0.16em',
-              textTransform: 'uppercase',
-              color: 'var(--text-muted)',
-              margin: 0,
+              ...depthPageTitle,
               flex: 1,
               textAlign: 'center',
+              marginBottom: 0,
             }}>
               Edit profile
             </h1>
@@ -489,10 +482,8 @@ function EditProfilePageInner() {
                 border: 'none',
                 cursor: saving || usernameBlocksSave ? 'not-allowed' : 'pointer',
                 fontFamily: font,
-                fontSize: TYPE.label,
-                fontWeight: 700,
-                letterSpacing: '0.16em',
-                textTransform: 'uppercase',
+                fontSize: DEPTH_PAGE.type.btn,
+                fontWeight: 600,
                 color: 'var(--gold)',
                 opacity: saving || usernameBlocksSave ? 0.45 : 1,
                 flexShrink: 0,
@@ -502,76 +493,22 @@ function EditProfilePageInner() {
             </button>
           </div>
 
-          {discardConfirmOpen ? (
-            <div
-              role="dialog"
-              aria-labelledby="edit-discard-title"
-              style={{
-                marginBottom: 12,
-                padding: '12px 14px',
-                borderRadius: 12,
-                border: '1px solid var(--border)',
-                background: 'var(--surface)',
-              }}
-            >
-              <p
-                id="edit-discard-title"
-                style={{
-                  fontFamily: font,
-                  fontSize: TYPE.secondary,
-                  color: 'var(--text)',
-                  margin: '0 0 10px',
-                }}
-              >
-                Discard changes?
-              </p>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => setDiscardConfirmOpen(false)}
-                  style={{
-                    fontFamily: font,
-                    fontSize: TYPE.label,
-                    fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    border: '1px solid var(--border)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Keep editing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDiscardConfirmOpen(false)
-                    leaveEditProfile()
-                  }}
-                  style={{
-                    fontFamily: font,
-                    fontSize: TYPE.label,
-                    fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: 'var(--gold-faint)',
-                    color: 'var(--gold)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Discard
-                </button>
-              </div>
-            </div>
-          ) : null}
+          <MargoMenuSheet
+            variant="confirm"
+            open={discardConfirmOpen}
+            onOpenChange={setDiscardConfirmOpen}
+            title="Discard changes?"
+            message="Unsaved edits on this page will be lost."
+            primaryLabel="Discard"
+            secondaryLabel="Keep editing"
+            onPrimary={() => {
+              setDiscardConfirmOpen(false)
+              leaveEditProfile()
+            }}
+            zIndex={320}
+          />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: DEPTH_PAGE.sectionGap }}>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <AvatarUpload
                 currentAvatarUrl={avatarUrl ?? identity.avatarUrl ?? null}
@@ -658,7 +595,7 @@ function EditProfilePageInner() {
                   type="text"
                   value={artistLinkDraft[field.key] || ''}
                   onChange={(e) => setArtistLinkDraft((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  style={inputStyle}
+                  style={depthArtistLinkInput}
                   autoComplete="off"
                 />
               </div>

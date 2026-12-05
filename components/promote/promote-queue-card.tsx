@@ -12,7 +12,7 @@ import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { MomentExportCustomizeBar } from '@/components/moment-export-customize-bar'
 import { MomentExportPreviewFrame } from '@/components/moment-export-preview-frame'
 import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
-import { playSnippet, toggleMute } from '@/lib/audio-engine'
+import { getAudioEngineState, playSnippet, toggleMute } from '@/lib/audio-engine'
 import { useAudioEngine } from '@/hooks/useAudioEngine'
 import { validatePromoteMomentAudio } from '@/lib/promote/moment-audio-ready'
 import { useSnippetPlaybackUi } from '@/hooks/useAudioEngine'
@@ -38,9 +38,9 @@ import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 
 const font = UI_FONT
 const lyricFont = LYRIC_FONT
-/** Reserved space so Approve/Publish loading does not shift the preview. */
-const PROMOTE_CARD_STATUS_MIN_HEIGHT_PX = 148
-const PROMOTE_CARD_APPROVED_HINT_MIN_HEIGHT_PX = 52
+/** Reserved footer column — platform skeleton + status + single action slot. */
+const PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX = 380
+const PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX = 52
 
 function asStageTheme(id: string | null | undefined): StageCardThemeId {
   if (id === 'blush' || id === 'sage' || id === 'dusk' || id === 'gold') return id
@@ -193,13 +193,14 @@ export function PromoteQueueCard({
 
   const startPreviewPlayback = useCallback(() => {
     if (!canPlayInline || !audioUrl || resolvedStart == null || resolvedEnd == null) return
+    if (getAudioEngineState().muted) toggleMute()
     void playSnippet({
       songId: playbackSongId,
       audioUrl,
       title: item.songTitle,
       artist: item.artistName,
       artwork: item.artworkUrl,
-      lineIndex: resolvedStart,
+      lineIndex: 0,
       lineText: item.lyricText,
       startSec: resolvedStart,
       endSec: resolvedEnd,
@@ -556,257 +557,276 @@ export function PromoteQueueCard({
         />
       )}
 
-      {canEdit && (
-        <div style={{ marginBottom: '12px' }}>
-          <p style={{
-            fontFamily: font,
-            fontSize: TYPE.label,
-            fontWeight: 600,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            color: 'var(--text-muted)',
-            margin: '0 0 8px',
-          }}>
-            Platforms
-          </p>
-          <PromoteQueuePlatformPicker
-            queueId={item.id}
-            shapeId={shapeId}
-            disabled={!!busy}
-            selected={selectedPlatforms}
-            onSelectedChange={setSelectedPlatforms}
-            onPlatformsLoaded={handlePlatformsLoaded}
-          />
-          {!canPublishToSelection && (
+      <div
+        style={{
+          marginTop: 12,
+          minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+        }}
+      >
+        {canEdit && (
+          <div>
+            <p style={{
+              fontFamily: 'var(--font-sora), sans-serif',
+              fontSize: TYPE.body,
+              fontWeight: 600,
+              color: 'var(--text)',
+              margin: '0 0 8px',
+            }}>
+              Platforms
+            </p>
+            <PromoteQueuePlatformPicker
+              queueId={item.id}
+              shapeId={shapeId}
+              disabled={!!busy}
+              selected={selectedPlatforms}
+              onSelectedChange={setSelectedPlatforms}
+              onPlatformsLoaded={handlePlatformsLoaded}
+            />
             <p style={{
               fontFamily: font,
               fontSize: TYPE.secondary,
               color: 'var(--gold)',
-              margin: '10px 0 0',
+              margin: '8px 0 0',
               lineHeight: 1.4,
+              minHeight: 40,
+              visibility: !canPublishToSelection && canEdit ? 'visible' : 'hidden',
             }}>
               Select at least one connected platform that supports this size before approving or publishing.
             </p>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {canEdit ? (
-        <PromotePublishPrivacySection
-          showYouTube={selectedPlatforms.includes('youtube')}
-          showTikTok={selectedPlatforms.includes('tiktok')}
-          youtubePrivacy={youtubePrivacy}
-          tiktokPrivacy={tiktokPrivacy}
-          onYouTubePrivacy={setYoutubePrivacy}
-          onTikTokPrivacy={setTiktokPrivacy}
-          disabled={actionsLocked}
-        />
-      ) : null}
+        {canEdit ? (
+          <PromotePublishPrivacySection
+            showYouTube={selectedPlatforms.includes('youtube')}
+            showTikTok={selectedPlatforms.includes('tiktok')}
+            youtubePrivacy={youtubePrivacy}
+            tiktokPrivacy={tiktokPrivacy}
+            onYouTubePrivacy={setYoutubePrivacy}
+            onTikTokPrivacy={setTiktokPrivacy}
+            disabled={actionsLocked}
+          />
+        ) : null}
 
-      {!canEdit && item.targets.length > 0 && (
-        <div style={{ marginBottom: '12px' }}>
-          <p style={{
-            fontFamily: font,
-            fontSize: TYPE.label,
-            fontWeight: 600,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            color: 'var(--text-muted)',
-            margin: '0 0 8px',
-          }}>
-            Platforms
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {item.targets.map((target) => {
-              const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
-              const statusLabel = target.status.replace('_', ' ')
-              return (
-                <div key={target.id}>
-                  <div
-                    style={{
+        {!canEdit && item.targets.length > 0 && (
+          <div>
+            <p style={{
+              fontFamily: 'var(--font-sora), sans-serif',
+              fontSize: TYPE.body,
+              fontWeight: 600,
+              color: 'var(--text)',
+              margin: '0 0 8px',
+            }}>
+              Platforms
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 300 }}>
+              {item.targets.map((target) => {
+                const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
+                const statusLabel = target.status.replace('_', ' ')
+                return (
+                  <div key={target.id}>
+                    <div style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '12px',
+                      gap: 12,
                       fontFamily: font,
                       fontSize: TYPE.secondary,
                       color: 'var(--text-secondary)',
-                    }}
-                  >
-                    <span>{label}</span>
-                    <span style={{ color: target.status === 'published' ? 'var(--gold)' : 'var(--text-muted)' }}>
-                      {statusLabel}
-                    </span>
-                  </div>
-                  {target.status === 'failed' && target.errorMessage && (
-                    <p style={{
-                      fontFamily: font,
-                      fontSize: '0.75rem',
-                      color: 'var(--text-muted)',
-                      margin: '4px 0 0',
-                      lineHeight: 1.35,
-                      wordBreak: 'break-word',
+                      minHeight: 44,
                     }}>
-                      {target.errorMessage}
-                    </p>
-                  )}
-                </div>
+                      <span>{label}</span>
+                      <span style={{ color: target.status === 'published' ? 'var(--gold)' : 'var(--text-muted)' }}>
+                        {statusLabel}
+                      </span>
+                    </div>
+                    {target.status === 'failed' && target.errorMessage && (
+                      <p style={{
+                        fontFamily: font,
+                        fontSize: TYPE.label,
+                        color: 'var(--text-muted)',
+                        margin: '4px 0 0',
+                        lineHeight: 1.35,
+                        wordBreak: 'break-word',
+                      }}>
+                        {target.errorMessage}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {publishedTargets.length > 0 && (
+          <div style={{
+            padding: '12px 14px',
+            borderRadius: 12,
+            border: '1px solid var(--gold-border)',
+            background: 'var(--gold-faint)',
+          }}>
+            <p style={{
+              fontFamily: font,
+              fontSize: TYPE.secondary,
+              fontWeight: 600,
+              color: 'var(--text)',
+              margin: '0 0 8px',
+            }}>
+              {status === 'partial' ? 'Published to some platforms' : 'Published'}
+            </p>
+            {publishedTargets.map((target) => {
+              const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
+              if (!target.externalPostUrl) return null
+              return (
+                <a
+                  key={target.id}
+                  href={target.externalPostUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'block',
+                    fontFamily: font,
+                    color: 'var(--gold)',
+                    fontSize: TYPE.secondary,
+                    marginBottom: 4,
+                  }}
+                >
+                  View on {label} →
+                </a>
               )
             })}
           </div>
-        </div>
-      )}
+        )}
 
-      {publishedTargets.length > 0 && (
-        <div style={{
-          marginTop: '12px',
-          padding: '14px 16px',
-          borderRadius: '12px',
-          border: '1px solid var(--gold-border)',
-          background: 'var(--gold-faint)',
-        }}>
-          <p style={{
-            fontFamily: font,
-            fontSize: TYPE.secondary,
-            fontWeight: 600,
-            color: 'var(--text)',
-            margin: '0 0 8px',
-          }}>
-            {status === 'partial' ? 'Published to some platforms' : 'Published'}
-          </p>
-          {publishedTargets.map((target) => {
-            const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
-            if (!target.externalPostUrl) return null
-            return (
-              <a
-                key={target.id}
-                href={target.externalPostUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: 'block',
-                  fontFamily: font,
-                  color: 'var(--gold)',
-                  fontSize: TYPE.secondary,
-                  marginBottom: '4px',
-                }}
-              >
-                View on {label} →
-              </a>
-            )
-          })}
-        </div>
-      )}
-
-      <div style={{
-        marginTop: '12px',
-        minHeight: `${PROMOTE_CARD_STATUS_MIN_HEIGHT_PX}px`,
-      }}>
-      {error && (
-        <p style={{
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--text-secondary)',
-          marginTop: '8px',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-        }}>{error}</p>
-      )}
-
-      {busy && (
-        <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', marginTop: '8px' }}>{busy}</p>
-      )}
-
-      {confirmPublish && (
-        <div style={{
-          marginTop: '8px',
-          padding: '14px 16px',
-          borderRadius: '12px',
-          border: '1px solid var(--border-hi)',
-          background: 'var(--surface-2)',
-        }}>
-          <p style={{
-            fontFamily: font,
-            fontSize: TYPE.body,
-            color: 'var(--text)',
-            margin: '0 0 12px',
-            lineHeight: 1.45,
-          }}>
-            Are you sure you chose the right color, effect, size, and platforms? This publishes to your selected destinations now and cannot be undone from Margo.
-          </p>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => void runPublish()}
-              disabled={!!busy || !canPublishToSelection}
-              style={primaryBtn}
-            >
-              Confirm publish
-            </button>
-            <button
-              type="button"
-              onClick={cancelPublish}
-              disabled={!!busy}
-              style={ghostBtn}
-            >
-              Cancel
-            </button>
+        <div style={{ marginTop: 'auto', position: 'relative', minHeight: 168 }}>
+          <div style={{ minHeight: 52 }}>
+            {error ? (
+              <p style={{
+                fontFamily: font,
+                fontSize: TYPE.secondary,
+                color: 'var(--text-secondary)',
+                margin: 0,
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}>{error}</p>
+            ) : null}
+            {busy ? (
+              <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', margin: error ? '8px 0 0' : 0 }}>{busy}</p>
+            ) : null}
           </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
+              pointerEvents: confirmPublish ? 'auto' : 'none',
+              opacity: confirmPublish ? 1 : 0,
+              visibility: confirmPublish ? 'visible' : 'hidden',
+            }}
+            aria-hidden={!confirmPublish}
+          >
+            <div style={{
+              padding: '14px 16px',
+              borderRadius: 12,
+              border: '1px solid var(--border-hi)',
+              background: 'var(--surface-2)',
+            }}>
+              <p style={{
+                fontFamily: font,
+                fontSize: TYPE.body,
+                color: 'var(--text)',
+                margin: '0 0 12px',
+                lineHeight: 1.45,
+              }}>
+                Publish now to your selected platforms? This cannot be undone from Margo.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => void runPublish()}
+                  disabled={!!busy || !canPublishToSelection}
+                  style={{ ...primaryBtn, pointerEvents: 'auto' }}
+                >
+                  Confirm publish
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelPublish}
+                  disabled={!!busy}
+                  style={{ ...ghostBtn, pointerEvents: 'auto' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {!isPublished && (
+            <div style={{
+              display: 'flex',
+              gap: 10,
+              minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX,
+              alignItems: 'center',
+              marginTop: 8,
+              visibility: confirmPublish ? 'hidden' : 'visible',
+            }}>
+              {(canApprove || canPublish) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (canApprove) void approve()
+                      else if (canPublish) requestPublish()
+                    }}
+                    disabled={actionsLocked || !canPublishToSelection || (!canApprove && !canPublish)}
+                    style={{ ...primaryBtn, flex: 1, minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX }}
+                  >
+                    {busy === 'Approving…'
+                      ? 'Approving…'
+                      : isPublishing || (busy && !busy.startsWith('Reject'))
+                        ? (busy || 'Publishing…')
+                        : canApprove
+                          ? 'Approve'
+                          : 'Publish'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void reject()}
+                    disabled={actionsLocked}
+                    style={{ ...ghostBtn, minHeight: PROMOTE_CARD_ACTION_ROW_MIN_HEIGHT_PX }}
+                  >
+                    Reject
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          <p
+            style={{
+              fontFamily: font,
+              fontSize: TYPE.secondary,
+              color: 'var(--text-muted)',
+              marginTop: 8,
+              lineHeight: 1.4,
+              minHeight: 36,
+              visibility: (
+                canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing
+              ) ? 'visible' : 'hidden',
+            }}
+            aria-hidden={!(canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing)}
+          >
+            Approved. You can still change color or effect above before publishing.
+          </p>
         </div>
-      )}
       </div>
-
-      {!confirmPublish && !isPublished && (
-        <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
-          {canApprove && (
-            <>
-              <button
-                type="button"
-                onClick={() => void approve()}
-                disabled={actionsLocked || !canPublishToSelection}
-                style={primaryBtn}
-              >
-                {busy === 'Approving…' ? 'Approving…' : 'Approve'}
-              </button>
-              <button type="button" onClick={() => void reject()} disabled={actionsLocked} style={ghostBtn}>
-                Reject
-              </button>
-            </>
-          )}
-          {canPublish && canPublishToSelection && (
-            <>
-              <button
-                type="button"
-                onClick={requestPublish}
-                disabled={actionsLocked || publishInFlightRef.current}
-                style={primaryBtn}
-              >
-                {isPublishing ? 'Publishing…' : 'Publish'}
-              </button>
-              <button type="button" onClick={() => void reject()} disabled={actionsLocked} style={ghostBtn}>
-                Reject
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      <p
-        style={{
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--text-muted)',
-          marginTop: '12px',
-          lineHeight: 1.4,
-          minHeight: `${PROMOTE_CARD_APPROVED_HINT_MIN_HEIGHT_PX}px`,
-          visibility: (
-            canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing
-          ) ? 'visible' : 'hidden',
-        }}
-        aria-hidden={!(canEdit && status === 'approved' && !confirmPublish && !isPublished && !isPublishing)}
-      >
-        Approved. You can still change color or effect above before publishing.
-      </p>
     </div>
   )
 }

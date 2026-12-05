@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -10,9 +9,13 @@ import { useIdentity } from '@/hooks/useIdentity'
 import { SongUploadForm } from '@/components/studio/song-upload-form'
 import { useRegisterNavBack } from '@/components/nav-back'
 import { MargoSheet } from '@/components/margo-sheet'
+import { MargoMenuSheet } from '@/components/margo-menu-sheet'
+import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
+import { MoreIcon } from '@/components/icons'
 import { LoadingRing } from '@/components/loading-ring'
 import { shareSong } from '@/lib/song-share'
 import { UI_FONT } from '@/lib/fonts'
+import { DEPTH_PAGE, depthPageShell, depthPageTitle, depthSectionTitle } from '@/lib/depth-page-brand'
 
 const supabase = createClient()
 const font = UI_FONT
@@ -59,12 +62,6 @@ function TrashIcon() {
   )
 }
 
-function MoreIcon() {
-  return (
-    <span style={{ fontSize: '1.1rem', lineHeight: 1, color: 'var(--text)', fontWeight: 700 }} aria-hidden>⋯</span>
-  )
-}
-
 function statusLabel(status: StudioSong['status']): string | null {
   switch (status) {
     case 'processing': return 'Processing'
@@ -73,39 +70,6 @@ function statusLabel(status: StudioSong['status']): string | null {
     case 'draft': return 'Draft'
     default: return null
   }
-}
-
-const sheetRow: CSSProperties = {
-  width: '100%',
-  minHeight: '42px',
-  border: 'none',
-  borderBottom: '1px solid rgba(255,255,255,0.06)',
-  background: 'transparent',
-  color: 'var(--text)',
-  fontFamily: font,
-  fontSize: '0.8rem',
-  fontWeight: 500,
-  cursor: 'pointer',
-  textAlign: 'left',
-  padding: '10px 4px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-}
-
-const sheetRowDanger: CSSProperties = {
-  ...sheetRow,
-  borderBottom: 'none',
-  color: 'rgba(255,140,140,0.92)',
-  marginTop: '4px',
-}
-
-function SheetIcon({ children }: { children: ReactNode }) {
-  return (
-    <span style={{ width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, opacity: 0.72 }}>
-      {children}
-    </span>
-  )
 }
 
 const promoteLinkStyle: React.CSSProperties = {
@@ -144,9 +108,7 @@ export default function StudioPage() {
   const [songActionIds, setSongActionIds] = useState<Set<string>>(() => new Set())
   const [bulkActionLock, setBulkActionLock] = useState(false)
   const [deleteSubmittingId, setDeleteSubmittingId] = useState<string | null>(null)
-  const [sheetMounted, setSheetMounted] = useState(false)
-
-  useEffect(() => setSheetMounted(true), [])
+  const overflowTriggerRef = useRef<HTMLButtonElement>(null)
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressFired = useRef(false)
@@ -437,6 +399,59 @@ export default function StudioPage() {
     clearLongPressTimer()
   }
 
+  const overflowMenuRows = useMemo((): MargoMenuSheetRow[] => {
+    const song = overflowSong
+    if (!song) return []
+    const rows: MargoMenuSheetRow[] = [
+      {
+        id: 'select',
+        label: 'Select',
+        onSelect: () => startSelectFromOverflow(song),
+      },
+      {
+        id: 'hide',
+        label: songActionIds.has(song.id) ? 'Updating…' : song.status === 'hidden' ? 'Unhide' : 'Hide from feed',
+        disabled: songActionIds.has(song.id) || song.status === 'archived',
+        onSelect: () => { void onOverflowHideToggle(song) },
+      },
+      {
+        id: 'share',
+        label: 'Share',
+        onSelect: () => {
+          void (async () => {
+            const s = song
+            setOverflowSong(null)
+            const r = await shareSong({ id: s.id, title: s.title, artist: s.artist_display_name })
+            if (r === 'shared') toast('Shared')
+            else if (r === 'copied') toast('Link copied')
+            else toast('Could not share')
+          })()
+        },
+      },
+      {
+        id: 'stats',
+        label: 'Stats',
+        onSelect: () => { router.push(`/song/${song.id}`) },
+      },
+    ]
+    if (identity?.artistStatus === 'active') {
+      rows.push({
+        id: 'promote',
+        label: 'Promote',
+        onSelect: () => { router.push('/studio/promote') },
+      })
+    }
+    rows.push({
+      id: 'delete',
+      label: 'Delete',
+      tone: 'destructive',
+      separatorBefore: true,
+      disabled: song.status === 'archived',
+      onSelect: () => { setDeleteConfirmSong(song) },
+    })
+    return rows
+  }, [overflowSong, songActionIds, identity?.artistStatus, router])
+
   if (identityLoading) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -558,14 +573,14 @@ export default function StudioPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      <div style={{ maxWidth: '860px', margin: '0 auto', padding: 'calc(var(--nav-height, 72px) + 24px) 24px var(--margo-page-padding-bottom)' }}>
+      <div style={{ ...depthPageShell, maxWidth: 860 }}>
         {bulkBar}
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px', flexWrap: 'wrap' }}>
           <div style={{ flex: 1 }}>
             <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--gold)', letterSpacing: '3px', textTransform: 'uppercase', marginBottom: '4px' }}>
               Margo
             </p>
-            <h1 style={{ fontFamily: font, fontSize: '1.5rem', color: 'var(--text)', fontWeight: 400 }}>
+            <h1 style={{ ...depthPageTitle, marginBottom: 0 }}>
               {showUpload ? (editingSongId ? 'Edit song' : 'Upload') : 'Studio'}
             </h1>
           </div>
@@ -753,6 +768,7 @@ export default function StudioPage() {
                       onClick={(e) => {
                         e.stopPropagation()
                         e.preventDefault()
+                        overflowTriggerRef.current = e.currentTarget
                         setOverflowSong(song)
                       }}
                       style={{
@@ -762,7 +778,7 @@ export default function StudioPage() {
                         display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0,
                       }}
                     >
-                      <MoreIcon />
+                      <MoreIcon size={16} color="var(--text)" />
                     </button>
                   )}
                 </div>
@@ -781,200 +797,80 @@ export default function StudioPage() {
         )}
       </div>
 
-      {sheetMounted && overflowSong && createPortal(
-        <div
-          role="dialog"
-          aria-modal
-          style={{ position: 'fixed', inset: 0, zIndex: 220, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
-        >
+      <MargoMenuSheet
+        variant="menu"
+        presentation="popover"
+        open={!!overflowSong}
+        onOpenChange={(o) => { if (!o) setOverflowSong(null) }}
+        rows={overflowMenuRows}
+        anchorRef={overflowTriggerRef}
+        returnFocusRef={overflowTriggerRef}
+        zIndex={320}
+      />
+
+      <MargoMenuSheet
+        variant="confirm"
+        open={!!deleteConfirmSong}
+        onOpenChange={(o) => { if (!o && !deleteSubmittingId) setDeleteConfirmSong(null) }}
+        title="Move to Trash?"
+        message={deleteConfirmSong ? (
+          <>
+            <strong>{deleteConfirmSong.title}</strong> will leave feeds, Discover, search, and Hub. Restore within 30 days from Trash.
+            {' '}
+            {(() => {
+              const st = stats[deleteConfirmSong.id]
+              return `${st?.plays ?? 0} plays · ${st?.resonate_count ?? 0} resonates`
+            })()}
+          </>
+        ) : null}
+        primaryLabel={deleteSubmittingId ? 'Moving…' : 'Move to Trash'}
+        primaryBusy={!!deleteSubmittingId}
+        onPrimary={() => {
+          if (deleteConfirmSong) void onSoftDelete(deleteConfirmSong)
+        }}
+        secondaryLabel="Cancel"
+        zIndex={320}
+      >
+        {deleteConfirmSong ? (
           <button
             type="button"
-            aria-label="Close"
-            onClick={() => setOverflowSong(null)}
-            style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(7,6,10,0.55)', cursor: 'default' }}
-          />
-          <div
+            disabled={!!deleteSubmittingId}
+            onClick={() => {
+              const target = deleteConfirmSong
+              setDeleteConfirmSong(null)
+              void onOverflowHideToggle(target)
+            }}
             style={{
-              position: 'relative',
-              zIndex: 1,
               width: '100%',
-              maxWidth: 460,
-              borderRadius: '18px 18px 0 0',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              padding: '8px 20px calc(16px + env(safe-area-inset-bottom, 0px))',
-              boxShadow: '0 -12px 48px rgba(0,0,0,0.45)',
+              marginTop: 8,
+              padding: '10px 0',
+              border: 'none',
+              background: 'transparent',
+              fontFamily: font,
+              fontSize: DEPTH_PAGE.type.btn,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
             }}
           >
-            <div aria-hidden style={{ width: 36, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.14)', margin: '4px auto 12px' }} />
-            <p style={{
-              fontFamily: font,
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              color: 'var(--text)',
-              margin: '0 0 12px',
-              lineHeight: 1.35,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {overflowSong.title}
-            </p>
-            <button type="button" style={sheetRow} onClick={() => startSelectFromOverflow(overflowSong)}>
-              <SheetIcon>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.4"/></svg>
-              </SheetIcon>
-              Select
-            </button>
-            <button
-              type="button"
-              style={sheetRow}
-              disabled={songActionIds.has(overflowSong.id) || overflowSong.status === 'archived'}
-              onClick={() => { void onOverflowHideToggle(overflowSong) }}
-            >
-              <SheetIcon>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M4 7h16M7 7v12m10-12v12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
-              </SheetIcon>
-              {songActionIds.has(overflowSong.id) ? 'Updating…' : overflowSong.status === 'hidden' ? 'Unhide' : 'Hide from feed'}
-            </button>
-            <button
-              type="button"
-              style={sheetRow}
-              onClick={async () => {
-                const s = overflowSong
-                setOverflowSong(null)
-                const r = await shareSong({ id: s.id, title: s.title, artist: s.artist_display_name })
-                if (r === 'shared') toast('Shared')
-                else if (r === 'copied') toast('Link copied')
-                else toast('Could not share')
-              }}
-            >
-              <SheetIcon>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M12 16V4m0 0 4 4m-4-4-4 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/><path d="M5 20h14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
-              </SheetIcon>
-              Share
-            </button>
-            <button
-              type="button"
-              style={sheetRow}
-              onClick={() => {
-                router.push(`/song/${overflowSong.id}`)
-                setOverflowSong(null)
-              }}
-            >
-              <SheetIcon>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M4 19V5m0 14h16M8 15v-4m4 4V9m4 6V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
-              </SheetIcon>
-              Stats
-            </button>
-            {identity?.artistStatus === 'active' && (
-              <button
-                type="button"
-                style={sheetRow}
-                onClick={() => {
-                  setOverflowSong(null)
-                  router.push('/studio/promote')
-                }}
-              >
-                <SheetIcon>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M12 3l2.4 5.2 5.6.6-4.2 3.6 1.2 5.4L12 15.8 7 18.8l1.2-5.4-4.2-3.6 5.6-.6L12 3z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/></svg>
-                </SheetIcon>
-                Promote
-              </button>
-            )}
-            <button
-              type="button"
-              style={sheetRowDanger}
-              disabled={overflowSong.status === 'archived'}
-              onClick={() => { setDeleteConfirmSong(overflowSong); setOverflowSong(null) }}
-            >
-              <SheetIcon>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M6 7h12M9 7V5h6v2m-8 0v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
-              </SheetIcon>
-              Delete
-            </button>
-          </div>
-        </div>,
-        document.body,
-      )}
-
-      <MargoSheet open={!!deleteConfirmSong} onOpenChange={(o) => { if (!o) setDeleteConfirmSong(null) }} title="Move to Trash?" anchor="bottom" zIndex={230}>
-        {deleteConfirmSong && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <p style={{ fontFamily: font, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-              <strong style={{ color: 'var(--text)' }}>{deleteConfirmSong.title}</strong>
-              {' '}will leave feeds, Discover, search, and Hub. Restore within 30 days from Trash.
-            </p>
-            <p style={{ fontFamily: font, fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
-              {(() => {
-                const st = stats[deleteConfirmSong.id]
-                return `${st?.plays ?? 0} plays · ${st?.resonate_count ?? 0} resonates`
-              })()}
-            </p>
-            <button
-              type="button"
-              style={sheetRow}
-              disabled={!!deleteSubmittingId || !deleteConfirmSong}
-              onClick={() => {
-                if (!deleteConfirmSong || deleteSubmittingId) return
-                const target = deleteConfirmSong
-                setDeleteConfirmSong(null)
-                void onOverflowHideToggle(target)
-              }}
-            >
-              Hide instead
-            </button>
-            <button
-              type="button"
-              style={sheetRowDanger}
-              disabled={!!deleteSubmittingId || !deleteConfirmSong}
-              onClick={() => {
-                if (deleteConfirmSong) void onSoftDelete(deleteConfirmSong)
-              }}
-            >
-              {deleteSubmittingId === deleteConfirmSong?.id ? (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <LoadingRing size={16} strokeWidth={1.5} state="spinning" />
-                  Moving…
-                </span>
-              ) : (
-                'Move to Trash'
-              )}
-            </button>
-            <button type="button" style={{ ...sheetRow, borderBottom: 'none', color: 'var(--text-muted)', justifyContent: 'center' }} disabled={!!deleteSubmittingId} onClick={() => setDeleteConfirmSong(null)}>
-              Cancel
-            </button>
-          </div>
-        )}
-      </MargoSheet>
-
-      <MargoSheet open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen} title="Move to Trash?" anchor="bottom" zIndex={230}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <p style={{ fontFamily: font, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-            {selectedCount} song{selectedCount === 1 ? '' : 's'} will move to Trash. Undo from the toast or restore in Trash.
-          </p>
-          <button
-            type="button"
-            style={sheetRowDanger}
-            disabled={bulkActionLock}
-            onClick={() => { void handleBulkSoftDelete() }}
-          >
-            {bulkActionLock ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <LoadingRing size={16} strokeWidth={1.5} state="spinning" />
-                Moving…
-              </span>
-            ) : (
-              'Move to Trash'
-            )}
+            Hide instead
           </button>
-          <button type="button" style={{ ...sheetRow, borderBottom: 'none', color: 'var(--text-muted)', justifyContent: 'center' }} disabled={bulkActionLock} onClick={() => setBulkDeleteOpen(false)}>
-            Cancel
-          </button>
-        </div>
-      </MargoSheet>
+        ) : null}
+      </MargoMenuSheet>
 
-      <MargoSheet open={trashOpen} onOpenChange={setTrashOpen} title="Trash" anchor="bottom" zIndex={220} heightMode="fixed" maxHeight="min(70dvh, 520px)">
+      <MargoMenuSheet
+        variant="confirm"
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title="Move to Trash?"
+        message={`${selectedCount} song${selectedCount === 1 ? '' : 's'} will move to Trash. Undo from the toast or restore in Trash.`}
+        primaryLabel={bulkActionLock ? 'Moving…' : 'Move to Trash'}
+        primaryBusy={bulkActionLock}
+        onPrimary={() => { void handleBulkSoftDelete() }}
+        secondaryLabel="Cancel"
+        zIndex={320}
+      />
+
+      <MargoSheet open={trashOpen} onOpenChange={setTrashOpen} title="Trash" anchor="bottom" zIndex={320} heightMode="fixed" maxHeight="min(70dvh, 520px)">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <p style={{ fontFamily: font, fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
             Songs stay here for 30 days, then they are removed permanently.

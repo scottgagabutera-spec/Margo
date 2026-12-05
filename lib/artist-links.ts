@@ -43,11 +43,38 @@ const HANDLE_HOST: Partial<Record<ArtistLinkKey, (h: string) => string>> = {
   linktree: (h) => `https://linktr.ee/${h}`,
 }
 
+/** Host must match the field when user pastes a full URL (no cross-platform mis-keys). */
+const LINK_HOST_PATTERNS: Partial<Record<ArtistLinkKey, RegExp[]>> = {
+  instagram: [/^(www\.)?instagram\.com$/i],
+  tiktok: [/^(www\.)?tiktok\.com$/i],
+  youtube: [/^(www\.)?youtube\.com$/i, /^(www\.)?youtu\.be$/i, /^(music\.)?youtube\.com$/i],
+  x: [/^(www\.)?x\.com$/i, /^(www\.)?twitter\.com$/i],
+  spotify: [/^(open\.)?spotify\.com$/i],
+  appleMusic: [/^(music\.)?apple\.com$/i, /^geo\.music\.apple\.com$/i],
+  soundcloud: [/^(www\.)?soundcloud\.com$/i, /^m\.soundcloud\.com$/i],
+  audiomack: [/^(www\.)?audiomack\.com$/i],
+  boomplay: [/^(www\.)?boomplay\.com$/i],
+  linktree: [/^(www\.)?linktr\.ee$/i],
+}
+
+function hostMatchesLinkField(key: ArtistLinkKey, url: string): boolean {
+  const patterns = LINK_HOST_PATTERNS[key]
+  if (!patterns?.length) return true
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return patterns.some((re) => re.test(host))
+  } catch {
+    return false
+  }
+}
+
 export function coerceArtistLink(key: ArtistLinkKey, raw: string): string | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
   if (/^https?:\/\//i.test(trimmed) || trimmed.includes('.')) {
-    return normalizeHttpUrl(trimmed)
+    const normalized = normalizeHttpUrl(trimmed)
+    if (!normalized || !hostMatchesLinkField(key, normalized)) return null
+    return normalized
   }
   const handle = trimmed.replace(/^@/, '').replace(/\s+/g, '')
   if (!handle) return null

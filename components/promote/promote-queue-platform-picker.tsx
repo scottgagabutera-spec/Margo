@@ -24,6 +24,9 @@ import type { PromotePlatform } from '@/lib/promote/types'
 
 const font = UI_FONT
 
+const PLATFORM_SKELETON_ROWS = 5
+const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+
 const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
   youtube: YouTubeIcon,
   tiktok: TikTokIcon,
@@ -103,9 +106,23 @@ export function PromoteQueuePlatformPicker({
 
   if (loading) {
     return (
-      <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', margin: 0 }}>
-        Loading platforms…
-      </p>
+      <div
+        style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: PLATFORM_SKELETON_ROWS * PLATFORM_ROW_MIN_HEIGHT_PX }}
+        aria-busy
+        aria-label="Loading platforms"
+      >
+        {Array.from({ length: PLATFORM_SKELETON_ROWS }, (_, i) => (
+          <div
+            key={i}
+            style={{
+              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
+              borderRadius: 12,
+              border: '1px solid var(--border)',
+              background: 'rgba(255,255,255,0.03)',
+            }}
+          />
+        ))}
+      </div>
     )
   }
 

@@ -3756,18 +3756,14 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-profile-signature-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
-  background: rgba(0, 0, 0, 0.62);
+  z-index: 320;
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 24px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--margo-tabbar-h, 0px));
   box-sizing: border-box;
-}
-@media (min-width: 768px) {
-  .margo-profile-signature-sheet-backdrop {
-    align-items: center;
-  }
 }
 .margo-profile-signature-sheet {
   width: 100%;

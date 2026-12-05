@@ -230,7 +230,7 @@ function StudioPromotePageInner() {
         Review size, color, effect, and platforms, then Approve and Publish.
       </p>
       <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', marginBottom: '8px' }}>
-        Pending and rejected candidates are removed after 2 hours. Published and failed posts hide from this list after 24 hours.
+        Pending and rejected candidates are removed after 4 hours. Published and failed posts hide from this list after 24 hours.
       </p>
       <Link href="/settings" style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', textDecoration: 'none' }}>
         Connected accounts & preferences

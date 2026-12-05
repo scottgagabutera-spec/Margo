@@ -55,7 +55,7 @@ function collectStagingKeysToDelete(
 }
 
 /**
- * Delete promote_queue rows in pending_review or rejected older than 2 hours.
+ * Delete promote_queue rows in pending_review or rejected older than PROMOTE_CANDIDATE_EXPIRY_MS.
  * Deletes R2 staging candidates and any object referenced by rendered_video_url.
  */
 export async function expirePromoteQueueCandidates(
