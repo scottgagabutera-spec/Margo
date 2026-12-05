@@ -337,15 +337,21 @@ export function FeedShortsPager({
   const completedKeysRef = useRef(new Set<string>())
   const [seenRevision, setSeenRevision] = useState(0)
   const intentionalReplaySongIdsRef = useRef(new Set<string>())
+  /** Active slide — never demote while viewer is on it (even after seen revision). */
+  const settledPinSongIdRef = useRef<string | null>(null)
 
   const displayClips = useMemo(
-    () =>
-      deprioritizeSeenShortsClips(clips, {
+    () => {
+      const pinSongIds = new Set(intentionalReplaySongIdsRef.current)
+      const settledPin = settledPinSongIdRef.current
+      if (settledPin) pinSongIds.add(settledPin)
+      return deprioritizeSeenShortsClips(clips, {
         skipDeprioritize: vibeFilterActive,
-        pinSongIds: intentionalReplaySongIdsRef.current,
+        pinSongIds: pinSongIds.size > 0 ? pinSongIds : undefined,
         exemptArtistKeys: followedArtistProfileIds,
         entries: readShortsSeenDevice(),
-      }),
+      })
+    },
     [clips, seenRevision, vibeFilterActive, followedArtistProfileIds],
   )
 
@@ -438,9 +444,14 @@ export function FeedShortsPager({
     setPlayingKey(null)
     lastAutoIndexRef.current = -1
     const idx = findSettledSlideIndex(root)
+    const settledClip = displayClips[idx] ?? null
+    settledPinSongIdRef.current = settledClip?.songId ?? null
     settledIndexRef.current = idx
     setSettledIndex(idx)
     writeFeedReturnSnapshot({ tab: 'shorts', shortsAt: idx })
+    if (idx !== prevIdx) {
+      setSeenRevision((v) => v + 1)
+    }
   }, [displayClips, flushShortsWatch])
 
   useEffect(() => {
@@ -561,7 +572,6 @@ export function FeedShortsPager({
     if (!clip) return
     const dwellTimer = window.setTimeout(() => {
       recordShortsSeenOnDevice(clip.songId, artistKeyForSeen(clip))
-      setSeenRevision((v) => v + 1)
     }, SHORTS_SEEN_DWELL_MS)
     return () => window.clearTimeout(dwellTimer)
   }, [displayClips, settledIndex, tabActive])
