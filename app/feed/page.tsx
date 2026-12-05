@@ -87,7 +87,7 @@ import { FeedFilterLiveRegion, FeedVibeFilterBar } from '@/components/feed-vibe-
 import { FeedContentTabBar } from '@/components/feed-content-tab-bar'
 import { FeedShortsComingSoon } from '@/components/feed-shorts-coming-soon'
 import { FeedShortsPager } from '@/components/feed-shorts-pager'
-import { FEED_SHORTS_COMING_SOON } from '@/lib/feed-shorts-pause'
+import { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from '@/lib/feed-content-tab'
 import { feedListReady } from '@/lib/feed-list-ready'
@@ -458,7 +458,7 @@ function FeedPageInner() {
     loading: shortsLoading,
     meetsMinimum: shortsMeetsMinimum,
   } = useFeedShortsClips({
-    enabled: feedLive && sectorShown('shorts') && !FEED_SHORTS_COMING_SOON,
+    enabled: feedLive && sectorShown('shorts') && !isFeedShortsComingSoon(),
   })
 
   const e2eShortsFixture =
@@ -468,13 +468,13 @@ function FeedPageInner() {
     searchParams.get('e2eFeedReturn') === '1' ||
     (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('e2eFeedReturn') === '1')
 
-  const resolvedShortsClips = FEED_SHORTS_COMING_SOON
+  const resolvedShortsClips = isFeedShortsComingSoon()
     ? []
     : e2eShortsFixture
       ? E2E_SHORTS_FIXTURE_CLIPS
       : shortsClips
-  const resolvedShortsLoading = FEED_SHORTS_COMING_SOON ? false : e2eShortsFixture ? false : shortsLoading
-  const resolvedShortsMeetsMinimum = FEED_SHORTS_COMING_SOON
+  const resolvedShortsLoading = isFeedShortsComingSoon() ? false : e2eShortsFixture ? false : shortsLoading
+  const resolvedShortsMeetsMinimum = isFeedShortsComingSoon()
     ? false
     : e2eShortsFixture || shortsMeetsMinimum
 
@@ -858,7 +858,7 @@ function FeedPageInner() {
       signedIn: !!user?.id,
       promoAnchor,
       shortsStripAvailable:
-        !FEED_SHORTS_COMING_SOON && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
+        !isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
       echoesBlock,
     })
   }, [
@@ -1213,7 +1213,7 @@ function FeedPageInner() {
 
       {sectorShown('shorts') ? (
         <div {...feedSubTabPaneProps('shorts')}>
-          {FEED_SHORTS_COMING_SOON ? (
+          {isFeedShortsComingSoon() ? (
             <FeedShortsComingSoon vibeFilterActive={vibeFilterActive} />
           ) : (
             <FeedShortsPager
