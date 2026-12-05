@@ -9,6 +9,8 @@ import {
   buildShortsShelfClips,
   meetsShortsMinimum,
 } from '@/lib/shorts-shelf-rotation'
+import { resolveFeedShortsPlaybackUrl } from '@/lib/feed-shorts-media-url'
+import type { LyricMoment } from '@/lib/lyric-moments-board'
 
 const supabase = createClient()
 
@@ -28,6 +30,7 @@ async function fetchShortsDisabledSongIds(): Promise<Set<string>> {
 export function useFeedShortsClips(options: { enabled: boolean }) {
   const { moments: momentRows, songAtomsBySongId, loading: momentsLoading } = useLyricMoments({
     enabled: options.enabled,
+    scope: 'feed-shorts',
   })
   const { songs, loading: songsLoading } = useSongs({ enabled: options.enabled })
   const [disabledSongIds, setDisabledSongIds] = useState<Set<string>>(() => new Set())
@@ -70,8 +73,22 @@ export function useFeedShortsClips(options: { enabled: boolean }) {
       shuffle: false,
       curatedBySongId: {},
     })
+    const playable: LyricMoment[] = []
+    for (const m of built) {
+      const row = momentRows.find((r) => r.songId === m.songId && r.lineIndex === m.lineId)
+      const ownerProfileId = row?.ownerProfileId?.trim()
+      if (!ownerProfileId) continue
+      const audioUrl = resolveFeedShortsPlaybackUrl(m.audioUrl, {
+        profileId: ownerProfileId,
+        songId: m.songId,
+        songTitle: m.songTitle,
+        artistName: m.artist,
+      })
+      if (!audioUrl) continue
+      playable.push({ ...m, audioUrl })
+    }
     const now = new Date()
-    return buildShortsShelfClips(built, now)
+    return buildShortsShelfClips(playable, now)
   }, [momentRows, songAtomsBySongId, liveAudioSongIds, disabledSongIds])
 
   const loading = momentsLoading || songsLoading || !disabledLoaded

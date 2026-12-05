@@ -22,6 +22,7 @@ import { emotionToVibeLabel } from '@/lib/moment/vibe'
 import { isLivingAtmosphere, type AtmosphereId } from '@/lib/atmosphere'
 import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { playLyricMomentShort } from '@/lib/lyric-moment-playback'
+import { isBlockedFeedShortsMediaUrl } from '@/lib/feed-shorts-media-url'
 import { pickShortsLook } from '@/lib/shorts-looks'
 import { getShortsChromeTokens } from '@/lib/shorts-chrome-tokens'
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
@@ -460,7 +461,7 @@ export function FeedShortsPager({
 
   const playClip = useCallback(
     (moment: LyricMoment, fromUserGesture: boolean) => {
-      if (!moment.audioUrl) return
+      if (!moment.audioUrl || isBlockedFeedShortsMediaUrl(moment.audioUrl)) return
       if (fromUserGesture) setAutoplayBlocked(false)
       loopClipRef.current = moment
       applyShortsVolume(soundOn)
@@ -530,8 +531,16 @@ export function FeedShortsPager({
   useEffect(() => {
     const el = scrollerRef.current
     if (!el || clips.length === 0) return
+    const urls: string[] = []
+    const current = clips[settledIndex]
     const next = clips[settledIndex + 1]
-    if (next?.audioUrl) warmUrls([next.audioUrl])
+    if (current?.audioUrl && !isBlockedFeedShortsMediaUrl(current.audioUrl)) {
+      urls.push(current.audioUrl)
+    }
+    if (next?.audioUrl && !isBlockedFeedShortsMediaUrl(next.audioUrl)) {
+      urls.push(next.audioUrl)
+    }
+    if (urls.length) warmUrls(urls)
   }, [settledIndex, clips])
 
   useEffect(() => {
@@ -568,7 +577,7 @@ export function FeedShortsPager({
     if (!tabActive || autoplayBlocked || isScrollingRef.current) return
     if (settledIndex === lastAutoIndexRef.current) return
     const clip = clips[settledIndex]
-    if (!clip?.audioUrl) return
+    if (!clip?.audioUrl || isBlockedFeedShortsMediaUrl(clip.audioUrl)) return
     const clipKey = `${clip.songId}_${clip.lineId}`
     if (
       !signedIn

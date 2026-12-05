@@ -17,6 +17,10 @@ import type { CuratedMomentStored } from '@/lib/moments/curated-types'
 import { bindFeedPostsCache, evictFeedPostFromCache, filterOutDeletedPosts } from '@/lib/feed-post-evict'
 import { DISCOVER_HOME_BATCH } from '@/lib/discover-home-batch'
 import {
+  FEED_SHORTS_LYRIC_MOMENTS_MAX_ROWS,
+  FEED_SHORTS_LYRIC_MOMENTS_PAGE_SIZE,
+} from '@/lib/feed-shorts-lyric-fetch'
+import {
   PROFILE_AUTHOR_POST_LIMIT,
   PROFILE_AUTHOR_POST_OLDER_SIZE,
 } from '@/lib/profile-author-posts-constants'
@@ -34,6 +38,7 @@ export type LyricMomentRow = {
   songId: string
   songTitle: string
   artist: string
+  ownerProfileId?: string | null
   artwork?: string | null
   audioUrl?: string | null
   vibes: string[]
@@ -499,6 +504,7 @@ export function warmSongs(opts?: { force?: boolean }): Promise<Song[]> {
 // ── Vibed lyric moments (Discover phase 2) ───────────────────────────
 
 const momentsCache: CacheEntry<LyricMomentRow[]> = { data: null, loadedAt: 0, inflight: null }
+const momentsFeedShortsCache: CacheEntry<LyricMomentRow[]> = { data: null, loadedAt: 0, inflight: null }
 /** Full catalog lines for songs that have ≥1 vibed moment (window expansion). */
 const momentsAtomsCache: CacheEntry<Record<string, CatalogLyricAtom[]>> = {
   data: null,
@@ -580,6 +586,7 @@ const LYRIC_MOMENT_LINE_SELECT = `
     id,
     title,
     artist_display_name,
+    owner_profile_id,
     artwork_url,
     audio_url,
     status,
@@ -603,6 +610,7 @@ function mapLyricMomentRows(
       id: string
       title: string
       artist_display_name: string
+      owner_profile_id: string
       artwork_url: string | null
       audio_url: string | null
       atmosphere: string | null
@@ -616,6 +624,7 @@ function mapLyricMomentRows(
       songId: songRec.id,
       songTitle: songRec.title,
       artist: songRec.artist_display_name,
+      ownerProfileId: songRec.owner_profile_id,
       artwork: songRec.artwork_url,
       audioUrl: songRec.audio_url,
       vibes,
@@ -725,21 +734,26 @@ export function loadMoreLyricMomentsDiscoverHome(): Promise<LyricMomentRow[]> {
   return p
 }
 
-export async function fetchLyricMoments(): Promise<LyricMomentRow[]> {
-  const { data, error } = await supabase.from('lyric_lines').select(LYRIC_MOMENT_LINE_SELECT)
-
-  if (error) {
-    console.error('fetchLyricMoments: failed', error)
-    momentsAtomsCache.data = {}
-    momentsAtomsCache.loadedAt = Date.now()
-    return []
+/** Paginated lyric moment load (Postgres). Use maxRows for feed Shorts; omit for full catalog pages. */
+export async function fetchLyricMomentsPaginated(maxRows?: number): Promise<LyricMomentRow[]> {
+  const pageSize = FEED_SHORTS_LYRIC_MOMENTS_PAGE_SIZE
+  const cap = maxRows ?? Number.POSITIVE_INFINITY
+  const out: LyricMomentRow[] = []
+  let offset = 0
+  while (out.length < cap) {
+    const limit = Math.min(pageSize, cap - out.length)
+    const page = await fetchLyricMomentsPage(offset, limit)
+    if (!page.length) break
+    out.push(...page)
+    if (page.length < limit) break
+    offset += page.length
   }
-
-  const { out, vibesBySongLine } = mapLyricMomentRows((data as Record<string, unknown>[]) || null)
-  const songIds = [...new Set(out.map((r) => r.songId))]
-  momentsAtomsCache.data = await fetchSongAtomsForMoments(songIds, vibesBySongLine)
-  momentsAtomsCache.loadedAt = Date.now()
   return out
+}
+
+/** @deprecated use fetchLyricMomentsPaginated — kept as alias for full catalog. */
+export async function fetchLyricMoments(): Promise<LyricMomentRow[]> {
+  return fetchLyricMomentsPaginated()
 }
 
 export function peekMomentsCache(): { data: LyricMomentRow[]; loadedAt: number } | null {
@@ -768,7 +782,7 @@ export function warmLyricMoments(opts?: { force?: boolean }): Promise<LyricMomen
   }
   if (momentsCache.inflight) return momentsCache.inflight
 
-  const p = fetchLyricMoments().then(async (rows) => {
+  const p = fetchLyricMomentsPaginated().then(async (rows) => {
     momentsCache.data = rows
     momentsCache.loadedAt = Date.now()
     momentsCache.inflight = null
@@ -793,6 +807,38 @@ export function warmLyricMoments(opts?: { force?: boolean }): Promise<LyricMomen
     throw err
   })
   momentsCache.inflight = p
+  return p
+}
+
+export function peekMomentsFeedShortsCache(): { data: LyricMomentRow[]; loadedAt: number } | null {
+  if (!momentsFeedShortsCache.data) return null
+  return { data: momentsFeedShortsCache.data, loadedAt: momentsFeedShortsCache.loadedAt }
+}
+
+/** Capped lyric_lines load for feed Shorts (does not replace full moments cache). */
+export function warmLyricMomentsForFeedShorts(opts?: { force?: boolean }): Promise<LyricMomentRow[]> {
+  const force = opts?.force === true
+  const fresh =
+    momentsFeedShortsCache.data &&
+    momentsAtomsCache.data &&
+    Date.now() - momentsFeedShortsCache.loadedAt <= PRIMARY_TAB_STALE_MS
+  if (!force && fresh && momentsFeedShortsCache.data) {
+    return Promise.resolve(momentsFeedShortsCache.data)
+  }
+  if (momentsFeedShortsCache.inflight) return momentsFeedShortsCache.inflight
+
+  const p = fetchLyricMomentsPaginated(FEED_SHORTS_LYRIC_MOMENTS_MAX_ROWS)
+    .then((rows) => {
+      momentsFeedShortsCache.data = rows
+      momentsFeedShortsCache.loadedAt = Date.now()
+      momentsFeedShortsCache.inflight = null
+      return rows
+    })
+    .catch((err) => {
+      momentsFeedShortsCache.inflight = null
+      throw err
+    })
+  momentsFeedShortsCache.inflight = p
   return p
 }
 
