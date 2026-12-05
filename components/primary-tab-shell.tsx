@@ -36,6 +36,7 @@ import { restoreExactElementScroll } from '@/lib/margo-exact-scroll-restore'
 import { writeScrollLive, flushScrollLive } from '@/lib/margo-scroll-live'
 import {
   captureTabDepthKeepalive,
+  isOwnProfileDepthPath,
   isTabDepthKeepalivePath,
   peekNewestDepthForTab,
   clearTabDepthKeepalive,
@@ -1033,7 +1034,7 @@ export function PrimaryTabShell({
     const leaving = activeTabRef.current
     const curPath = normalizeTabPath(pathname)
     if (isTabDepthKeepalivePath(curPath)) {
-      captureTabDepthKeepalive(curPath, childrenRef.current)
+      captureTabDepthKeepalive(curPath, childrenRef.current, ownProfileHref)
     }
     if (leaving && leaving !== id) {
       flushScrollLive()
@@ -1050,14 +1051,11 @@ export function PrimaryTabShell({
     }
   }
     if (id === 'you') {
-      // Static /you is the tab destination — never wait on /profile/[username].
-      if (path === '/you' || path === '#' || !path) pushHref = '/you'
-      else if (path.startsWith('/profile/')) pushHref = path
-      else pushHref = '/you'
+      pushHref = '/you'
     }
     if (id === 'you' && pushHref === '/you') {
       const kept = peekNewestDepthForTab('you')
-      if (kept) {
+      if (kept && isOwnProfileDepthPath(kept.path, ownProfileHref)) {
         setTabDepthOverlay(kept)
         pushHref = kept.path
       } else {
@@ -1308,7 +1306,7 @@ export function PrimaryTabShell({
       endPeek()
       const curPath = normalizeTabPath(pathname)
       if (isTabDepthKeepalivePath(curPath)) {
-        captureTabDepthKeepalive(curPath, childrenRef.current)
+        captureTabDepthKeepalive(curPath, childrenRef.current, ownProfileHref)
       }
       const leaving = activeTabRef.current
       if (leaving && leaving !== id) {

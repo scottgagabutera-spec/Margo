@@ -20,7 +20,8 @@ describe('feed post-card lyric class uniformity', () => {
     assert.ok(layout.includes('FEED_CARD_LYRIC_CLASS'), 'feed layout must import FEED_CARD_LYRIC_CLASS')
     assert.ok(layout.includes('FEED_CARD_LYRIC_CLAMP_CLASS'))
     assert.ok(!layout.includes("'margo-feed-lyric margo-post-card__lyric'"), 'no duplicated literal class string')
-    assert.ok(card.includes('FEED_CARD_LYRIC_ROW_CLASS'))
+    assert.ok(card.includes('FEED_CARD_LYRIC_CLASS'))
+    assert.ok(card.includes("whiteSpace: 'pre-line'"), 'profile row lyrics preserve line breaks')
     assert.ok(!card.includes('feedLyricLengthClass'), 'no length-based lyric classes')
   })
 
