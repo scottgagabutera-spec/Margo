@@ -23,7 +23,7 @@ const landingAccountLinkStyle: CSSProperties = {
 export function LandingAccountNav() {
   const { user, identity } = useIdentity()
   const isSignedIn = !!user && !user.isAnonymous
-  const profileHref = identity ? `/profile/${identity.username}` : '/feed'
+  const profileHref = identity?.username ? `/profile/${identity.username}` : '/feed'
 
   return (
     <div className="margo-landing-nav__account">

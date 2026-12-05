@@ -170,7 +170,7 @@ export function useEchoes(postId: string | null) {
     // → Replication) — same caveat as usePosts/usePost. Without it the
     // list just won't live-update; initial load still works.
     const channel = supabase
-      .channel(`echoes-${postId}`)
+      .channel(`echoes-${postId}:${crypto.randomUUID()}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'posts', filter: `parent_post_id=eq.${postId}` },
