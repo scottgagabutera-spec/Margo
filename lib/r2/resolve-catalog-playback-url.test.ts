@@ -7,8 +7,9 @@ import {
 } from '@/lib/r2/resolve-catalog-playback-url'
 
 test('supabase storage urls rewrite to public catalog host', () => {
-  const supa =
-    'https://abc.supabase.co/storage/v1/object/public/song-audio/user/song.mp3'
+  const supaHost = 'abc.supabase.co'
+  const supaPath = '/storage/v1/object/public/song-audio/user/song.mp3'
+  const supa = `https://${supaHost}${supaPath}`
   assert.equal(isSupabaseStorageMediaUrl(supa), true)
   const out = resolveCatalogPlaybackMediaUrl(supa, {
     profileId: '11111111-1111-4111-8111-111111111111',
