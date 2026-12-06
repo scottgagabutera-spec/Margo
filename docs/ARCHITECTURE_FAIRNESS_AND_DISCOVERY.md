@@ -11,7 +11,7 @@ Read the repo before changing behavior (last aligned: December 2026, post–PR #
 
 ## 1. Shorts at scale (10k → 100k songs)
 
-**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: paginated vibed `lyric_lines` capped at **200 rows** (`lib/feed-shorts-lyric-fetch.ts`), songs via paged prefetch (`lib/primary-tab-prefetch.ts`), `buildLyricMomentsFromRows`, then `lib/shorts-shelf-rotation.ts` (one moment per song per UTC day, batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s. **Per-viewer repeat protection (device):** `localStorage` seen list (2s on-screen dwell, 7d TTL, capped); deprioritizes repeats only when other clips exist; does **not** use PostHog. **Eligibility Today:** `status=live`, audio URL, **`shorts_enabled=true` (opt-in; new uploads default off in Studio)**, vibed line, CDN-safe playback URL, `owner_profile_id` present (`hooks/useFeedShortsClips.ts`). **Rotation/eligibility must never depend on PostHog** — analytics are observe-only. **PUBLIC:** “Artists opt in per song for feed Shorts; separate from Promote.”
+**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: paginated vibed `lyric_lines` capped at **200 rows** (`lib/feed-shorts-lyric-fetch.ts`), songs via paged prefetch (`lib/primary-tab-prefetch.ts`), `buildLyricMomentsFromRows`, then `lib/shorts-shelf-rotation.ts` (one moment per song per UTC day, batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s. **Per-viewer repeat protection (device):** `localStorage` seen list (2s dwell, 7d TTL, capped) — **seen ordering applies only when appending the next batch** (`lib/feed-shorts-stable-playlist.ts`); the on-screen playlist order is frozen after load so scroll/swipe-back stay stable. Signed-in and signed-out share the same device list. Does **not** use PostHog. **Feed card Today:** 9:16 centered card; Promote-parity layout (`lib/promote-shorts-card.ts`); M logo + preview scale 1.22; no progress line. **Eligibility Today:** `status=live`, audio URL, **`shorts_enabled=true` (opt-in; new uploads default off in Studio)**, vibed line, CDN-safe playback URL, `owner_profile_id` present (`hooks/useFeedShortsClips.ts`). **Rotation/eligibility must never depend on PostHog** — analytics are observe-only. **PUBLIC:** “Artists opt in per song for feed Shorts; separate from Promote.”
 
 | Scale | Expected behavior | Stress point |
 |-------|-------------------|--------------|
@@ -106,19 +106,24 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 **Proposed (founder-aligned):** Keep **dual standard** — flexible user moments vs validated system moments; document in one spec. **Substring inside a line (Proposed):** Requires word-level timestamps — **Needs Scott's approval** (schema + UI).
 
-### Lyric presentation standard (feed Shorts — **Today**)
+### Shorts and Promote card (**Today**)
 
-**Module:** `lib/lyric-moment-presenter.ts` with profile `feedShorts` (`stageExport` reserved for Promote/export convergence).
+**Single source of truth:** `lib/promote-shorts-card.ts` → `resolvePromoteShortsCardLayout` → `resolveSocialExportLayout` (`layoutVariant === 'shorts'`) with `STAGE_SHORTS_LAYOUT_REF` in `lib/moment-export/layout/constants.ts`. Feed Shorts, Studio Promote preview, and 9:16 MP4 export use this resolver only. React: `StageMomentCard` + `StageSocialCardLayers`; preview lyrics use `PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE` (**1.22**). **M logo** on feed Shorts (same as Promote). **Feed-only:** signed-out **Sign up** pill top-left (`components/shorts-card-chrome.tsx`); no progress line.
 
-**Row rules (order):** Strip `♪` and collapse spaces (keep periods and case as written) → split on `\n` → on rows **>28** chars split after `.` `!` `?` when followed by space + capital (fragments **<10** chars merge into previous row) → at most **one** interior capital split per row (skip Title Case–heavy lines, both parts ≥10 chars, never before `I`) → parenthetical gloss and non-Latin→Latin pairs become **secondary** rows → cap **6** rows.
+**Card size (feed pager):** `width = min(availableWidth − 2×12px, availableHeight × 9/16)`; `height = width × 16/9`; card centered horizontally and vertically in the scroll slide (`lib/shorts-frame-layout.ts`). Signed-in and signed-out use the same size. Future action rail overlays inside the card’s right edge and takes no layout space (empty today).
 
-**Sizing (one rule):** Horizontal pad **7cqw**; tier ceiling from primary character count (≤45 → **7.6cqw**, ≤90 → **6.6cqw**, else **6.0cqw**); shrink until every **primary** row fits **one line** on the measured card width, floor **5.4cqw**; only at floor, enable `text-wrap: balance` per row. Line-height **1.28**; secondary rows **74%**, italic, muted, **0.25em** gap after primary.
+**Lyrics:** `presentLyricTextFillRegion` in the Shorts safe band; line-height **1.28**; stanza gap **0.38em**; fill-region shrink between ref max/min (main Promote).
 
-**UI:** `components/feed-shorts-lyric.tsx` — one `<div>` per row; no pre-split balanced wrapping at estimated widths.
+**Sign up pill:** top-left **4cqw** (mirrors M mark top inset). **Mute:** **2.5cqw** bottom-right in feed chrome. **Stories dock:** portaled to `body`; `--margo-stories-dock-inset-x` = `max(12px, safe-area-inset-right)`.
 
-**Tests:** `lib/lyric-moment-presenter.test.ts` (Dribble five-row sentence splits, Betrayal/Harvest two-row splits, Title Case guard, Hindi secondary, tier boundaries, six-row cap).
+### Feed navigation and loading (**Today**)
 
-**Planned:** Reuse presenter for Studio Promote preview and MP4 export (`presentLyricText` stack today) — not shipped yet; export path unchanged in this doc revision.
+- Fresh **Feed** tab → **Lyrics** (`margo:primary-tab-reselect` in `app/feed/page.tsx`).
+- Sub-tab taps paint immediately (`paintFeedSubTab`); URL follows in one `router.push`.
+- **Back** restores sub-tab only via `shouldRestoreFeedSubTabSnapshot` (popstate / return pending) — not cold open.
+- `?tab=shorts` opens Shorts. Loading: `FeedSubtabSkeleton` (no “Loading clips” text).
+
+**Tests:** `lib/shorts-card-parity.test.ts`, `lib/feed-navigation.test.ts`, `lib/shorts-frame-layout.test.ts`.
 
 **Studio copy hint (Today):** `components/studio/song-upload-form.tsx` — non-blocking tip when a lyric row is **>60** chars or has **≥2** sentence endings: “one short line per row looks best in Shorts.”
 

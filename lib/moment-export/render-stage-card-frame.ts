@@ -2,7 +2,7 @@ import { parseAtmosphere, type AtmosphereId } from '@/lib/atmosphere'
 import type { StageCardTheme } from '@/lib/moment/stage-theme'
 import { drawExportAtmosphere } from '@/lib/moment-export/draw-export-atmosphere'
 import { drawCreditArtworkPlaceholder } from '@/lib/moment-export/draw-credit-artwork'
-import type { ResolvedStageCardLayout } from '@/lib/moment-export/layout/types'
+import type { LayoutLyricLine, ResolvedStageCardLayout } from '@/lib/moment-export/layout/types'
 
 const MARGO_GOLD = '#E8C547'
 const MARGO_INK = '#0B0B0D'
@@ -169,10 +169,8 @@ export function renderStageCardFrame(
   const { lyric } = layout
   ctx.textAlign = lyric.align === 'center' ? 'center' : 'left'
   ctx.textBaseline = 'alphabetic'
-  ctx.font = `${lyric.style.fontStyle} ${lyric.style.fontSize}px ${lyric.style.fontFamily}`
-  ctx.fillStyle = lyric.style.color
   const originX = lyric.align === 'center' ? lyric.x + lyric.maxWidth / 2 : lyric.x
-  const lyricRows = lyric.lines.length > 0
+  const lyricRows: LayoutLyricLine[] = lyric.lines.length > 0
     ? lyric.lines
     : lyric.displayLines.map((text, i) => ({
         text,
@@ -181,7 +179,14 @@ export function renderStageCardFrame(
       }))
   for (const line of lyricRows) {
     if (line.text === '') continue
-    ctx.fillText(line.text, originX, line.y + lyric.style.fontSize * 0.92)
+    const fontSize = line.fontSize ?? lyric.style.fontSize
+    const fontStyle = line.fontStyle ?? lyric.style.fontStyle
+    ctx.save()
+    ctx.font = `${fontStyle} ${fontSize}px ${lyric.style.fontFamily}`
+    ctx.fillStyle = lyric.style.color
+    ctx.globalAlpha = line.opacity ?? 1
+    ctx.fillText(line.text, originX, line.y + fontSize * 0.92)
+    ctx.restore()
   }
 
   if (layout.creditPlate) {

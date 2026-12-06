@@ -3,7 +3,11 @@
 import { MargoSymbol } from '@/components/margo-symbol'
 import { CreditArtworkTile } from '@/components/stage/credit-artwork-tile'
 import { UI_FONT } from '@/lib/fonts'
-import { stageCardLyricStyle, lyricLineOffset, stageCardMarkStyle } from '@/hooks/useStageCardLayout'
+import { stageCardLyricStyle, stageCardMarkStyle } from '@/hooks/useStageCardLayout'
+import {
+  scaledShortsPreviewLineOffset,
+  scaledShortsPreviewLyricFontPx,
+} from '@/lib/promote-shorts-card'
 import type { ResolvedStageCardLayout } from '@/lib/moment-export/layout'
 import type { StageCardTheme } from '@/lib/moment/stage-theme'
 
@@ -16,6 +20,9 @@ export function StageSocialCardLayers({
   artwork,
   vibeLabel = null,
   onVibeChipClick,
+  hideMark = false,
+  lyricPreviewScale = 1,
+  lyricEnterClassName,
 }: {
   layout: ResolvedStageCardLayout
   theme: StageCardTheme
@@ -25,16 +32,26 @@ export function StageSocialCardLayers({
   artwork?: string | null
   vibeLabel?: string | null
   onVibeChipClick?: () => void
+  hideMark?: boolean
+  lyricPreviewScale?: number
+  lyricEnterClassName?: string
 }) {
   const markVariant = theme.markVariant === 'on-light' ? 'ink' : 'gold'
-  const lyricStyle = stageCardLyricStyle(layout)
+  const baseLyricStyle = stageCardLyricStyle(layout)
+  const lyricStyle = {
+    ...baseLyricStyle,
+    fontSize: scaledShortsPreviewLyricFontPx(layout, lyricPreviewScale),
+  }
 
   return (
     <>
-      <div style={{ ...stageCardMarkStyle(layout), zIndex: 4 }}>
-        <MargoSymbol size={layout.mark.symbolSize} variant={markVariant} />
-      </div>
+      {hideMark ? null : (
+        <div style={{ ...stageCardMarkStyle(layout), zIndex: 4 }}>
+          <MargoSymbol size={layout.mark.symbolSize} variant={markVariant} />
+        </div>
+      )}
       <p
+        className={lyricEnterClassName}
         style={{
           ...lyricStyle,
           position: 'absolute',
@@ -49,7 +66,15 @@ export function StageSocialCardLayers({
           ? layout.lyric.lines.map((line, i) => (
               <span
                 key={`${i}-${line.text}`}
-                style={{ display: 'block', whiteSpace: 'pre', marginTop: lyricLineOffset(layout, i) }}
+                style={{
+                  display: 'block',
+                  whiteSpace: 'pre',
+                  marginTop: scaledShortsPreviewLineOffset(layout, i, lyricPreviewScale),
+                  fontSize:
+                    (line.fontSize ?? layout.lyric.style.fontSize) * lyricPreviewScale,
+                  fontStyle: line.fontStyle ?? lyricStyle.fontStyle,
+                  opacity: line.opacity ?? 1,
+                }}
               >
                 {line.text || '\u00a0'}
               </span>

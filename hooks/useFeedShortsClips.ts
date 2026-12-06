@@ -96,6 +96,7 @@ export function useFeedShortsClips(options: { enabled: boolean }) {
   return {
     loading,
     clips: shelf.clips,
+    dailyPool: shelf.dailyPool,
     eligibleSongCount: shelf.eligibleSongCount,
     meetsMinimum: meetsShortsMinimum(shelf.eligibleSongCount),
   }

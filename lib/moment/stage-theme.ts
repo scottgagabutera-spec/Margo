@@ -1,4 +1,4 @@
-import { isLivingAtmosphere, parseAtmosphere } from '@/lib/atmosphere'
+import { isLivingAtmosphere, parseAtmosphere } from '../atmosphere.ts'
 
 /**
  * Stage Moment card color families — preview + PNG export share these tokens.

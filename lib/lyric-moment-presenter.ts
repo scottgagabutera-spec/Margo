@@ -1,4 +1,19 @@
-import type { TextMeasureFn } from './moment-export/layout/types.ts'
+import { isAbbreviationPeriod } from './lyric-abbreviation-splits.ts'
+import {
+  LYRIC_PRESENTATION_CHAR_TIER_A,
+  LYRIC_PRESENTATION_CHAR_TIER_B,
+  LYRIC_PRESENTATION_LINE_HEIGHT,
+  LYRIC_PRESENTATION_MAX_SEMANTIC_ROWS,
+  LYRIC_PRESENTATION_PAD_FRAC,
+  LYRIC_PRESENTATION_SECONDARY_GAP_EM,
+  LYRIC_PRESENTATION_SECONDARY_OPACITY,
+  LYRIC_PRESENTATION_SECONDARY_SCALE,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_A,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_B,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_C,
+  LYRIC_PRESENTATION_VERTICAL_FRAC,
+  lyricPresentationSizeTierCqw,
+} from './lyric-presentation-constants.ts'
 
 export type LyricMomentRowRole = 'primary' | 'secondary'
 export type LyricMomentProfile = 'feedShorts' | 'stageExport'
@@ -8,14 +23,14 @@ export type LyricMomentPresentRow = {
   role: LyricMomentRowRole
 }
 
-export const FEED_SHORTS_LYRIC_LINE_HEIGHT = 1.28
-export const FEED_SHORTS_LYRIC_PAD_CQW = 7
-export const FEED_SHORTS_LYRIC_VERTICAL_FRAC = 0.42
+export const FEED_SHORTS_LYRIC_LINE_HEIGHT = LYRIC_PRESENTATION_LINE_HEIGHT
+export const FEED_SHORTS_LYRIC_PAD_CQW = LYRIC_PRESENTATION_PAD_FRAC * 100
+export const FEED_SHORTS_LYRIC_VERTICAL_FRAC = LYRIC_PRESENTATION_VERTICAL_FRAC
 export const FEED_SHORTS_LYRIC_MIN_PX = 18
-export const FEED_SHORTS_SECONDARY_SCALE = 0.74
-export const FEED_SHORTS_SECONDARY_GAP_EM = 0.25
-export const FEED_SHORTS_LYRIC_MIN_CQW = 5.4
-export const FEED_SHORTS_MAX_PRESENT_ROWS = 6
+export const FEED_SHORTS_SECONDARY_SCALE = LYRIC_PRESENTATION_SECONDARY_SCALE
+export const FEED_SHORTS_SECONDARY_GAP_EM = LYRIC_PRESENTATION_SECONDARY_GAP_EM
+export { LYRIC_PRESENTATION_SECONDARY_OPACITY }
+export const FEED_SHORTS_MAX_PRESENT_ROWS = LYRIC_PRESENTATION_MAX_SEMANTIC_ROWS
 
 const LONG_ROW_CHARS = 28
 const MIN_FRAGMENT_CHARS = 10
@@ -89,6 +104,7 @@ export function splitLongRowAtSentenceEnds(line: string): string[] {
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i]
     if (ch !== '.' && ch !== '!' && ch !== '?') continue
+    if (ch === '.' && isAbbreviationPeriod(trimmed, i)) continue
     let j = i + 1
     while (j < trimmed.length && trimmed[j] === ' ') j += 1
     if (j >= trimmed.length) continue
@@ -177,7 +193,7 @@ export function presentLyricMomentRows(
   raw: string,
   profile: LyricMomentProfile = 'feedShorts',
 ): LyricMomentPresentRow[] {
-  if (profile !== 'feedShorts') {
+  if (profile !== 'feedShorts' && profile !== 'stageExport') {
     throw new Error('Lyric moment profile not implemented: ' + profile)
   }
 
@@ -244,79 +260,13 @@ export function countPrimaryLyricCharactersFromRaw(lyric: string): number {
 }
 
 export function feedShortsLyricSizeTierCqw(charCount: number): number {
-  if (charCount <= 45) return 7.6
-  if (charCount <= 90) return 6.6
-  return 6.0
+  return lyricPresentationSizeTierCqw(charCount)
 }
 
-export type FeedShortsLyricDisplayRow = {
-  text: string
-  role: LyricMomentRowRole
-  balanceWrap: boolean
-}
-
-function measureFont(fontSizePx: number): string {
-  return `normal ${fontSizePx}px Lora, serif`
-}
-
-function contentWidthPx(containerWidthPx: number): number {
-  const pad = (FEED_SHORTS_LYRIC_PAD_CQW / 100) * containerWidthPx
-  return Math.max(80, containerWidthPx - pad * 2)
-}
-
-function primaryRowsFit(
-  semantic: LyricMomentPresentRow[],
-  containerWidthPx: number,
-  cqw: number,
-  measure: TextMeasureFn,
-): boolean {
-  const mainPx = (cqw / 100) * containerWidthPx
-  const font = measureFont(mainPx)
-  const width = contentWidthPx(containerWidthPx)
-  for (const row of semantic) {
-    if (row.role !== 'primary' || !row.text.trim()) continue
-    if (measure(row.text.trim(), font) > width) return false
-  }
-  return true
-}
-
-/**
- * One sizing rule: shrink tier ceiling until every primary row fits one line; at floor use balanced CSS wrap.
- */
-export function layoutFeedShortsLyricDisplay(
-  lyric: string,
-  containerWidthPx: number,
-  measure: TextMeasureFn,
-): {
-  charCount: number
-  mainSizeCqw: number
-  rows: FeedShortsLyricDisplayRow[]
-} {
-  const semantic = presentLyricMomentRows(lyric, 'feedShorts')
-  const charCount = countPrimaryLyricCharacters(semantic)
-  let mainSizeCqw = feedShortsLyricSizeTierCqw(charCount)
-  const cardW = Math.max(1, containerWidthPx)
-
-  while (mainSizeCqw > FEED_SHORTS_LYRIC_MIN_CQW + 0.05 && !primaryRowsFit(semantic, cardW, mainSizeCqw, measure)) {
-    mainSizeCqw = Math.round((mainSizeCqw - 0.1) * 10) / 10
-  }
-
-  const atFloor = !primaryRowsFit(semantic, cardW, mainSizeCqw, measure)
-  const mainPx = (mainSizeCqw / 100) * cardW
-  const font = measureFont(mainPx)
-  const width = contentWidthPx(cardW)
-
-  const rows: FeedShortsLyricDisplayRow[] = semantic.map((row) => {
-    if (row.role === 'secondary' || !row.text.trim()) {
-      return { text: row.text, role: row.role, balanceWrap: false }
-    }
-    const fits = measure(row.text.trim(), font) <= width
-    return {
-      text: row.text,
-      role: row.role,
-      balanceWrap: atFloor && !fits,
-    }
-  })
-
-  return { charCount, mainSizeCqw, rows }
+export {
+  LYRIC_PRESENTATION_CHAR_TIER_A as FEED_SHORTS_CHAR_TIER_A,
+  LYRIC_PRESENTATION_CHAR_TIER_B as FEED_SHORTS_CHAR_TIER_B,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_A as FEED_SHORTS_SIZE_TIER_A,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_B as FEED_SHORTS_SIZE_TIER_B,
+  LYRIC_PRESENTATION_SIZE_CQW_TIER_C as FEED_SHORTS_SIZE_TIER_C,
 }

@@ -1,15 +1,15 @@
-import { resolveExportPaintTheme } from '@/lib/moment/stage-theme'
+import { resolveExportPaintTheme } from '../../moment/stage-theme.ts'
 import {
   adaptiveTextColorOnBackground,
   ADAPTIVE_TEXT_CREAM,
   ADAPTIVE_TEXT_GOLD,
   ADAPTIVE_TEXT_INK,
-} from '@/lib/ui/adaptive-text-color'
+} from '../../ui/adaptive-text-color.ts'
 import {
   CREDIT_PLATE_ART_PX,
   CREDIT_PLATE_BORDER,
   CREDIT_PLATE_FILL,
-} from '@/lib/moment-export/layout/credit-plate'
+} from './credit-plate.ts'
 import {
   roundStageToken,
   scaleStageToken,
@@ -18,12 +18,12 @@ import {
   VERTICAL_SOCIAL_SAFE,
   WIDE_HEIGHT_FRACTION,
   stageCardScale,
-} from '@/lib/moment-export/layout/constants'
-import { shouldShowExportArtist, sentenceCaseLabel } from '@/lib/moment-export/export-copy'
+} from './constants.ts'
+import { shouldShowExportArtist, sentenceCaseLabel } from '../export-copy.ts'
 import {
   presentLyricTextFillRegion,
   truncateToWidth,
-} from '@/lib/moment-export/layout/text-layout'
+} from './text-layout.ts'
 import type {
   LayoutLyricBlock,
   LayoutMetaBlock,
@@ -31,7 +31,7 @@ import type {
   StageCardFormat,
   StageCardLayoutInput,
   TextMeasureFn,
-} from '@/lib/moment-export/layout/types'
+} from './types.ts'
 
 function metaSongFont(size: number, geistFamily: string): string {
   const ref = STAGE_CARD_LAYOUT_REF.meta.song

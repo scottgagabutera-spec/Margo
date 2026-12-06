@@ -1,16 +1,21 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { TextMeasureFn } from './moment-export/layout/types.ts'
+import { layoutFeedShortsLyric } from './feed-shorts-lyric-layout.ts'
+import { deterministicLoraMeasure } from './lyric-presentation-test-measure.ts'
+import { lyricPresentationSizeTierCqw } from './lyric-presentation-constants.ts'
 import {
+  countPrimaryLyricCharacters,
   FEED_SHORTS_MAX_PRESENT_ROWS,
   feedShortsLyricSizeTierCqw,
-  layoutFeedShortsLyricDisplay,
   presentLyricMomentRows,
   splitLongPrimaryAtCapitalBoundaries,
 } from './lyric-moment-presenter.ts'
 
 const DRIBBLE =
   '♪ Dribble, dribble, yeah. Dribble, dribble, yeah. Yeah. Faster more, you caught my eye. Now you\'re mine. Tonight we vibe'
+
+const MR_LOVE =
+  'Mr. Love, I\'ve been writing you letters Mr. Love, in my quiet, in my prayers Mr. Love, I\'m not rushing Just believing that you\'re somewhere'
 
 describe('presentLyricMomentRows — catalog fixtures', () => {
   test('Dribble long single line → five primary rows', () => {
@@ -58,6 +63,12 @@ describe('presentLyricMomentRows — catalog fixtures', () => {
     assert.equal(rows.length, 1)
   })
 
+  test('Mr. Love — no split after Mr. abbreviation', () => {
+    const rows = presentLyricMomentRows(MR_LOVE, 'feedShorts')
+    assert.ok(rows.every((r) => r.text.trim() !== 'Mr.'))
+    assert.ok(rows.some((r) => r.text.startsWith('Mr. Love')))
+  })
+
   test('Hindi inline + Latin secondary', () => {
     const rows = presentLyricMomentRows('वो कभी नहीं गया Wo kabhi nahin gaya', 'feedShorts')
     assert.equal(rows.length, 2)
@@ -85,17 +96,15 @@ describe('presentLyricMomentRows — caps and tiers', () => {
   })
 })
 
-describe('layoutFeedShortsLyricDisplay', () => {
-  const mockMeasure: TextMeasureFn = (text, _font) => text.length * 7.2
+describe('layoutFeedShortsLyric', () => {
+  const measure = deterministicLoraMeasure()
 
-  test('one display row per semantic row when widths fit', () => {
-    const { rows, mainSizeCqw } = layoutFeedShortsLyricDisplay(
-      'Sometimes we\'re wounded Sometimes we\'re the wound',
-      390,
-      mockMeasure,
-    )
+  test('fixed tier from character count (no shrink)', () => {
+    const lyric = 'Sometimes we\'re wounded Sometimes we\'re the wound'
+    const semantic = presentLyricMomentRows(lyric, 'feedShorts')
+    const expected = lyricPresentationSizeTierCqw(countPrimaryLyricCharacters(semantic))
+    const { rows, mainSizeCqw } = layoutFeedShortsLyric(lyric, 390, measure)
     assert.equal(rows.length, 2)
-    assert.ok(mainSizeCqw <= 7.6)
-    assert.ok(rows.every((r) => !r.balanceWrap))
+    assert.equal(mainSizeCqw, expected)
   })
 })

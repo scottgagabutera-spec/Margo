@@ -1,4 +1,4 @@
-/** Shorts frame sizing — one card per viewport, 9:16 on desktop/tablet, phone width-led. */
+/** Shorts frame sizing — 9:16 card centered in the pager viewport. */
 
 export type ShortsFrameLayout = {
   frameWidthPx: number
@@ -9,14 +9,12 @@ export type ShortsFrameLayout = {
 }
 
 export const SHORTS_DESKTOP_MIN_WIDTH = 640
-export const SHORTS_DESKTOP_MAX_FRAME_W = 420
-export const SHORTS_DESKTOP_MAX_FRAME_H = 960
-export const SHORTS_DESKTOP_VERTICAL_RESERVE = 48
+export const SHORTS_SIDE_MARGIN_PX = 12
+/** @deprecated use 2 * SHORTS_SIDE_MARGIN_PX */
+export const SHORTS_PHONE_WIDTH_MARGIN = 2 * SHORTS_SIDE_MARGIN_PX
 export const SHORTS_ARROW_SIZE_PX = 52
 export const SHORTS_ARROW_GAP_PX = 24
-export const SHORTS_PHONE_WIDTH_MARGIN = 32
-/** Keep stride === visible card so snap never leaves a half card. */
-export const SHORTS_PHONE_BOTTOM_RESERVE = 0
+export const SHORTS_DESKTOP_VERTICAL_RESERVE = 0
 
 export type ShortsChromeInput = {
   navPx: number
@@ -29,7 +27,6 @@ export function shortsTopChromePx(chrome: ShortsChromeInput): number {
   return chrome.navPx + chrome.feedTabBarPx + chrome.vibeBarPx
 }
 
-/** Visible scrollport height for the Shorts pager. */
 export function computeShortsScrollAreaHeight(
   viewportHeight: number,
   chrome: ShortsChromeInput,
@@ -42,12 +39,29 @@ export function computeShortsScrollAreaHeight(
   return Math.max(200, viewportHeight - top - chrome.mobileTabBarPx)
 }
 
+/**
+ * Binding: width = min(availableWidth − 2×12px, availableHeight × 9/16); height = width × 16/9.
+ */
+export function computeShortsCardDimensions(
+  availableWidthPx: number,
+  availableHeightPx: number,
+): { frameWidthPx: number; frameHeightPx: number } {
+  const innerW = Math.max(1, availableWidthPx - 2 * SHORTS_SIDE_MARGIN_PX)
+  const innerH = Math.max(1, availableHeightPx)
+  const byHeight = innerH * (9 / 16)
+  const frameWidthPx = Math.max(120, Math.min(innerW, byHeight))
+  const frameHeightPx = frameWidthPx * (16 / 9)
+  return { frameWidthPx, frameHeightPx }
+}
+
 export function computeShortsPhoneFrameLayout(
   viewportWidth: number,
   scrollAreaHeightPx: number,
 ): ShortsFrameLayout {
-  const frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, viewportWidth - SHORTS_PHONE_WIDTH_MARGIN))
-  const frameHeightPx = Math.max(160, scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE)
+  const { frameWidthPx, frameHeightPx } = computeShortsCardDimensions(
+    viewportWidth,
+    scrollAreaHeightPx,
+  )
   return {
     frameWidthPx,
     frameHeightPx,
@@ -61,23 +75,12 @@ export function computeShortsDesktopFrameLayout(
   viewportWidth: number,
   scrollAreaHeightPx: number,
 ): ShortsFrameLayout {
-  const maxWFromViewport =
+  const availableW =
     viewportWidth - 2 * (SHORTS_ARROW_SIZE_PX + SHORTS_ARROW_GAP_PX)
-  let frameHeightPx = Math.min(
-    SHORTS_DESKTOP_MAX_FRAME_H,
-    Math.max(200, scrollAreaHeightPx - SHORTS_DESKTOP_VERTICAL_RESERVE),
-  )
-  let frameWidthPx = Math.min(SHORTS_DESKTOP_MAX_FRAME_W, frameHeightPx * (9 / 16))
-  if (frameWidthPx > maxWFromViewport) {
-    frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, maxWFromViewport))
-    frameHeightPx = frameWidthPx * (16 / 9)
-  }
-  frameHeightPx = Math.min(
-    frameHeightPx,
+  const { frameWidthPx, frameHeightPx } = computeShortsCardDimensions(
+    availableW,
     scrollAreaHeightPx - SHORTS_DESKTOP_VERTICAL_RESERVE,
-    SHORTS_DESKTOP_MAX_FRAME_H,
   )
-  frameWidthPx = Math.min(SHORTS_DESKTOP_MAX_FRAME_W, frameHeightPx * (9 / 16))
   return {
     frameWidthPx,
     frameHeightPx,
@@ -85,17 +88,6 @@ export function computeShortsDesktopFrameLayout(
     slideStridePx: scrollAreaHeightPx,
     scrollAreaHeightPx,
   }
-}
-
-/** @deprecated use computeShortsDesktopFrameLayout */
-export function computeShortsFrameLayout(
-  viewportWidth: number,
-  viewportHeight: number,
-  chromeTopPx: number,
-  _chromeBottomPx: number,
-): ShortsFrameLayout {
-  const scrollAreaHeightPx = Math.max(200, viewportHeight - chromeTopPx)
-  return computeShortsDesktopFrameLayout(viewportWidth, scrollAreaHeightPx)
 }
 
 export function computeShortsFrameLayoutForViewport(
