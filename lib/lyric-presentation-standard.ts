@@ -1,6 +1,7 @@
 import {
   LYRIC_PRESENTATION_FONT_FAMILY_LYRIC,
   LYRIC_PRESENTATION_LINE_HEIGHT,
+  LYRIC_PRESENTATION_ROW_GAP_EM,
   LYRIC_PRESENTATION_SECONDARY_GAP_EM,
   LYRIC_PRESENTATION_SECONDARY_SCALE,
   lyricPresentationContentWidthPx,
@@ -118,19 +119,26 @@ export function lyricPresentationBlockHeightPx(
   mainSizePx: number,
 ): number {
   if (!lines.length) return mainSizePx * LYRIC_PRESENTATION_LINE_HEIGHT
-
   let height = 0
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const prev = lines[i - 1]
-    if (
+    if (i > 0 && line.continuation) {
+      /* wrap continuation — no row gap */
+    } else if (
       i > 0
       && line.role === 'secondary'
-      && prev
-      && prev.role === 'primary'
-      && !line.continuation
+      && prev?.role === 'primary'
     ) {
       height += mainSizePx * LYRIC_PRESENTATION_SECONDARY_GAP_EM
+    } else if (
+      i > 0
+      && line.role === 'primary'
+      && prev
+      && prev.role === 'primary'
+      && !prev.continuation
+    ) {
+      height += mainSizePx * LYRIC_PRESENTATION_ROW_GAP_EM
     }
     height += line.fontSizePx * LYRIC_PRESENTATION_LINE_HEIGHT
   }

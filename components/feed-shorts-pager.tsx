@@ -1,12 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
-import {
-  ShortsCenterPauseIcon,
-  ShortsCenterPlayIcon,
-  ShortsMuteIcon,
-} from '@/components/feed-shorts-chrome-icons'
+import { ShortsCardChrome } from '@/components/shorts-card-chrome'
 import {
   getAudioEngineState,
   stop,
@@ -23,11 +19,9 @@ import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { playLyricMomentShort } from '@/lib/lyric-moment-playback'
 import { isBlockedFeedShortsMediaUrl } from '@/lib/feed-shorts-media-url'
 import { pickShortsLook } from '@/lib/shorts-looks'
-import { getShortsChromeTokens } from '@/lib/shorts-chrome-tokens'
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
 import {
   computeShortsFrameLayoutForViewport,
-  SHORTS_ACTION_RAIL_PX,
   SHORTS_DESKTOP_MIN_WIDTH,
   type ShortsFrameLayout,
 } from '@/lib/shorts-frame-layout'
@@ -99,7 +93,6 @@ type SlideProps = {
   index: number
   isSettled: boolean
   isPlaying: boolean
-  progressPct: number
   atmosphereId: AtmosphereId
   stageThemeId: StageCardThemeId
   vibeLabel: string | null
@@ -115,28 +108,11 @@ type SlideProps = {
   lyricAnimate: boolean
 }
 
-function chromeStyleVars(tokens: ReturnType<typeof getShortsChromeTokens>): CSSProperties {
-  return {
-    ['--margo-shorts-chrome-title' as string]: tokens.title,
-    ['--margo-shorts-chrome-artist' as string]: tokens.artist,
-    ['--margo-shorts-chrome-icon' as string]: tokens.icon,
-    ['--margo-shorts-chrome-progress-track' as string]: tokens.progressTrack,
-    ['--margo-shorts-chrome-progress-fill' as string]: tokens.progressFill,
-    ['--margo-shorts-chrome-mute-bg' as string]: tokens.muteChipBg,
-    ['--margo-shorts-chrome-mute-border' as string]: tokens.muteChipBorder,
-    ['--margo-shorts-chrome-signup-ink' as string]: tokens.signupInk,
-    ['--margo-shorts-chrome-signup-bg' as string]: tokens.signupBg,
-    ['--margo-shorts-chrome-signup-border' as string]: tokens.signupBorder,
-    ['--margo-shorts-chrome-scrim' as string]: tokens.centerScrim,
-  }
-}
-
 function FeedShortsSlide({
   clip,
   index,
   isSettled,
   isPlaying,
-  progressPct,
   atmosphereId,
   stageThemeId,
   vibeLabel,
@@ -153,8 +129,6 @@ function FeedShortsSlide({
 }: SlideProps) {
   const [tapFlash, setTapFlash] = useState<'play' | 'pause' | null>(null)
   const effectOwnsFill = !reduceMotion && isLivingAtmosphere(atmosphereId)
-  const chromeTokens = getShortsChromeTokens(stageThemeId, atmosphereId)
-
   useEffect(() => {
     if (!tapFlash) return
     const t = window.setTimeout(() => setTapFlash(null), 560)
@@ -171,10 +145,8 @@ function FeedShortsSlide({
       data-shorts-atmosphere={atmosphereId}
     >
       <div className="margo-feed-shorts-slide__row">
-        <div
-          className="margo-feed-shorts-slide__frame"
-          style={chromeStyleVars(chromeTokens)}
-        >
+        <div className="margo-feed-shorts-slide__frame">
+        <div className="margo-feed-shorts-slide__action-rail" aria-hidden />
         <MomentExportPreviewFrame
           shapeId="vertical"
           framed
@@ -200,92 +172,23 @@ function FeedShortsSlide({
             style={{ height: '100%', minHeight: '100%' }}
           />
         </MomentExportPreviewFrame>
-            {isSettled ? (
-              <>
-                <button
-                  type="button"
-                  className="margo-feed-shorts-slide__tap-surface"
-              aria-label={isPlaying ? 'Pause Short' : 'Play Short'}
-              onClick={() => {
-                if (!reduceMotion) setTapFlash(isPlaying ? 'pause' : 'play')
-                onTapVideo()
-              }}
-            />
-            {tapFlash && !reduceMotion ? (
-              <span className="margo-feed-shorts-slide__tap-flash" aria-hidden>
-                {tapFlash === 'pause' ? <ShortsCenterPauseIcon size={44} /> : <ShortsCenterPlayIcon size={44} />}
-              </span>
-            ) : null}
-            <button
-              type="button"
-              className="margo-feed-shorts-slide__mute"
-              aria-label={soundOn ? 'Mute Short audio' : 'Unmute Short audio'}
-              aria-pressed={soundOn}
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggleMute()
-              }}
-            >
-              <ShortsMuteIcon muted={!soundOn} color={chromeTokens.icon} />
-            </button>
-            {showCenterPlay && !desktopLayout ? (
-              <button
-                type="button"
-                className="margo-feed-shorts-slide__center-play"
-                aria-label="Play Short"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onCenterPlay()
-                }}
-              >
-                <ShortsCenterPlayIcon />
-              </button>
-            ) : null}
-            <div className="margo-feed-shorts-slide__chrome-bottom">
-              {showSignupOnPlay ? (
-                <button
-                  type="button"
-                  className="margo-feed-shorts-slide__signup-cta"
-                  aria-label="Sign up to play Shorts"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onSignup()
-                  }}
-                >
-                  Sign up
-                </button>
-              ) : null}
-              <div
-                className="margo-feed-shorts-slide__progress"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progressPct * 100)}
-                aria-label="Short playback progress"
-              >
-                <div
-                  className="margo-feed-shorts-slide__progress-fill"
-                  style={{ width: `${Math.min(100, Math.max(0, progressPct * 100))}%` }}
-                />
-              </div>
-              {desktopLayout && showCenterPlay ? (
-                <button
-                  type="button"
-                  className="margo-feed-shorts-slide__footer-play"
-                  aria-label="Play Short"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onCenterPlay()
-                  }}
-                >
-                  <ShortsCenterPlayIcon />
-                </button>
-              ) : null}
-            </div>
-          </>
-        ) : null}
+        <ShortsCardChrome
+          settled={isSettled}
+          soundOn={soundOn}
+          showSignup={showSignupOnPlay}
+          showCenterPlay={showCenterPlay && !desktopLayout}
+          showDesktopFooterPlay={desktopLayout && showCenterPlay}
+          showTapFlash={tapFlash}
+          reduceMotion={reduceMotion}
+          onTapVideo={() => {
+            if (!reduceMotion) setTapFlash(isPlaying ? 'pause' : 'play')
+            onTapVideo()
+          }}
+          onToggleMute={onToggleMute}
+          onCenterPlay={onCenterPlay}
+          onSignup={onSignup}
+        />
         </div>
-        <div className="margo-feed-shorts-slide__action-rail" aria-hidden />
       </div>
     </section>
   )
@@ -420,11 +323,10 @@ export function FeedShortsPager({
         ? Math.round(shell.getBoundingClientRect().height)
         : Math.max(1, root.clientHeight || layout.slideStridePx)
     const stridePx = Math.max(1, viewportH)
-    layoutRef.current = { ...layout, slideStridePx: stridePx, frameHeightPx: stridePx }
+    layoutRef.current = { ...layout, slideStridePx: stridePx }
     root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
     root.style.setProperty('--margo-shorts-frame-h', `${layout.frameHeightPx}px`)
     root.style.setProperty('--margo-shorts-slide-h', `${stridePx}px`)
-    root.style.setProperty('--margo-shorts-action-rail-w', `${SHORTS_ACTION_RAIL_PX}px`)
     root.dataset.shortsCols = '1'
     if (shell instanceof HTMLElement && shell.classList.contains('margo-feed-shorts-shell')) {
       shell.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
@@ -933,7 +835,6 @@ export function FeedShortsPager({
           && !isPlaying
           && !showSignupOnPlay
           && (autoplayBlocked || userPaused)
-        const slideProgress = isSettled && isPlaying ? progressPct : 0
         return (
           <FeedShortsSlide
             key={key}
@@ -941,7 +842,6 @@ export function FeedShortsPager({
             index={index}
             isSettled={isSettled}
             isPlaying={isPlaying}
-            progressPct={slideProgress}
             atmosphereId={look.atmosphereId}
             stageThemeId={look.stageThemeId}
             vibeLabel={vibeLabel}

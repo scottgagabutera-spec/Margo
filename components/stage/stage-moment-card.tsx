@@ -21,8 +21,6 @@ import { resolveExportPaintTheme, type StageCardTheme, type StageCardThemeId } f
 import type { MomentShapeId } from '@/lib/moment/types'
 import { shouldShowExportArtist, sentenceCaseLabel } from '@/lib/moment-export/export-copy'
 import { StageSocialCardLayers } from '@/components/stage/stage-social-card-layers'
-import { pickShortsBodyInk } from '@/lib/shorts-chrome-tokens'
-import { FeedShortsLyric } from '@/components/feed-shorts-lyric'
 
 interface StageMomentCardProps {
   lyric: string
@@ -52,8 +50,6 @@ interface StageMomentCardProps {
   listenUrl?: string | null
   /** When true, Vibe chrome is rendered by the parent (never inside a 9:16 clip). */
   hideVibeChrome?: boolean
-  /** Feed Shorts desktop: lyric-only inside the frame; credits live in the overlay. */
-  hideShortsCreditRow?: boolean
   /** Feed Shorts: no Margo mark (export card without logo). */
   hideShortsMark?: boolean
   /** Feed Shorts: paint + layout use atmosphere from first frame (not gated on effectOwnsFill). */
@@ -150,7 +146,6 @@ export function StageMomentCard({
   playControlLabel,
   listenUrl,
   hideVibeChrome = false,
-  hideShortsCreditRow = false,
   hideShortsMark = false,
   shortsFeedStableLook = false,
   shortsLyricAnimate = false,
@@ -274,7 +269,7 @@ export function StageMomentCard({
   const lyricStyle: CSSProperties = layout
     ? (() => {
       const base = stageCardLyricStyle(layout)
-      if (lyricPreviewScale === 1) return base
+      if (isShorts || lyricPreviewScale === 1) return base
       const px = layout.lyric.style.fontSize * lyricPreviewScale
       return { ...base, fontSize: px }
     })()
@@ -320,8 +315,6 @@ export function StageMomentCard({
   const artSize = layout?.artwork?.width ?? (isShorts ? 56 : 48)
   const artRadius = artSize * (isShorts ? 10 / 56 : 8 / 48)
   const metaMarginTop = layout?.meta ? (layout.meta.y - layout.lyric.y - layout.lyric.height) : 14
-  const feedShortsFixedLyric = isShorts && shortsFeedStableLook && hideShortsCreditRow
-
   return (
     <div ref={cardRef} style={socialExport ? { width: '100%', height: '100%' } : undefined}>
       <ComposeLyricCard style={shellStyle}>
@@ -344,7 +337,7 @@ export function StageMomentCard({
             tone={theme.markVariant === 'on-light' ? 'light' : 'dark'}
           />
         ) : null}
-        {socialExport && layout && !(isShorts && hideShortsCreditRow) ? (
+        {socialExport && layout ? (
           <StageSocialCardLayers
             layout={layout}
             theme={theme}
@@ -359,7 +352,7 @@ export function StageMomentCard({
               isShorts && shortsLyricAnimate ? 'margo-feed-shorts-lyric--enter' : undefined
             }
           />
-        ) : feedShortsFixedLyric ? null : brandWatermark ? (
+        ) : brandWatermark ? (
           <div
             aria-hidden
             title="From Margo"
@@ -386,57 +379,44 @@ export function StageMomentCard({
             zIndex: 2,
             height: socialExport ? '100%' : undefined,
             visibility:
-              socialExport && layout && !(isShorts && hideShortsCreditRow)
-                ? 'hidden'
-                : socialExport && !layout
-                  ? 'hidden'
-                  : undefined,
+              socialExport && layout ? 'hidden' : socialExport && !layout ? 'hidden' : undefined,
           }}
         >
-          {feedShortsFixedLyric ? (
-            <FeedShortsLyric
-              lyric={lyric}
-              ink={pickShortsBodyInk(theme.bg, theme.ink)}
-              inkMuted={theme.inkMuted}
-              animateIn={shortsLyricAnimate}
-            />
-          ) : (
-            <p
-              style={isShorts
-                ? (layout
-                  ? {
-                    ...lyricStyle,
-                    position: 'absolute',
-                    left: layout.lyric.x,
-                    top: layout.lyric.y,
-                    width: layout.lyric.maxWidth,
-                    margin: 0,
-                  }
-                  : {
-                    ...lyricStyle,
-                    opacity: 0,
-                    margin: 0,
-                  })
-                : lyricStyle}
-            >
-              {layout && layout.lyric.lines.length > 0
-                ? layout.lyric.lines.map((line, i) => (
-                    <span
-                      key={`${i}-${line.text}`}
-                      style={{
-                        display: 'block',
-                        whiteSpace: 'pre',
-                        marginTop: lyricLineOffset(layout, i),
-                      }}
-                    >
-                      {line.text || '\u00a0'}
-                    </span>
-                  ))
-                : (layout ? lyricDisplayText(layout) : lyric)}
-            </p>
-          )}
+          <p
+            style={isShorts
+              ? (layout
+                ? {
+                  ...lyricStyle,
+                  position: 'absolute',
+                  left: layout.lyric.x,
+                  top: layout.lyric.y,
+                  width: layout.lyric.maxWidth,
+                  margin: 0,
+                }
+                : {
+                  ...lyricStyle,
+                  opacity: 0,
+                  margin: 0,
+                })
+              : lyricStyle}
+          >
+            {layout && layout.lyric.lines.length > 0
+              ? layout.lyric.lines.map((line, i) => (
+                  <span
+                    key={`${i}-${line.text}`}
+                    style={{
+                      display: 'block',
+                      whiteSpace: 'pre',
+                      marginTop: lyricLineOffset(layout, i),
+                    }}
+                  >
+                    {line.text || '\u00a0'}
+                  </span>
+                ))
+              : (layout ? lyricDisplayText(layout) : lyric)}
+          </p>
 
-          {(songTitle || artistName) && !(isShorts && hideShortsCreditRow) ? (
+          {(songTitle || artistName) && !isShorts ? (
             <div
               style={isShorts && layout?.meta
                 ? {
@@ -519,7 +499,7 @@ export function StageMomentCard({
             </div>
           ) : null}
 
-          {artwork && !(isShorts && hideShortsCreditRow) ? (
+          {artwork && !isShorts ? (
             <img
               src={artwork}
               alt=""
@@ -541,7 +521,7 @@ export function StageMomentCard({
             />
           ) : null}
 
-          {(canPlay || listenUrl) && !(isShorts && hideShortsCreditRow) ? (
+          {(canPlay || listenUrl) && !isShorts ? (
             <div
               style={{
                 display: 'flex',

@@ -11,7 +11,7 @@ Read the repo before changing behavior (last aligned: December 2026, post–PR #
 
 ## 1. Shorts at scale (10k → 100k songs)
 
-**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: paginated vibed `lyric_lines` capped at **200 rows** (`lib/feed-shorts-lyric-fetch.ts`), songs via paged prefetch (`lib/primary-tab-prefetch.ts`), `buildLyricMomentsFromRows`, then `lib/shorts-shelf-rotation.ts` (one moment per song per UTC day, batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s. **Per-viewer repeat protection (device):** `localStorage` seen list (2s dwell, 7d TTL, capped) — **seen ordering applies only when appending the next batch** (`lib/feed-shorts-stable-playlist.ts`); the on-screen playlist order is frozen after load so scroll/swipe-back stay stable. Signed-in and signed-out share the same device list. Does **not** use PostHog. **Feed card Today:** 9:16 framed card (same `StageMomentCard` / credit plate as Studio Shorts export), 12px side inset + 48px action-rail reserve, no Margo mark. **Eligibility Today:** `status=live`, audio URL, **`shorts_enabled=true` (opt-in; new uploads default off in Studio)**, vibed line, CDN-safe playback URL, `owner_profile_id` present (`hooks/useFeedShortsClips.ts`). **Rotation/eligibility must never depend on PostHog** — analytics are observe-only. **PUBLIC:** “Artists opt in per song for feed Shorts; separate from Promote.”
+**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: paginated vibed `lyric_lines` capped at **200 rows** (`lib/feed-shorts-lyric-fetch.ts`), songs via paged prefetch (`lib/primary-tab-prefetch.ts`), `buildLyricMomentsFromRows`, then `lib/shorts-shelf-rotation.ts` (one moment per song per UTC day, batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s. **Per-viewer repeat protection (device):** `localStorage` seen list (2s dwell, 7d TTL, capped) — **seen ordering applies only when appending the next batch** (`lib/feed-shorts-stable-playlist.ts`); the on-screen playlist order is frozen after load so scroll/swipe-back stay stable. Signed-in and signed-out share the same device list. Does **not** use PostHog. **Feed card Today:** 9:16 centered card (`lib/shorts-frame-layout.ts`), unified Shorts layout (`lib/shorts-unified-card-layout.ts`), no Margo mark, no progress line. **Eligibility Today:** `status=live`, audio URL, **`shorts_enabled=true` (opt-in; new uploads default off in Studio)**, vibed line, CDN-safe playback URL, `owner_profile_id` present (`hooks/useFeedShortsClips.ts`). **Rotation/eligibility must never depend on PostHog** — analytics are observe-only. **PUBLIC:** “Artists opt in per song for feed Shorts; separate from Promote.”
 
 | Scale | Expected behavior | Stress point |
 |-------|-------------------|--------------|
@@ -108,31 +108,27 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 ### Shorts and export presentation standard (**Today**)
 
-**Owner:** `lib/lyric-presentation-standard.ts` (constants in `lib/lyric-presentation-constants.ts`). Semantic row rules live in `lib/lyric-moment-presenter.ts` (abbreviation guard in `lib/lyric-abbreviation-splits.ts`). Feed layout adapter: `lib/feed-shorts-lyric-layout.ts`. Export Shorts layout: `lib/moment-export/layout/social-export-layout.ts` (`layoutVariant === 'shorts'`) and `presentLyricTextShortsStandard` in `lib/moment-export/layout/text-layout.ts`. **Feed card shell:** framed 9:16 `StageMomentCard` + `StageSocialCardLayers` (same credit plate as Studio export), 12px side inset + 48px action-rail reserve, no Margo mark — `components/feed-shorts-pager.tsx`, `lib/shorts-frame-layout.ts`.
+**One path:** Feed Shorts, Studio Promote preview, and 9:16 MP4 export share `lib/shorts-unified-card-layout.ts` (via `resolveStageCardLayout` → `resolveSocialExportLayout` when `layoutVariant === 'shorts'`), rendered in React by `StageMomentCard` + `StageSocialCardLayers`. Semantic lyrics: `lib/lyric-presentation-standard.ts` + `lib/lyric-moment-presenter.ts` (abbreviation guard: `lib/lyric-abbreviation-splits.ts`). **Feed-only:** signed-out **Sign up** pill (`components/shorts-card-chrome.tsx`), no Margo mark, tap/mute chrome — no feed-specific lyric/plate typography.
 
-**Frame:** All measures are fractions of frame width **W** (`cqw` in feed; in export, W/100 px; at **1080px** wide, **1cqw = 10.8px**).
+**Card size (feed pager):** `width = min(availableWidth − 2×12px, availableHeight × 9/16)`; `height = width × 16/9`; card centered horizontally and vertically in the scroll slide (`lib/shorts-frame-layout.ts`). Signed-in and signed-out use the same size. Future action rail overlays inside the card’s right edge and takes no layout space (empty today).
 
-**Fonts:** Lyrics **Lora** (upright primary, italic secondary); song/artist/progress chrome **Geist** — same families in feed and export.
+**Frame:** All measures are fractions of card width **W** (`cqw` in CSS; layout resolver uses W/100 px).
 
-**Row rules (order):** From `lib/lyric-moment-presenter.ts` — remove `♪`, split on `\n`, sentence-end splits on long rows, one capital split with guards (skip when ≥50% words capitalized, both parts ≥10 chars, never before `I`), script change to a secondary row; cap **6** rows.
+**Fonts:** Lyrics **Lora**; title, artist, pill **Geist**.
 
-**Sizing:** Three **fixed** primary sizes by total primary character count — ≤45 → **7.6** cqw, ≤90 → **6.6** cqw, longer → **6.0** cqw. **No** continuous shrink. A row that does not fit at its tier uses balanced wrapping (**≤2** visual lines per semantic row). Rows that fit stay one line. Line-height **1.28**. Secondary rows: **74%** of lyric size, italic, muted (**0.74** opacity), **0.25em** gap above, wrap allowed. Side padding **7** cqw. Lyric block centered horizontally and vertically at **42%** of frame height.
+**Sizing:** Primary size by primary-row character count only — ≤45 → **7.6** cqw, ≤90 → **6.6** cqw, longer → **6.0** cqw (three tiers, no shrink-to-fit loop). Line-height **1.28**; text centered; letter-spacing normal. Lyric block vertically centered on **42%** of card height; side padding **7** cqw each side; max **6** rows.
 
-**Footer (unchanged proportions):** Progress bar, cover, title, artist keep the same relative positions; colors from stage theme tokens.
+**Wrapping:** Rows that fit on one line never wrap; others balanced-wrap to at most **2** lines at content width `W − 14%`. Secondary rows (translation, romanization, parenthetical): **74%** of primary size, italic, muted, **0.25em** gap above. Gap between separate primary rows: **0.38em** (Promote `stanzaGapEm`).
 
-| Token | Feed (cqw / fraction) | Export at W=1080px |
-|-------|------------------------|---------------------|
-| Primary size tier A | 7.6 cqw | 82.08 px |
-| Primary size tier B | 6.6 cqw | 71.28 px |
-| Primary size tier C | 6.0 cqw | 64.8 px |
-| Side padding | 7 cqw (7% W) | 75.6 px each side → 928.8 px content |
-| Line-height | 1.28 | 1.28 |
-| Secondary size | 74% of primary px | 74% of primary px |
-| Secondary gap | 0.25em (primary) | 0.25em (primary) |
-| Block center Y | 42% frame height | 42% frame height |
-| Max semantic rows | 6 | 6 |
+**Footer plate:** Width **77%** of W, centered horizontally, vertically centered on **80%** of card height; cover, title, artist, radius/padding from `LYRIC_PRESENTATION_PLATE_*` / `LYRIC_PRESENTATION_META_*` in `lib/lyric-presentation-constants.ts`. Long titles ellipsize the same in feed and Promote. **No** playback progress line on the feed card.
 
-**Tests:** `lib/lyric-presentation-standard.test.ts` — golden layout through feed (`layoutFeedShortsLyric`) and export (`layoutLyricPresentationDisplay` / `presentLyricTextShortsStandard`); row-parser fixtures in `lib/lyric-moment-presenter.test.ts`.
+**Sign up pill (signed-out feed only):** top-right **4** cqw inset from top and right; must not overlap lyric, plate, or mute; lyric/plate positions unchanged when hidden.
+
+**Mute (feed):** **2.5** cqw inset from bottom-right (matches Promote preview **10px** at 400px card width). Card radius **4.5** cqw.
+
+**Stories dock:** Fixed bottom-right; **12px** + `safe-area-inset-right` / `safe-area-inset-bottom` via `--margo-stories-dock-inset-*` in `app/globals.css` (no `max-width` clip on the dock). On Feed Shorts, dock sits above the tab bar + Shorts chrome; move dock up if it would cover pill/mute, never the card.
+
+**Tests:** `lib/shorts-card-parity.test.ts` (feed vs Promote resolver parity, tiers, card size, 42%/80%, abbreviations), `lib/shorts-frame-layout.test.ts`, `lib/lyric-presentation-standard.test.ts`, `lib/lyric-moment-presenter.test.ts`.
 
 **Studio copy hint (Today):** `components/studio/song-upload-form.tsx` — non-blocking tip when a lyric row is **>60** chars or has **≥2** sentence endings: “one short line per row looks best in Shorts.”
 

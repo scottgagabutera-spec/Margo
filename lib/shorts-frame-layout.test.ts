@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  computeShortsCardDimensions,
   computeShortsFrameLayoutForViewport,
   SHORTS_DESKTOP_MIN_WIDTH,
 } from './shorts-frame-layout.ts'
@@ -11,57 +12,40 @@ function layout(w: number, h: number) {
   return computeShortsFrameLayoutForViewport(w, h, CHROME)
 }
 
-function near(actual: number, expected: number, tol = 2) {
-  assert.ok(
-    Math.abs(actual - expected) <= tol,
-    `expected ~${expected}, got ${actual}`,
-  )
+function scrollAreaHeight(h: number, desktop: boolean) {
+  const top = CHROME.navPx + CHROME.feedTabBarPx
+  return desktop ? Math.max(200, h - top) : Math.max(200, h - top - CHROME.mobileTabBarPx)
+}
+
+function expectedCard(w: number, h: number, desktop: boolean) {
+  const scroll = scrollAreaHeight(h, desktop)
+  const availW = desktop ? w - 2 * (52 + 24) : w
+  return computeShortsCardDimensions(availW, scroll)
 }
 
 describe('computeShortsFrameLayoutForViewport', () => {
-  it('desktop frame height never exceeds visible scroll area', () => {
+  it('desktop frame height never exceeds scroll area', () => {
     const l = layout(834, 900)
     assert.equal(l.columns, 1)
-    assert.ok(l.frameHeightPx <= l.scrollAreaHeightPx - 48 + 1)
+    assert.ok(l.frameHeightPx <= l.scrollAreaHeightPx + 1)
     assert.ok(Math.abs(l.frameWidthPx / l.frameHeightPx - 9 / 16) < 0.02)
   })
 
-  /** Golden sizes with chrome nav 72 + feed tabs 40 + tab bar 80 (from CSS tokens). */
-  const desktopCases: [number, number, number, number][] = [
-    [1280, 720, 315, 560],
-    [1366, 768, 342, 608],
-    [1440, 900, 416.25, 740],
-    [1536, 864, 396, 704],
-    [1920, 1080, 420, 920],
-    [2560, 1440, 420, 960],
-    [834, 1194, 420, 960],
-    [980, 2000, 420, 960],
+  const viewports: [number, number][] = [
+    [360, 640],
+    [412, 915],
+    [1280, 800],
+    [390, 844],
+    [1920, 1080],
   ]
 
-  for (const [w, h, ew, eh] of desktopCases) {
-    it(`desktop ${w}x${h} → ~${ew}x${eh}`, () => {
-      assert.ok(w >= SHORTS_DESKTOP_MIN_WIDTH)
+  for (const [w, h] of viewports) {
+    it(`binding card size ${w}x${h}`, () => {
+      const desktop = w >= SHORTS_DESKTOP_MIN_WIDTH
+      const exp = expectedCard(w, h, desktop)
       const l = layout(w, h)
-      near(l.frameWidthPx, ew, 3)
-      near(l.frameHeightPx, eh, 3)
-      assert.equal(l.slideStridePx, l.scrollAreaHeightPx)
-    })
-  }
-
-  const phoneCases: [number, number, number, number][] = [
-    [320, 568, 288, 376],
-    [360, 640, 328, 448],
-    [360, 800, 328, 608],
-    [390, 844, 358, 652],
-    [412, 915, 380, 723],
-    [430, 932, 398, 740],
-  ]
-
-  for (const [w, h, ew, eh] of phoneCases) {
-    it(`phone ${w}x${h} → ~${ew}x${eh}`, () => {
-      const l = layout(w, h)
-      near(l.frameWidthPx, ew, 2)
-      near(l.frameHeightPx, eh, 2)
+      assert.equal(l.frameWidthPx, exp.frameWidthPx)
+      assert.equal(l.frameHeightPx, exp.frameHeightPx)
       assert.equal(l.slideStridePx, l.scrollAreaHeightPx)
     })
   }

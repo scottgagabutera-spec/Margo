@@ -24,6 +24,7 @@ import {
   presentLyricTextFillRegion,
   truncateToWidth,
 } from '@/lib/moment-export/layout/text-layout'
+import { resolveShortsUnifiedCardLayout } from '../../shorts-unified-card-layout.ts'
 import {
   LYRIC_PRESENTATION_LINE_HEIGHT,
   LYRIC_PRESENTATION_SECONDARY_GAP_EM,
@@ -107,6 +108,10 @@ export function resolveSocialExportLayout(
   const isWide = variant === 'wide'
   const isSquare = variant === 'square'
   const format: StageCardFormat = isShorts ? 'shorts' : 'feed'
+
+  if (isShorts) {
+    return resolveShortsUnifiedCardLayout(input, measure, geistFamily)
+  }
 
   const frameHeight = isShorts
     ? Math.round(input.outputHeightPx ?? W * (16 / 9))

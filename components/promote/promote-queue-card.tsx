@@ -589,7 +589,6 @@ export function PromoteQueueCard({
             vibeLabel={previewMoment.vibeLabel}
             hideVibeChrome
             previewVibeChip
-            lyricPreviewScale={1.22}
             cardThemeId={themeId}
             atmosphereId={atmosphereId}
             shapeId={shapeId}
