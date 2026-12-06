@@ -73,7 +73,9 @@ If both would apply, the card shows **Top** (not both).
 
 ### Post resonates
 
-**Increments when:** signed-in user taps Resonate. Unique `(post_id, actor_id)`. Toggle off deletes the row; count follows the table.
+**Increments when:** signed-in user taps Resonate. Unique `(post_id, actor_id)`. Toggle off deletes the row. `post_stats.resonate_count` updates by **±1** per write (no `COUNT(*)` in triggers). Service role may call `recount_resonate_counters()` if drift is suspected (`EXECUTE` revoked from anon/authenticated; Supabase also grants new functions to those roles explicitly, so `REVOKE … FROM PUBLIC` alone is insufficient).
+
+**Direct stats writes:** Clients should not update `post_stats` / `song_stats` resonate columns; resonate paths use `post_resonates` / `song_resonates` only. Table-level grants exist but RLS allows **SELECT** only on stats for anon/authenticated (no write policies).
 
 **Does not count:** signed-out taps (auth gate); a second resonate by the same user; **song** resonates (separate table).
 
@@ -83,7 +85,7 @@ If both would apply, the card shows **Top** (not both).
 
 ### Song resonates
 
-**Increments when:** user resonates a **song** (catalog/karaoke actions). Unique `(song_id, actor_id)`. `song_stats.resonate_count` via trigger.
+**Increments when:** user resonates a **song** (catalog/karaoke actions). Unique `(song_id, actor_id)`. `song_stats.resonate_count` via **±1** trigger (duplicate `song_resonate_changed` recount trigger removed).
 
 **Does not count:** resonating a lyric **post**.
 
@@ -140,6 +142,10 @@ A row in `card_exports` after a PNG download. **Not** shown as a public stat. **
 ### Hub / notifications / messages badges
 
 Unread notification and message **dots** are inbox unread counts, not engagement. They do not feed Trending/Top/New.
+
+### Discover Resonance row and `/discover/resonance`
+
+**Source:** `list_discover_resonance_posts` RPC (migration `20261208120000_resonate_counters_and_list_discover_resonance.sql`) — **SECURITY INVOKER**, keyset pages, **no 200-post cap**. Eligibility matches feed filters plus **public authors only** (`profiles.is_private = false`, not deactivated). Echo/reply posts never appear (`parent_post_id is null`). **Sorts:** `top` = all-time `resonate_count` then `created_at` then `id`; `newest` = `created_at` then `id`; `default` = 14-day **post** `created_at` window (same constant as songs) then same rank order. **Default** display interleaves adjacent same-author cards client-side; pagination cursor always uses SQL order. **Live counts:** resonates can change mid-scroll; one skip/repeat is possible until refresh. Resonance cards do **not** show counts. Indexes in the migration are non-`CONCURRENTLY`; at **100k+** posts build ranking indexes in a **separate** migration with `CREATE INDEX CONCURRENTLY`.
 
 ---
 

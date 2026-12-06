@@ -89,6 +89,6 @@ export function countSongsByOwnerProfile(
 export const DISCOVER_VM_CONTROLS = {
   moments: ['vibe-chips'] as const,
   songs: ['vibe-chips', 'sort-segment'] as const,
-  resonance: ['vibe-chips'] as const,
+  resonance: ['vibe-chips', 'sort-segment'] as const,
   artists: ['sort-segment'] as const,
 } as const
