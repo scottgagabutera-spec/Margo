@@ -84,7 +84,7 @@ function mapRow(row: RpcRow): DiscoverArtistRow {
   }
 }
 
-function cursorFromLastRow(
+export function cursorFromLastRow(
   sort: DiscoverArtistsSort,
   row: RpcRow,
   snapshot: DiscoverArtistsSnapshot,
