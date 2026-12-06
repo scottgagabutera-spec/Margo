@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { ShortsCardChrome } from '@/components/shorts-card-chrome'
 import {
@@ -29,6 +29,8 @@ import {
 } from '@/lib/shorts-frame-layout'
 import {
   buildNextShortsPlaylistBatch,
+  shortsDailyPoolSignature,
+  type ShortsRecycleCursor,
   feedShortsClipStableKey,
   mergeAppendedPlaylist,
   syncFeedShortsPlaylistFromClips,
@@ -256,11 +258,20 @@ export function FeedShortsPager({
   const [playlist, setPlaylist] = useState<LyricMoment[]>([])
   const playlistKeysRef = useRef(new Set<string>())
   const appendBatchRef = useRef(0)
+  const recycleCursorRef = useRef<ShortsRecycleCursor | null>(null)
   const playlistInitializedRef = useRef(false)
   const lastAppendAtSettledRef = useRef(-1)
   const didInitialShortsScrollRef = useRef(false)
 
   const pool = dailyPool && dailyPool.length > 0 ? dailyPool : clips
+  const poolSignature = useMemo(
+    () => (pool.length > 0 ? shortsDailyPoolSignature(pool) : ''),
+    [pool],
+  )
+
+  useEffect(() => {
+    recycleCursorRef.current = null
+  }, [poolSignature, utcDay])
 
   useEffect(() => {
     if (loading || !meetsMinimum) return
@@ -286,12 +297,16 @@ export function FeedShortsPager({
     if (lastAppendAtSettledRef.current === settledIndex) return
     lastAppendAtSettledRef.current = settledIndex
     appendBatchRef.current += 1
-    const { clips: next, recyclingPass } = buildNextShortsPlaylistBatch(
+    const batchResult = buildNextShortsPlaylistBatch(
       pool,
       playlistKeysRef.current,
       readShortsSeenDevice(),
       utcHourSlot(new Date()) + appendBatchRef.current,
+      undefined,
+      { utcDay, recycleCursor: recycleCursorRef.current },
     )
+    const { clips: next, recyclingPass } = batchResult
+    if (batchResult.recycleCursor) recycleCursorRef.current = batchResult.recycleCursor
     if (next.length === 0) return
     setPlaylist((prev) => {
       const merged = mergeAppendedPlaylist(prev, next, { allowRepeatKeys: recyclingPass })
