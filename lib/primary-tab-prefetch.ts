@@ -17,9 +17,10 @@ import type { CuratedMomentStored } from '@/lib/moments/curated-types'
 import { bindFeedPostsCache, evictFeedPostFromCache, filterOutDeletedPosts } from '@/lib/feed-post-evict'
 import { DISCOVER_HOME_BATCH } from '@/lib/discover-home-batch'
 import {
-  FEED_SHORTS_LYRIC_MOMENTS_MAX_ROWS,
-  FEED_SHORTS_LYRIC_MOMENTS_PAGE_SIZE,
-} from '@/lib/feed-shorts-lyric-fetch'
+  ELIGIBLE_SONG_MOMENTS_PAGE_SIZE,
+  fetchEligibleSongMomentsKeysetPage,
+  fetchEligibleSongMomentsPool,
+} from '@/lib/eligible-song-moments-pool'
 import {
   PROFILE_AUTHOR_POST_LIMIT,
   PROFILE_AUTHOR_POST_OLDER_SIZE,
@@ -29,21 +30,8 @@ const supabase = createClient()
 
 export const PRIMARY_TAB_STALE_MS = 60_000
 
-/** Vibed line used by Discover Moments / Mixtapes / vibe filters. */
-export type LyricMomentRow = {
-  lineIndex: number
-  text: string
-  startSec: number
-  endSec: number
-  songId: string
-  songTitle: string
-  artist: string
-  ownerProfileId?: string | null
-  artwork?: string | null
-  audioUrl?: string | null
-  vibes: string[]
-  atmosphere?: AtmosphereId
-}
+export type { LyricMomentRow } from '@/lib/lyric-moment-row'
+import type { LyricMomentRow } from '@/lib/lyric-moment-row'
 
 // ── Posts (Feed / Discover resonance) ────────────────────────────────
 
@@ -372,7 +360,8 @@ export function transformSongRowLight(row: RawSongRow): Song {
 const songsCache: CacheEntry<Song[]> = { data: null, loadedAt: 0, inflight: null }
 
 type DiscoverSongsCache = CacheEntry<Song[]> & {
-  nextOffset: number
+  cursorCreatedAt: string | null
+  cursorId: string | null
   hasMore: boolean
 }
 
@@ -380,7 +369,8 @@ const songsDiscoverCache: DiscoverSongsCache = {
   data: null,
   loadedAt: 0,
   inflight: null,
-  nextOffset: 0,
+  cursorCreatedAt: null,
+  cursorId: null,
   hasMore: true,
 }
 
@@ -417,6 +407,36 @@ export async function fetchSongsLightBatch(offset: number, limit: number): Promi
   return ((data as unknown as RawSongRow[]) || []).map(transformSongRowLight)
 }
 
+/** Discover home: newest live songs first (keyset, no legacy order). */
+export async function fetchSongsDiscoverHomeBatch(
+  afterCreatedAt: string | null,
+  afterId: string | null,
+  limit: number,
+): Promise<Song[]> {
+  let query = supabase
+    .from('songs')
+    .select(SONGS_SELECT_LIGHT)
+    .is('deleted_at', null)
+    .not('status', 'eq', 'hidden')
+    .not('status', 'eq', 'archived')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit)
+
+  if (afterCreatedAt != null && afterId != null) {
+    query = query.or(
+      `and(created_at.lt.${afterCreatedAt}),and(created_at.eq.${afterCreatedAt},id.lt.${afterId})`,
+    )
+  }
+
+  const { data, error } = await query
+  if (error) {
+    console.error('fetchSongsDiscoverHomeBatch: failed', error)
+    return []
+  }
+  return ((data as unknown as RawSongRow[]) || []).map(transformSongRowLight)
+}
+
 export function peekSongsDiscoverCache(): { data: Song[]; loadedAt: number; hasMore: boolean } | null {
   if (!songsDiscoverCache.data) return null
   return {
@@ -436,9 +456,11 @@ export function warmSongsDiscoverHome(opts?: { force?: boolean }): Promise<Song[
   }
   if (!force && songsDiscoverCache.inflight) return songsDiscoverCache.inflight
 
-  const p = fetchSongsLightBatch(0, DISCOVER_HOME_BATCH).then((rows) => {
+  const p = fetchSongsDiscoverHomeBatch(null, null, DISCOVER_HOME_BATCH).then((rows) => {
     songsDiscoverCache.data = rows
-    songsDiscoverCache.nextOffset = rows.length
+    const last = rows[rows.length - 1]
+    songsDiscoverCache.cursorCreatedAt = last?.createdAt ?? null
+    songsDiscoverCache.cursorId = last?.id ?? null
     songsDiscoverCache.hasMore = rows.length >= DISCOVER_HOME_BATCH
     songsDiscoverCache.loadedAt = Date.now()
     songsDiscoverCache.inflight = null
@@ -456,12 +478,19 @@ export function loadMoreSongsDiscoverHome(): Promise<Song[]> {
     return Promise.resolve(songsDiscoverCache.data)
   }
   if (songsDiscoverCache.inflight) return songsDiscoverCache.inflight
-  const offset = songsDiscoverCache.nextOffset
-  const p = fetchSongsLightBatch(offset, DISCOVER_HOME_BATCH).then((rows) => {
+  const p = fetchSongsDiscoverHomeBatch(
+    songsDiscoverCache.cursorCreatedAt,
+    songsDiscoverCache.cursorId,
+    DISCOVER_HOME_BATCH,
+  ).then((rows) => {
     const prev = songsDiscoverCache.data || []
     songsDiscoverCache.hasMore = rows.length >= DISCOVER_HOME_BATCH
     songsDiscoverCache.data = [...prev, ...rows]
-    songsDiscoverCache.nextOffset += rows.length
+    const last = rows[rows.length - 1]
+    if (last) {
+      songsDiscoverCache.cursorCreatedAt = last.createdAt ?? null
+      songsDiscoverCache.cursorId = last.id
+    }
     songsDiscoverCache.loadedAt = Date.now()
     songsDiscoverCache.inflight = null
     return songsDiscoverCache.data
@@ -537,115 +566,9 @@ async function fetchCuratedMomentsBySong(): Promise<Record<string, CuratedMoment
   return out
 }
 
-async function fetchSongAtomsForMoments(
-  songIds: string[],
-  vibesBySongLine: Map<string, string[]>,
-): Promise<Record<string, CatalogLyricAtom[]>> {
-  const out: Record<string, CatalogLyricAtom[]> = {}
-  if (songIds.length === 0) return out
-
-  const { data, error } = await supabase
-    .from('lyric_lines')
-    .select('song_id, line_index, text, start_sec, end_sec')
-    .in('song_id', songIds)
-
-  if (error) {
-    console.error('fetchSongAtomsForMoments: failed', error)
-    return out
-  }
-
-  for (const row of data || []) {
-    const songId = row.song_id as string
-    const lineIndex = row.line_index as number
-    const vibeKey = `${songId}_${lineIndex}`
-    const atom: CatalogLyricAtom = {
-      lineIndex,
-      text: row.text,
-      startSec: Number(row.start_sec),
-      endSec: Number(row.end_sec),
-      vibes: vibesBySongLine.get(vibeKey) || [],
-    }
-    if (!out[songId]) out[songId] = []
-    out[songId].push(atom)
-  }
-
-  for (const id of Object.keys(out)) {
-    out[id].sort((a, b) => a.lineIndex - b.lineIndex)
-  }
-  return out
-}
-
-const LYRIC_MOMENT_LINE_SELECT = `
-  line_index,
-  text,
-  start_sec,
-  end_sec,
-  song_id,
-  lyric_line_vibes!inner ( vibe ),
-  songs!inner (
-    id,
-    title,
-    artist_display_name,
-    owner_profile_id,
-    artwork_url,
-    audio_url,
-    status,
-    atmosphere
-  )
-`
-
-function mapLyricMomentRows(
-  data: Record<string, unknown>[] | null,
-): { out: LyricMomentRow[]; vibesBySongLine: Map<string, string[]> } {
-  const out: LyricMomentRow[] = []
-  const vibesBySongLine = new Map<string, string[]>()
-  for (const row of data || []) {
-    const song = Array.isArray(row.songs) ? row.songs[0] : row.songs
-    if (!song || (song as { status?: string }).status === 'hidden') continue
-    const vibes = ((row.lyric_line_vibes as { vibe: string }[]) || [])
-      .map((v) => v.vibe)
-      .filter(Boolean)
-    if (vibes.length === 0) continue
-    const songRec = song as {
-      id: string
-      title: string
-      artist_display_name: string
-      owner_profile_id: string
-      artwork_url: string | null
-      audio_url: string | null
-      atmosphere: string | null
-    }
-    vibesBySongLine.set(`${songRec.id}_${row.line_index}`, vibes)
-    out.push({
-      lineIndex: row.line_index as number,
-      text: row.text as string,
-      startSec: Number(row.start_sec),
-      endSec: Number(row.end_sec),
-      songId: songRec.id,
-      songTitle: songRec.title,
-      artist: songRec.artist_display_name,
-      ownerProfileId: songRec.owner_profile_id,
-      artwork: songRec.artwork_url,
-      audioUrl: songRec.audio_url,
-      vibes,
-      atmosphere: parseAtmosphere(songRec.atmosphere),
-    })
-  }
-  return { out, vibesBySongLine }
-}
-
-async function mergeMomentSongAtoms(
-  songIds: string[],
-  vibesBySongLine: Map<string, string[]>,
-) {
-  if (songIds.length === 0) return
-  const batch = await fetchSongAtomsForMoments(songIds, vibesBySongLine)
-  momentsAtomsCache.data = { ...(momentsAtomsCache.data || {}), ...batch }
-  momentsAtomsCache.loadedAt = Date.now()
-}
-
 type DiscoverMomentsCache = CacheEntry<LyricMomentRow[]> & {
-  nextOffset: number
+  cursorCreatedAt: string | null
+  cursorId: string | null
   hasMore: boolean
 }
 
@@ -653,25 +576,35 @@ const momentsDiscoverCache: DiscoverMomentsCache = {
   data: null,
   loadedAt: 0,
   inflight: null,
-  nextOffset: 0,
+  cursorCreatedAt: null,
+  cursorId: null,
   hasMore: true,
 }
 
-export async function fetchLyricMomentsPage(offset: number, limit: number): Promise<LyricMomentRow[]> {
-  const { data, error } = await supabase
-    .from('lyric_lines')
-    .select(LYRIC_MOMENT_LINE_SELECT)
-    .range(offset, offset + limit - 1)
+function mergeEligibleAtomsIntoCache(atomsBySong: Record<string, CatalogLyricAtom[]>): void {
+  if (Object.keys(atomsBySong).length === 0) return
+  momentsAtomsCache.data = { ...(momentsAtomsCache.data || {}), ...atomsBySong }
+  momentsAtomsCache.loadedAt = Date.now()
+}
 
-  if (error) {
-    console.error('fetchLyricMomentsPage: failed', error)
-    return []
+async function loadEligibleMomentKeysetPage(
+  afterCreatedAt: string | null,
+  afterId: string | null,
+  onlyShorts: boolean,
+): Promise<{ rows: LyricMomentRow[]; hasMore: boolean; cursorCreatedAt: string | null; cursorId: string | null }> {
+  const page = await fetchEligibleSongMomentsKeysetPage({
+    onlyShorts,
+    afterCreatedAt,
+    afterId,
+  })
+  mergeEligibleAtomsIntoCache(page.atomsBySong)
+  const last = page.picks[page.picks.length - 1]
+  return {
+    rows: page.rows,
+    hasMore: page.picks.length >= ELIGIBLE_SONG_MOMENTS_PAGE_SIZE,
+    cursorCreatedAt: last?.createdAt ?? null,
+    cursorId: last?.songId ?? null,
   }
-
-  const { out, vibesBySongLine } = mapLyricMomentRows((data as Record<string, unknown>[]) || null)
-  const songIds = [...new Set(out.map((r) => r.songId))]
-  await mergeMomentSongAtoms(songIds, vibesBySongLine)
-  return out
 }
 
 export function peekMomentsDiscoverCache(): {
@@ -697,10 +630,11 @@ export function warmLyricMomentsDiscoverHome(opts?: { force?: boolean }): Promis
   }
   if (!force && momentsDiscoverCache.inflight) return momentsDiscoverCache.inflight
 
-  const p = fetchLyricMomentsPage(0, DISCOVER_HOME_BATCH).then((rows) => {
+  const p = loadEligibleMomentKeysetPage(null, null, false).then(({ rows, hasMore, cursorCreatedAt, cursorId }) => {
     momentsDiscoverCache.data = rows
-    momentsDiscoverCache.nextOffset = DISCOVER_HOME_BATCH
-    momentsDiscoverCache.hasMore = rows.length >= DISCOVER_HOME_BATCH
+    momentsDiscoverCache.cursorCreatedAt = cursorCreatedAt
+    momentsDiscoverCache.cursorId = cursorId
+    momentsDiscoverCache.hasMore = hasMore
     momentsDiscoverCache.loadedAt = Date.now()
     momentsDiscoverCache.inflight = null
     return rows
@@ -717,12 +651,16 @@ export function loadMoreLyricMomentsDiscoverHome(): Promise<LyricMomentRow[]> {
     return Promise.resolve(momentsDiscoverCache.data)
   }
   if (momentsDiscoverCache.inflight) return momentsDiscoverCache.inflight
-  const offset = momentsDiscoverCache.nextOffset
-  const p = fetchLyricMomentsPage(offset, DISCOVER_HOME_BATCH).then((rows) => {
+  const p = loadEligibleMomentKeysetPage(
+    momentsDiscoverCache.cursorCreatedAt,
+    momentsDiscoverCache.cursorId,
+    false,
+  ).then(({ rows, hasMore, cursorCreatedAt, cursorId }) => {
     const prev = momentsDiscoverCache.data || []
-    momentsDiscoverCache.hasMore = rows.length >= DISCOVER_HOME_BATCH
+    momentsDiscoverCache.hasMore = hasMore
     momentsDiscoverCache.data = [...prev, ...rows]
-    momentsDiscoverCache.nextOffset += DISCOVER_HOME_BATCH
+    momentsDiscoverCache.cursorCreatedAt = cursorCreatedAt
+    momentsDiscoverCache.cursorId = cursorId
     momentsDiscoverCache.loadedAt = Date.now()
     momentsDiscoverCache.inflight = null
     return momentsDiscoverCache.data
@@ -734,26 +672,13 @@ export function loadMoreLyricMomentsDiscoverHome(): Promise<LyricMomentRow[]> {
   return p
 }
 
-/** Paginated lyric moment load (Postgres). Use maxRows for feed Shorts; omit for full catalog pages. */
-export async function fetchLyricMomentsPaginated(maxRows?: number): Promise<LyricMomentRow[]> {
-  const pageSize = FEED_SHORTS_LYRIC_MOMENTS_PAGE_SIZE
-  const cap = maxRows ?? Number.POSITIVE_INFINITY
-  const out: LyricMomentRow[] = []
-  let offset = 0
-  while (out.length < cap) {
-    const limit = Math.min(pageSize, cap - out.length)
-    const page = await fetchLyricMomentsPage(offset, limit)
-    if (!page.length) break
-    out.push(...page)
-    if (page.length < limit) break
-    offset += page.length
-  }
-  return out
-}
-
-/** @deprecated use fetchLyricMomentsPaginated — kept as alias for full catalog. */
-export async function fetchLyricMoments(): Promise<LyricMomentRow[]> {
-  return fetchLyricMomentsPaginated()
+/** Full eligible song-level moment pool (one row per song, UTC-day pick). */
+export async function fetchEligibleLyricMomentsForCatalog(options: {
+  onlyShorts: boolean
+}): Promise<LyricMomentRow[]> {
+  const pool = await fetchEligibleSongMomentsPool({ onlyShorts: options.onlyShorts })
+  mergeEligibleAtomsIntoCache(pool.atomsBySong)
+  return pool.rows
 }
 
 export function peekMomentsCache(): { data: LyricMomentRow[]; loadedAt: number } | null {
@@ -782,7 +707,7 @@ export function warmLyricMoments(opts?: { force?: boolean }): Promise<LyricMomen
   }
   if (momentsCache.inflight) return momentsCache.inflight
 
-  const p = fetchLyricMomentsPaginated().then(async (rows) => {
+  const p = fetchEligibleLyricMomentsForCatalog({ onlyShorts: false }).then(async (rows) => {
     momentsCache.data = rows
     momentsCache.loadedAt = Date.now()
     momentsCache.inflight = null
@@ -827,7 +752,7 @@ export function warmLyricMomentsForFeedShorts(opts?: { force?: boolean }): Promi
   }
   if (momentsFeedShortsCache.inflight) return momentsFeedShortsCache.inflight
 
-  const p = fetchLyricMomentsPaginated(FEED_SHORTS_LYRIC_MOMENTS_MAX_ROWS)
+  const p = fetchEligibleLyricMomentsForCatalog({ onlyShorts: true })
     .then((rows) => {
       momentsFeedShortsCache.data = rows
       momentsFeedShortsCache.loadedAt = Date.now()
@@ -840,6 +765,35 @@ export function warmLyricMomentsForFeedShorts(opts?: { force?: boolean }): Promi
     })
   momentsFeedShortsCache.inflight = p
   return p
+}
+
+/** Clear Discover home + Shorts caches after a song goes live (next open refetches). */
+export function invalidatePrimaryTabDiscoveryCaches(): void {
+  songsDiscoverCache.data = null
+  songsDiscoverCache.loadedAt = 0
+  songsDiscoverCache.inflight = null
+  songsDiscoverCache.cursorCreatedAt = null
+  songsDiscoverCache.cursorId = null
+  songsDiscoverCache.hasMore = true
+
+  momentsDiscoverCache.data = null
+  momentsDiscoverCache.loadedAt = 0
+  momentsDiscoverCache.inflight = null
+  momentsDiscoverCache.cursorCreatedAt = null
+  momentsDiscoverCache.cursorId = null
+  momentsDiscoverCache.hasMore = true
+
+  momentsFeedShortsCache.data = null
+  momentsFeedShortsCache.loadedAt = 0
+  momentsFeedShortsCache.inflight = null
+
+  momentsCache.data = null
+  momentsCache.loadedAt = 0
+  momentsCache.inflight = null
+
+  momentsAtomsCache.data = null
+  momentsAtomsCache.loadedAt = 0
+  momentsAtomsCache.inflight = null
 }
 
 /** Map tab path → warm fetches (no Realtime, no pane mount). */

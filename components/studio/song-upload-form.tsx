@@ -19,6 +19,7 @@ import {
   depthSectionTitle,
 } from '@/lib/depth-page-brand'
 import { lyricsDraftNeedsShortsLineTip } from '@/lib/studio/lyrics-shorts-line-tip'
+import { invalidatePrimaryTabDiscoveryCaches } from '@/lib/primary-tab-prefetch'
 
 const supabase = createClient()
 const font = DEPTH_PAGE.fontUi
@@ -282,7 +283,7 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
   const [artistName, setArtistName] = useState(artistDisplayName)
   const [description, setDescription] = useState('')
   const [isAiGenerated, setIsAiGenerated] = useState(false)
-  const [shortsEnabled, setShortsEnabled] = useState(false)
+  const [shortsEnabled, setShortsEnabled] = useState(true)
   const [atmosphere, setAtmosphere] = useState<AtmosphereId>('still')
   const [audioFile, setAudioFile] = useState<File | null>(null)
   const [artworkFile, setArtworkFile] = useState<File | null>(null)
@@ -467,6 +468,7 @@ export function SongUploadForm({ artistDisplayName, artistUsername = null, onCom
       .update({ status: 'live' })
       .eq('id', targetSongId)
     if (publishErr) throw new Error('Song processed but could not go live. Try publishing again.')
+    invalidatePrimaryTabDiscoveryCaches()
 
     if (opts?.closeOnDone === false) {
       await reloadLyricLines(targetSongId)

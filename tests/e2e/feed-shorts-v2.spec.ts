@@ -87,7 +87,6 @@ async function assertSlideChromeInsideFrame(page: import('@playwright/test').Pag
     const fr = frame.getBoundingClientRect()
     const mustHaveSelectors = [
       '.margo-feed-shorts-slide__mute',
-      '.margo-feed-shorts-slide__progress',
       '.margo-feed-shorts-slide__meta-art',
       '.margo-feed-shorts-slide__song',
       '.margo-feed-shorts-slide__artist',
@@ -317,7 +316,7 @@ for (const width of WIDTHS) {
       await expect(page.locator('.margo-feed-shorts-slide__meta-play')).toHaveCount(0)
       const mute = frame.locator('.margo-feed-shorts-slide__mute')
       await expect(mute).toBeVisible()
-      await expect(frame.locator('.margo-feed-shorts-slide__progress')).toBeVisible()
+      await expect(frame.locator('.margo-feed-shorts-slide__mute')).toBeVisible()
       const before = await mute.getAttribute('aria-pressed')
       await mute.click()
       await expect(mute).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true')

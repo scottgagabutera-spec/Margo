@@ -1,6 +1,17 @@
 # Fairness, discovery, Shorts, and catalog — architecture notes
 
-Read the repo before changing behavior (last aligned: December 2026, post–PR #439). Labels: **Today** = shipped; **Proposed** = intended build; **Needs Scott's approval** = product/policy not decided or not funded yet. **PUBLIC** = explain to users; **INTERNAL** = operators only.
+Read the repo before changing behavior (last aligned: December 2026, discovery visibility PR). Labels: **Today** = shipped; **Proposed** = intended build; **Needs Scott's approval** = product/policy not decided or not funded yet. **PUBLIC** = explain to users; **INTERNAL** = operators only.
+
+### ELIGIBILITY · OPPORTUNITY · EXPOSURE · PERFORMANCE (**INTERNAL**)
+
+| Term | Meaning |
+|------|---------|
+| **ELIGIBILITY** | A song/artist/moment may enter discovery (live, active artist, vibed line, audio, Shorts opt-in when applicable). |
+| **OPPORTUNITY** | An eligible item is included in the daily candidate pool or shelf rotation for a chance to be shown — **not** the same as being seen. A pool row is an opportunity. |
+| **EXPOSURE** | A genuine impression (visible, dwell-qualified) — measured later in Postgres; not used for fairness rotation today. |
+| **PERFORMANCE** | Audience response (plays, resonates, saves) used only with exposure-adjusted caps in future ranking — not in the visibility PR. |
+
+**Today — song-level pool:** `list_eligible_song_moments` (migration `20261206120000_list_eligible_song_moments.sql`, **apply in Supabase after review**) returns **one vibed line per eligible song** with the same UTC-day pick as `pickDailyMomentForSong` in `lib/shorts-shelf-rotation.ts`. Client pages with **keyset** `(created_at desc, id desc)` — **no OFFSET**, **no 200-row cap**. Fallback in `lib/eligible-song-moments-pool.ts` if the RPC is not applied yet. Discover home **Songs** row: **newest 12** by `created_at` (legacy `order` ignored on home). Discover **Moments** home and see-all use the same eligible set (≤ one moment per song). **Studio:** new uploads default **Shorts ON** (`song-upload-form.tsx`); existing rows unchanged. **Go-live:** `invalidatePrimaryTabDiscoveryCaches()` clears tab caches so the next open refetches (not PostHog).
 
 **Founder decisions (locked):**
 1. **Feed Shorts is opt-in per song** (`songs.shorts_enabled`). **Studio Promote** (queue, encode, YouTube/TikTok) is a **separate** path — promote approval does **not** gate feed Shorts and feed opt-out does **not** block promote.
@@ -11,17 +22,15 @@ Read the repo before changing behavior (last aligned: December 2026, post–PR #
 
 ## 1. Shorts at scale (10k → 100k songs)
 
-**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: paginated vibed `lyric_lines` capped at **200 rows** (`lib/feed-shorts-lyric-fetch.ts`), songs via paged prefetch (`lib/primary-tab-prefetch.ts`), `buildLyricMomentsFromRows`, then `lib/shorts-shelf-rotation.ts` (one moment per song per UTC day, batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s. **Per-viewer repeat protection (device):** `localStorage` seen list (2s dwell, 7d TTL, capped) — **seen ordering applies only when appending the next batch** (`lib/feed-shorts-stable-playlist.ts`); the on-screen playlist order is frozen after load so scroll/swipe-back stay stable. Signed-in and signed-out share the same device list. Does **not** use PostHog. **Feed card Today:** 9:16 centered card; Promote-parity layout (`lib/promote-shorts-card.ts`); M logo + preview scale 1.22; no progress line. **Eligibility Today:** `status=live`, audio URL, **`shorts_enabled=true` (opt-in; new uploads default off in Studio)**, vibed line, CDN-safe playback URL, `owner_profile_id` present (`hooks/useFeedShortsClips.ts`). **Rotation/eligibility must never depend on PostHog** — analytics are observe-only. **PUBLIC:** “Artists opt in per song for feed Shorts; separate from Promote.”
+**Today (INTERNAL):** Feed Shorts are env-gated (`NEXT_PUBLIC_MARGO_FEED_SHORTS_ENABLED`, default off). Shelf input: **full eligible song-level pool** via `list_eligible_song_moments` + neighbor line hydrate (`lib/eligible-song-moments-pool.ts`, `lib/primary-tab-prefetch.ts`), then existing `buildDailyClipsPerSong` → `rotateShortsBatch` (batch ≤20, round-robin by **`owner_profile_id`**, `computeMaxPerArtist`). Client cache ~60s unless invalidated on go-live. **Per-viewer repeat protection (device):** `localStorage` seen list (2s dwell, 7d TTL) — stable playlist unchanged (`lib/feed-shorts-stable-playlist.ts`). Does **not** use PostHog for rotation. **Eligibility:** `status=live`, audio, **`shorts_enabled` not false**, vibed line, active `owner_profile_id`, CDN-safe URL (`hooks/useFeedShortsClips.ts`). **New uploads default Shorts ON**; artists may opt out per song.
 
 | Scale | Expected behavior | Stress point |
 |-------|-------------------|--------------|
-| ~10k songs / dozens–hundreds of artists | Shelf usually fills; daily dedupe per song works | **200-row cap** may omit tail songs if sort order is stale |
-| ~100k songs | Same client pipeline; eligible set is **sampled**, not exhaustive | Tail artists/songs under-represented; repeat feel if sample skewed |
-| Beyond 100k (later) | Needs server-side candidate API | Full client assembly not viable |
+| ~10k songs | Keyset RPC pages (50) until pool complete (max 1000 songs per build) | Line hydrate query per page |
+| ~100k songs | Same; may need nightly pool table later | Client pool build latency |
+| Beyond 100k (later) | Precomputed daily pool — **Needs Scott's approval** | — |
 
-**Proposed — build now (before nightly jobs):**
-1. **SQL + indexes audit** on the Shorts eligibility query path (`lyric_line_vibes` / `lyric_lines` join, `songs` filters: `status`, `shorts_enabled`, `owner_profile_id`). Goal: raise or replace the 200-row cap with **keyset pagination** or **server-side “eligible moments” query** if indexes make full eligibility cheap enough.
-2. Document cap and sort order in runbooks (**INTERNAL**).
+**Proposed — build only if RPC latency insufficient:**
 
 **Proposed — build only if query/index path insufficient:**
 - Nightly **eligible moment snapshot** (metadata only: `song_id`, `line_id`, `owner_profile_id`, vibes) — **Needs Scott's approval** for ops cost.
@@ -176,7 +185,8 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 ## 10. Implementation gaps vs approval gaps
 
 **Real implementation gaps (code/data today):**
-- **200-row** moment prefetch cap; no keyset/server candidate API; `shorts_enabled` not in SQL filter yet.
+- **EXPOSURE** ledger and PERFORMANCE-based catalog sort still **Proposed** (not this PR).
+- Apply migration `20261206120000_list_eligible_song_moments.sql` in Supabase when ready (Scott).
 - DB default for `shorts_enabled` may still be `true` for rows inserted outside Studio (migration **Proposed**).
 - **No** onboarding country/languages fields.
 - **No** new-artist slot code (intentionally inactive).
