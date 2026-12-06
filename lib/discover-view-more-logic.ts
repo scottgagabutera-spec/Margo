@@ -64,6 +64,7 @@ export type ArtistRow = {
   displayName: string | null
   avatarUrl: string | null
   artistStatus: string | null
+  liveSongCount?: number
 }
 
 export function sortArtistsCatalog(artists: ArtistRow[]): ArtistRow[] {
@@ -89,5 +90,5 @@ export const DISCOVER_VM_CONTROLS = {
   moments: ['vibe-chips'] as const,
   songs: ['vibe-chips', 'sort-segment'] as const,
   resonance: ['vibe-chips'] as const,
-  artists: [] as const,
+  artists: ['sort-segment'] as const,
 } as const

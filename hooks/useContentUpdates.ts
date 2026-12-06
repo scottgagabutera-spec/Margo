@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { shouldAnnounceHubNewArtistFromRealtime } from '@/lib/hub/hub-new-artist-merge'
 
 const supabase = createClient()
 
@@ -102,8 +103,9 @@ export function useContentUpdates(options: { enabled: boolean }) {
         .limit(CATCH_UP_LIMIT),
       supabase
         .from('profiles')
-        .select('id, username, display_name, is_artist, created_at')
+        .select('id, username, display_name, is_artist, is_private, created_at')
         .eq('is_artist', true)
+        .eq('is_private', false)
         .gt('created_at', artistsSince)
         .order('created_at', { ascending: false })
         .limit(CATCH_UP_LIMIT),
@@ -167,10 +169,10 @@ export function useContentUpdates(options: { enabled: boolean }) {
           username?: string
           display_name?: string | null
           is_artist?: boolean
+          is_private?: boolean
         } | null
         const prev = payload.old as { is_artist?: boolean } | null
-        if (!next?.id || !next.is_artist || !next.username) return
-        if (prev?.is_artist === true) return
+        if (!shouldAnnounceHubNewArtistFromRealtime(next, prev)) return
         mergeArtists([
           {
             id: next.id,
