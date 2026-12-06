@@ -269,7 +269,7 @@ export function StageMomentCard({
   const lyricStyle: CSSProperties = layout
     ? (() => {
       const base = stageCardLyricStyle(layout)
-      if (isShorts || lyricPreviewScale === 1) return base
+      if (lyricPreviewScale === 1) return base
       const px = layout.lyric.style.fontSize * lyricPreviewScale
       return { ...base, fontSize: px }
     })()
@@ -347,7 +347,8 @@ export function StageMomentCard({
             artwork={artwork}
             vibeLabel={showPreviewVibeChip ? vibeLabel : null}
             onVibeChipClick={showPreviewVibeChip ? onVibeChipClick : undefined}
-            hideMark={isShorts && hideShortsMark}
+            hideMark={hideShortsMark}
+            lyricPreviewScale={lyricPreviewScale}
             lyricEnterClassName={
               isShorts && shortsLyricAnimate ? 'margo-feed-shorts-lyric--enter' : undefined
             }

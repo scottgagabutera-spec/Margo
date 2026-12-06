@@ -6831,6 +6831,43 @@ html, body {
   pointer-events: none;
   z-index: 5;
 }
+.margo-feed-skeleton-block {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--border) 55%, transparent) 0%,
+    color-mix(in srgb, var(--border-hi) 70%, transparent) 50%,
+    color-mix(in srgb, var(--border) 55%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: margo-feed-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes margo-feed-skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-feed-skeleton-block {
+    animation: none;
+    background: color-mix(in srgb, var(--border) 55%, transparent);
+  }
+}
+.margo-feed-shorts-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+}
+.margo-feed-shorts-skeleton__card {
+  position: relative;
+  border-radius: 4.5cqw;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
 .margo-feed-shorts-slide__frame {
   position: relative;
   flex: 0 0 auto;
@@ -6906,7 +6943,8 @@ html, body {
 .margo-shorts-card-chrome__signup {
   position: absolute;
   top: 4cqw;
-  right: 4cqw;
+  left: 4cqw;
+  right: auto;
   z-index: 6;
   min-height: var(--margo-touch-min);
   padding: 0.5em 1em;
@@ -7843,6 +7881,8 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
   --margo-stories-dock-inset-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   right: var(--margo-stories-dock-inset-x);
   bottom: calc(var(--margo-page-bottom, 0px) + var(--margo-stories-dock-inset-bottom));
+  width: 44px;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;

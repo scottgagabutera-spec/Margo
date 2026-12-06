@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
+import { PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE } from '@/lib/promote-shorts-card'
 import { SpeakerIcon } from '@/components/speaker-icon'
 import { MargoSongLine } from '@/components/margo-song-line'
 import { toast } from 'sonner'
@@ -589,6 +590,7 @@ export function PromoteQueueCard({
             vibeLabel={previewMoment.vibeLabel}
             hideVibeChrome
             previewVibeChip
+            lyricPreviewScale={PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE}
             cardThemeId={themeId}
             atmosphereId={atmosphereId}
             shapeId={shapeId}

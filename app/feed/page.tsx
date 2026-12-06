@@ -55,7 +55,7 @@ import {
   readFeedReturnSnapshot,
   clearFeedReturnPending,
   shouldReapplyFeedReturn,
-  shouldRestoreFeedTabOnNav,
+  shouldRestoreFeedSubTabSnapshot,
   persistFeedReturnBeforeLeave,
   writeFeedReturnSnapshot,
 } from '@/lib/margo-feed-return'
@@ -932,15 +932,29 @@ function FeedPageInner() {
     }
   }, [feedLive])
 
+  useEffect(() => {
+    if (!feedLive) return
+    const onReselect = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id
+      if (id !== 'feed') return
+      paintFeedSubTab('lyrics')
+      const params = applyFeedContentTab(new URLSearchParams(searchParams.toString()), 'lyrics')
+      const qs = params.toString()
+      router.replace(qs ? `/feed?${qs}` : '/feed', { scroll: false })
+      feedTabRestoredRef.current = true
+    }
+    window.addEventListener('margo:primary-tab-reselect', onReselect)
+    return () => window.removeEventListener('margo:primary-tab-reselect', onReselect)
+  }, [feedLive, paintFeedSubTab, router, searchParams])
+
   useLayoutEffect(() => {
     if (!feedLive) return
     const viaPop = feedNavViaPopRef.current
     feedNavViaPopRef.current = false
     const pending = shouldReapplyFeedReturn()
-    // Forward tab taps must land where they were tapped. The saved-tab
-    // restore only runs on first mount or a real Back (popstate).
-    if (!shouldRestoreFeedTabOnNav({ restored: feedTabRestoredRef.current, viaPop })) {
-      if (pending) clearFeedReturnPending()
+    // Restore saved sub-tab only on Back (popstate) or explicit return pending — never on cold open.
+    if (!shouldRestoreFeedSubTabSnapshot(viaPop, pending)) {
+      feedTabRestoredRef.current = true
       return
     }
     if (feedTabRestoredRef.current && !pending && !viaPop) return

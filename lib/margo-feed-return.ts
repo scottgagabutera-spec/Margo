@@ -144,6 +144,11 @@ export function shouldRestoreFeedTabOnNav(input: { restored: boolean; viaPop: bo
   return !input.restored || input.viaPop
 }
 
+/** Restore saved feed sub-tab from localStorage only on Back or pending return — not cold open. */
+export function shouldRestoreFeedSubTabSnapshot(viaPop: boolean, pendingReturn: boolean): boolean {
+  return viaPop || pendingReturn
+}
+
 export function shouldReapplyFeedReturn(): boolean {
   if (typeof sessionStorage === 'undefined') return false
   try {

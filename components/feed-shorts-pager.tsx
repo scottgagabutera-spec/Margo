@@ -19,7 +19,9 @@ import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { playLyricMomentShort } from '@/lib/lyric-moment-playback'
 import { isBlockedFeedShortsMediaUrl } from '@/lib/feed-shorts-media-url'
 import { pickShortsLook } from '@/lib/shorts-looks'
+import { PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE } from '@/lib/promote-shorts-card'
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
+import { FeedSubtabSkeleton } from '@/components/feed-subtab-skeleton'
 import {
   computeShortsFrameLayoutForViewport,
   SHORTS_DESKTOP_MIN_WIDTH,
@@ -165,7 +167,7 @@ function FeedShortsSlide({
             shortsFeedStableLook
             shapeId="vertical"
             hideVibeChrome
-            hideShortsMark
+            lyricPreviewScale={PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE}
             shortsLyricAnimate={lyricAnimate}
             canPlay={false}
             playing={isPlaying}
@@ -798,7 +800,7 @@ export function FeedShortsPager({
   if (loading) {
     return (
       <div className={`margo-feed-shorts-empty${emptyWithVibe}`}>
-        <p className="margo-feed-shorts-empty__body">Loading clips…</p>
+        <FeedSubtabSkeleton tab="shorts" />
       </div>
     )
   }

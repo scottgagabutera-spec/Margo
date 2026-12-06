@@ -1,15 +1,15 @@
-import { resolveExportPaintTheme } from '@/lib/moment/stage-theme'
+import { resolveExportPaintTheme } from '../../moment/stage-theme.ts'
 import {
   adaptiveTextColorOnBackground,
   ADAPTIVE_TEXT_CREAM,
   ADAPTIVE_TEXT_GOLD,
   ADAPTIVE_TEXT_INK,
-} from '@/lib/ui/adaptive-text-color'
+} from '../../ui/adaptive-text-color.ts'
 import {
   CREDIT_PLATE_ART_PX,
   CREDIT_PLATE_BORDER,
   CREDIT_PLATE_FILL,
-} from '@/lib/moment-export/layout/credit-plate'
+} from './credit-plate.ts'
 import {
   roundStageToken,
   scaleStageToken,
@@ -18,32 +18,20 @@ import {
   VERTICAL_SOCIAL_SAFE,
   WIDE_HEIGHT_FRACTION,
   stageCardScale,
-} from '@/lib/moment-export/layout/constants'
-import { shouldShowExportArtist, sentenceCaseLabel } from '@/lib/moment-export/export-copy'
+} from './constants.ts'
+import { shouldShowExportArtist, sentenceCaseLabel } from '../export-copy.ts'
 import {
   presentLyricTextFillRegion,
   truncateToWidth,
-} from '@/lib/moment-export/layout/text-layout'
-import { resolveShortsUnifiedCardLayout } from '../../shorts-unified-card-layout.ts'
-import {
-  LYRIC_PRESENTATION_LINE_HEIGHT,
-  LYRIC_PRESENTATION_SECONDARY_GAP_EM,
-  LYRIC_PRESENTATION_SECONDARY_OPACITY,
-  LYRIC_PRESENTATION_VERTICAL_FRAC,
-  layoutLyricPresentationDisplay,
-  lyricPresentationBlockHeightPx,
-  lyricPresentationContentWidthPx,
-  lyricPresentationPadPx,
-} from '../../lyric-presentation-standard.ts'
+} from './text-layout.ts'
 import type {
   LayoutLyricBlock,
-  LayoutLyricLine,
   LayoutMetaBlock,
   ResolvedStageCardLayout,
   StageCardFormat,
   StageCardLayoutInput,
   TextMeasureFn,
-} from '@/lib/moment-export/layout/types'
+} from './types.ts'
 
 function metaSongFont(size: number, geistFamily: string): string {
   const ref = STAGE_CARD_LAYOUT_REF.meta.song
@@ -108,10 +96,6 @@ export function resolveSocialExportLayout(
   const isWide = variant === 'wide'
   const isSquare = variant === 'square'
   const format: StageCardFormat = isShorts ? 'shorts' : 'feed'
-
-  if (isShorts) {
-    return resolveShortsUnifiedCardLayout(input, measure, geistFamily)
-  }
 
   const frameHeight = isShorts
     ? Math.round(input.outputHeightPx ?? W * (16 / 9))
@@ -189,60 +173,42 @@ export function resolveSocialExportLayout(
   const lyricX = padding.left
   const creditBlockH = plateH + lyricCreditGap
 
-  const lyricSizeRef = isWide ? 20 : 18
-  const lyricMinRef = 11
-  const lyricLeading = ref.lyric.lineHeight
-  const lyricGapEm = ref.lyric.stanzaGapEm
+  const lyricSizeRef = isShorts
+    ? STAGE_SHORTS_LAYOUT_REF.lyric.fontSize
+    : isWide
+      ? 20
+      : 18
+  const lyricMinRef = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.minFontSize : 11
+  const lyricLeading = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.lineHeight : ref.lyric.lineHeight
+  const lyricGapEm = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.stanzaGapEm : ref.lyric.stanzaGapEm
 
-  let presentedFill: ReturnType<typeof presentLyricTextFillRegion> | null = null
-  let shortsPresentation: ReturnType<typeof layoutLyricPresentationDisplay> | null = null
+  const safeLyricSpan = lyricBottom - lyricTop
+  const maxLyricHeight = Math.max(
+    roundStageToken(lyricMinRef, W) * lyricLeading,
+    safeLyricSpan,
+  )
 
-  if (isShorts) {
-    shortsPresentation = layoutLyricPresentationDisplay(input.lyric || '', W, measure)
-  } else {
-    const safeLyricSpan = lyricBottom - lyricTop
-    const maxLyricHeight = Math.max(
-      roundStageToken(lyricMinRef, W) * lyricLeading,
-      safeLyricSpan,
-    )
-    presentedFill = presentLyricTextFillRegion(input.lyric || '', lyricColWidth, measure, {
-      fontStyle: ref.lyric.fontStyle,
-      fontFamily: ref.lyric.fontFamily,
-      maxFontSize: roundStageToken(lyricSizeRef, W),
-      minFontSize: roundStageToken(lyricMinRef, W),
-      maxHeightPx: maxLyricHeight,
-      lineHeight: lyricLeading,
-      stanzaGapEm: lyricGapEm,
-    })
-  }
-
-  const presented = isShorts
-    ? {
-        fontSize: shortsPresentation!.mainSizePx,
-        lines: shortsPresentation!.lines.map((line) => ({
-          text: line.text,
-          continuation: line.continuation,
-        })),
-      }
-    : presentedFill!
+  const presented = presentLyricTextFillRegion(input.lyric || '', lyricColWidth, measure, {
+    fontStyle: ref.lyric.fontStyle,
+    fontFamily: ref.lyric.fontFamily,
+    maxFontSize: roundStageToken(lyricSizeRef, W),
+    minFontSize: roundStageToken(lyricMinRef, W),
+    maxHeightPx: maxLyricHeight,
+    lineHeight: lyricLeading,
+    stanzaGapEm: lyricGapEm,
+  })
 
   const lyricFontSize = presented.fontSize
-  const stanzaGap = isShorts ? 0 : lyricFontSize * lyricGapEm
-  const lyricHeight = isShorts
-    ? lyricPresentationBlockHeightPx(shortsPresentation!.lines, shortsPresentation!.mainSizePx)
-    : lyricBlockHeight(presented.lines, lyricFontSize * lyricLeading, stanzaGap)
+  const lyricLineHeight = lyricFontSize * lyricLeading
+  const stanzaGap = lyricFontSize * lyricGapEm
+  const lyricHeight = lyricBlockHeight(presented.lines, lyricLineHeight, stanzaGap)
+  const available = Math.max(lyricLineHeight, lyricBottom - lyricTop)
 
   let cursorY: number
   let artY: number
   let metaY: number
 
-  if (isShorts) {
-    const centerY = frameHeight * LYRIC_PRESENTATION_VERTICAL_FRAC
-    cursorY = centerY - lyricHeight / 2
-  } else {
-    const available = Math.max(lyricFontSize * lyricLeading, lyricBottom - lyricTop)
-    cursorY = lyricTop + Math.max(0, (available - lyricHeight) / 2)
-  }
+  cursorY = lyricTop + Math.max(0, (available - lyricHeight) / 2)
   artY = hasCredit
     ? plateY + platePad + Math.max(0, (innerRowH - artSize) / 2)
     : bottomPinnedArtY
@@ -258,56 +224,24 @@ export function resolveSocialExportLayout(
         ? ADAPTIVE_TEXT_GOLD
         : ADAPTIVE_TEXT_CREAM
 
-  const shortsLyricWidth = lyricPresentationContentWidthPx(W)
-  const shortsLyricX = lyricPresentationPadPx(W)
-
-  let lyricLines: LayoutLyricLine[]
-  if (isShorts && shortsPresentation) {
-    lyricLines = []
-    let y = cursorY
-    for (let i = 0; i < shortsPresentation.lines.length; i++) {
-      const line = shortsPresentation.lines[i]
-      const prev = shortsPresentation.lines[i - 1]
-      if (
-        i > 0
-        && line.role === 'secondary'
-        && prev?.role === 'primary'
-        && !line.continuation
-      ) {
-        y += shortsPresentation.mainSizePx * LYRIC_PRESENTATION_SECONDARY_GAP_EM
-      }
-      lyricLines.push({
-        text: line.text,
-        y,
-        continuation: line.continuation,
-        role: line.role,
-        fontSize: line.fontSizePx,
-        fontStyle: line.fontStyle,
-        opacity: line.role === 'secondary' ? LYRIC_PRESENTATION_SECONDARY_OPACITY : 1,
-      })
-      y += line.fontSizePx * LYRIC_PRESENTATION_LINE_HEIGHT
-    }
-  } else {
-    lyricLines = placeLyricLines(presented.lines, cursorY, lyricFontSize * lyricLeading, stanzaGap)
-  }
-
+  const lyricLines = placeLyricLines(presented.lines, cursorY, lyricLineHeight, stanzaGap)
   const lyric: LayoutLyricBlock = {
     sourceText: input.lyric || '',
     displayLines: presented.lines.map((l) => l.text),
     lines: lyricLines,
     stanzaGap,
-    align: isShorts ? 'center' : 'left',
+    align: 'left',
     style: {
       fontFamily: ref.lyric.fontFamily,
-      fontStyle: isShorts ? 'normal' : ref.lyric.fontStyle,
+      fontStyle: ref.lyric.fontStyle,
       fontWeight: ref.lyric.fontWeight,
       fontSize: lyricFontSize,
-      lineHeight: isShorts ? LYRIC_PRESENTATION_LINE_HEIGHT : lyricLeading,
+      lineHeight: lyricLeading,
       color: lyricColor,
     },
-    x: isShorts ? shortsLyricX : lyricX,
+    x: lyricX,
     y: cursorY,
-    maxWidth: isShorts ? shortsLyricWidth : lyricColWidth,
+    maxWidth: lyricColWidth,
     height: lyricHeight,
   }
 
