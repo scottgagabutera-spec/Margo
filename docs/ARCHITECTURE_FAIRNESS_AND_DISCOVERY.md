@@ -11,7 +11,9 @@ Read the repo before changing behavior (last aligned: December 2026, discovery v
 | **EXPOSURE** | A genuine impression (visible, dwell-qualified) — measured later in Postgres; not used for fairness rotation today. |
 | **PERFORMANCE** | Audience response (plays, resonates, saves) used only with exposure-adjusted caps in future ranking — not in the visibility PR. |
 
-**Today — song-level pool:** `list_eligible_song_moments` (migration `20261206120000_list_eligible_song_moments.sql`, **apply in Supabase after review**) returns **one vibed line per eligible song** with the same UTC-day pick as `pickDailyMomentForSong` in `lib/shorts-shelf-rotation.ts`. Client pages with **keyset** `(created_at desc, id desc)` — **no OFFSET**, **no 200-row cap**. Fallback in `lib/eligible-song-moments-pool.ts` if the RPC is not applied yet. Discover home **Songs** row: **newest 12** by `created_at` (legacy `order` ignored on home). Discover **Moments** home and see-all use the same eligible set (≤ one moment per song). **Studio:** new uploads default **Shorts ON** (`song-upload-form.tsx`); existing rows unchanged. **Go-live:** `invalidatePrimaryTabDiscoveryCaches()` clears tab caches so the next open refetches (not PostHog).
+**Today — song-level pool:** `list_eligible_song_moments` (migration `20261206120000_list_eligible_song_moments.sql`, **Scott applies**) returns up to **3 `candidate_line_indices`** per song (same UTC-day rotation as `pickDailyMomentForSong` for the **first** candidate when lines are sorted by `line_index`). App runs the existing moment builder and keeps the **first buildable** candidate. Constants: **`POOL_MAX_SONGS = 1_000`** (Shorts/full moments cap — older eligible songs need the R2 pool below), **`DISCOVER_HOME_CANDIDATE_SONGS = 50`** (home Moments row only). Keyset `(created_at desc, id desc)` — no OFFSET. RPC fallback **only** when the function is missing. Discover home **Songs**: newest **12**. **Studio:** new uploads default Shorts ON. **Go-live:** `invalidatePrimaryTabDiscoveryCaches()`.
+
+**Proposed — R2 daily discovery pool (next step, not this PR):** A server route writes a small **JSON** snapshot per UTC day to **R2/CDN** (`song_id`, `owner_profile_id`, `candidate_line_indices`, no media) on go-live and once per UTC day; clients read it for **anon** discovery at **zero Supabase egress**, with Postgres RPC as fallback. Invalidate on go-live, hide, freeze, or artist removal. Needs: route + key naming, cron/trigger policy, version stamp, and cache-bust wired to `invalidatePrimaryTabDiscoveryCaches`.
 
 **Founder decisions (locked):**
 1. **Feed Shorts is opt-in per song** (`songs.shorts_enabled`). **Studio Promote** (queue, encode, YouTube/TikTok) is a **separate** path — promote approval does **not** gate feed Shorts and feed opt-out does **not** block promote.
@@ -26,14 +28,9 @@ Read the repo before changing behavior (last aligned: December 2026, discovery v
 
 | Scale | Expected behavior | Stress point |
 |-------|-------------------|--------------|
-| ~10k songs | Keyset RPC pages (50) until pool complete (max 1000 songs per build) | Line hydrate query per page |
-| ~100k songs | Same; may need nightly pool table later | Client pool build latency |
-| Beyond 100k (later) | Precomputed daily pool — **Needs Scott's approval** | — |
-
-**Proposed — build only if RPC latency insufficient:**
-
-**Proposed — build only if query/index path insufficient:**
-- Nightly **eligible moment snapshot** (metadata only: `song_id`, `line_id`, `owner_profile_id`, vibes) — **Needs Scott's approval** for ops cost.
+| ~10k songs | Keyset RPC pages (`POOL_PAGE_SIZE` 50) until `POOL_MAX_SONGS` | Hydrate query per page |
+| ~100k songs | Above 1k eligible → tail songs excluded until R2 pool | Egress + latency |
+| Beyond 100k (later) | R2 daily JSON pool + optional nightly Postgres snapshot | **Needs Scott's approval** |
 
 **Proposed — later (not approved for product yet):** Stratified pools (new / rising / evergreen), regional strata, edge KV seen-history.
 

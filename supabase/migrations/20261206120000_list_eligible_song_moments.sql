@@ -1,11 +1,13 @@
--- Discovery visibility: read-only eligible song moments (one picked line per song).
+-- Discovery visibility: read-only eligible song moments (candidates per song).
 -- Creates:
---   1. public.margo_stable_hash32(text) IMMUTABLE helper (FNV-1a 32-bit, matches lib/shorts-shelf-rotation.ts)
---   2. public.list_eligible_song_moments(...) STABLE SECURITY INVOKER RPC
---   3. Indexes IF NOT EXISTS: songs_status_created_id_idx, lyric_lines_song_line_idx
+--   1. public.margo_stable_hash32(text) — IMMUTABLE, FNV-1a 32-bit (parity with lib/shorts-shelf-rotation.ts stableHash32)
+--   2. public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) — STABLE, SECURITY INVOKER
+--   3. Index IF NOT EXISTS: public.songs_status_created_id_idx on public.songs (status, created_at desc, id desc)
+-- Skips (already present in repo migrations):
+--   - lyric_line_vibes(line_id) via PRIMARY KEY (line_id, vibe)
+--   - lyric_lines(song_id, line_index) via UNIQUE (song_id, line_index)
 -- No tables. No data changes.
 
--- ── FNV-1a 32-bit (same constants as stableHash32 in TS) ──────────────
 create or replace function public.margo_stable_hash32(input text)
 returns bigint
 language plpgsql
@@ -29,9 +31,8 @@ end;
 $$;
 
 comment on function public.margo_stable_hash32(text) is
-  'FNV-1a 32-bit hash for UTC-day lyric line picks (parity with client stableHash32).';
+  'FNV-1a 32-bit hash (UTF-8 ASCII substr / UTF-16 BMP parity with TS stableHash32).';
 
--- ── One eligible song per row, deterministic line_index for utc_day ────
 create or replace function public.list_eligible_song_moments(
   after_created_at timestamptz default null,
   after_id uuid default null,
@@ -43,22 +44,26 @@ returns table (
   song_id uuid,
   owner_profile_id uuid,
   created_at timestamptz,
-  line_index integer
+  candidate_line_indices integer[]
 )
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = public
 as $$
+begin
+  if (after_created_at is null) <> (after_id is null) then
+    raise exception 'list_eligible_song_moments: after_created_at and after_id must both be null or both set';
+  end if;
+
+  return query
   with eligible as (
     select
-      s.id,
-      s.owner_profile_id,
-      s.created_at,
+      s.id as sid,
+      s.owner_profile_id as opid,
+      s.created_at as cat,
       (
-        select vibed.line_indices[
-          1 + (public.margo_stable_hash32(s.id::text || ':' || utc_day::text) % cardinality(vibed.line_indices))::int
-        ]
+        select vibed.line_indices
         from (
           select array_agg(ll.line_index order by ll.line_index) as line_indices
           from public.lyric_lines ll
@@ -66,7 +71,7 @@ as $$
           where ll.song_id = s.id
         ) as vibed
         where cardinality(vibed.line_indices) > 0
-      ) as line_index
+      ) as line_indices
     from public.songs s
     inner join public.profiles p on p.id = s.owner_profile_id
     where s.status = 'live'
@@ -86,23 +91,36 @@ as $$
       )
     order by s.created_at desc, s.id desc
     limit greatest(1, least(page_size, 200))
+  ),
+  picked as (
+    select
+      e.sid,
+      e.opid,
+      e.cat,
+      e.line_indices,
+      cardinality(e.line_indices) as n,
+      (public.margo_stable_hash32(e.sid::text || ':' || utc_day::text) % cardinality(e.line_indices))::int as start_i
+    from eligible e
+    where e.line_indices is not null
   )
-  select eligible.id, eligible.owner_profile_id, eligible.created_at, eligible.line_index
-  from eligible
-  where eligible.line_index is not null;
+  select
+    p.sid,
+    p.opid,
+    p.cat,
+    array[
+      p.line_indices[1 + p.start_i],
+      p.line_indices[1 + ((p.start_i + 1) % p.n)],
+      p.line_indices[1 + ((p.start_i + 2) % p.n)]
+    ]::integer[] as candidate_line_indices
+  from picked p;
+end;
 $$;
 
 comment on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) is
-  'Keyset page of live songs with one vibed lyric line pick per song (UTC day). RLS on songs/profiles applies.';
+  'Keyset page of live songs with up to 3 vibed line candidates per song (UTC-day rotation). RLS applies.';
 
 revoke all on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) from public;
 grant execute on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) to anon, authenticated;
 
 create index if not exists songs_status_created_id_idx
   on public.songs (status, created_at desc, id desc);
-
-create index if not exists lyric_lines_song_line_idx
-  on public.lyric_lines (song_id, line_index);
-
-create index if not exists lyric_line_vibes_line_id_idx
-  on public.lyric_line_vibes (line_id);

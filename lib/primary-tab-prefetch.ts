@@ -17,8 +17,7 @@ import type { CuratedMomentStored } from '@/lib/moments/curated-types'
 import { bindFeedPostsCache, evictFeedPostFromCache, filterOutDeletedPosts } from '@/lib/feed-post-evict'
 import { DISCOVER_HOME_BATCH } from '@/lib/discover-home-batch'
 import {
-  ELIGIBLE_SONG_MOMENTS_PAGE_SIZE,
-  fetchEligibleSongMomentsKeysetPage,
+  DISCOVER_HOME_CANDIDATE_SONGS,
   fetchEligibleSongMomentsPool,
 } from '@/lib/eligible-song-moments-pool'
 import {
@@ -587,25 +586,6 @@ function mergeEligibleAtomsIntoCache(atomsBySong: Record<string, CatalogLyricAto
   momentsAtomsCache.loadedAt = Date.now()
 }
 
-async function loadEligibleMomentKeysetPage(
-  afterCreatedAt: string | null,
-  afterId: string | null,
-  onlyShorts: boolean,
-): Promise<{ rows: LyricMomentRow[]; hasMore: boolean; cursorCreatedAt: string | null; cursorId: string | null }> {
-  const page = await fetchEligibleSongMomentsKeysetPage({
-    onlyShorts,
-    afterCreatedAt,
-    afterId,
-  })
-  mergeEligibleAtomsIntoCache(page.atomsBySong)
-  const last = page.picks[page.picks.length - 1]
-  return {
-    rows: page.rows,
-    hasMore: page.picks.length >= ELIGIBLE_SONG_MOMENTS_PAGE_SIZE,
-    cursorCreatedAt: last?.createdAt ?? null,
-    cursorId: last?.songId ?? null,
-  }
-}
 
 export function peekMomentsDiscoverCache(): {
   data: LyricMomentRow[]
@@ -630,14 +610,18 @@ export function warmLyricMomentsDiscoverHome(opts?: { force?: boolean }): Promis
   }
   if (!force && momentsDiscoverCache.inflight) return momentsDiscoverCache.inflight
 
-  const p = loadEligibleMomentKeysetPage(null, null, false).then(({ rows, hasMore, cursorCreatedAt, cursorId }) => {
-    momentsDiscoverCache.data = rows
-    momentsDiscoverCache.cursorCreatedAt = cursorCreatedAt
-    momentsDiscoverCache.cursorId = cursorId
-    momentsDiscoverCache.hasMore = hasMore
+  const p = fetchEligibleSongMomentsPool({
+    onlyShorts: false,
+    maxSongs: DISCOVER_HOME_CANDIDATE_SONGS,
+  }).then((pool) => {
+    mergeEligibleAtomsIntoCache(pool.atomsBySong)
+    momentsDiscoverCache.data = pool.rows
+    momentsDiscoverCache.cursorCreatedAt = null
+    momentsDiscoverCache.cursorId = null
+    momentsDiscoverCache.hasMore = false
     momentsDiscoverCache.loadedAt = Date.now()
     momentsDiscoverCache.inflight = null
-    return rows
+    return pool.rows
   }).catch((err) => {
     momentsDiscoverCache.inflight = null
     throw err
@@ -651,19 +635,11 @@ export function loadMoreLyricMomentsDiscoverHome(): Promise<LyricMomentRow[]> {
     return Promise.resolve(momentsDiscoverCache.data)
   }
   if (momentsDiscoverCache.inflight) return momentsDiscoverCache.inflight
-  const p = loadEligibleMomentKeysetPage(
-    momentsDiscoverCache.cursorCreatedAt,
-    momentsDiscoverCache.cursorId,
-    false,
-  ).then(({ rows, hasMore, cursorCreatedAt, cursorId }) => {
-    const prev = momentsDiscoverCache.data || []
-    momentsDiscoverCache.hasMore = hasMore
-    momentsDiscoverCache.data = [...prev, ...rows]
-    momentsDiscoverCache.cursorCreatedAt = cursorCreatedAt
-    momentsDiscoverCache.cursorId = cursorId
+  const p = Promise.resolve(momentsDiscoverCache.data || []).then((rows) => {
+    momentsDiscoverCache.hasMore = false
     momentsDiscoverCache.loadedAt = Date.now()
     momentsDiscoverCache.inflight = null
-    return momentsDiscoverCache.data
+    return rows
   }).catch((err) => {
     momentsDiscoverCache.inflight = null
     throw err

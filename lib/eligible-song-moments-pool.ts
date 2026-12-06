@@ -1,25 +1,42 @@
 /**
- * Song-level eligible moment pool — one vibed line per song (UTC-day pick).
- * Uses list_eligible_song_moments RPC when applied; bounded keyset fallback otherwise.
+ * Song-level eligible moment pool — candidates per song, first buildable moment wins.
  */
 import { createClient } from '@/lib/supabase/client'
 import type { CatalogLyricAtom } from '@/lib/catalog-lyric-unit'
 import type { LyricMomentRow } from '@/lib/lyric-moment-row'
 import { CATALOG_UNIT_DEFAULT_RADIUS } from '@/lib/catalog-lyric-unit'
-import { stableHash32, utcDayKey } from '@/lib/shorts-shelf-rotation'
+import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import { parseAtmosphere } from '@/lib/atmosphere'
+import { buildLyricMomentsFromRows } from '@/lib/lyric-moments-board'
+import {
+  assertEligibleSongCursorPair,
+  DISCOVER_HOME_CANDIDATE_SONGS,
+  orderedCandidateLineIndices,
+  POOL_MAX_SONGS,
+  POOL_PAGE_SIZE,
+  rpcFunctionMissing,
+} from '@/lib/eligible-song-moment-candidates'
+
+export {
+  DISCOVER_HOME_CANDIDATE_SONGS,
+  POOL_MAX_SONGS,
+  POOL_PAGE_SIZE,
+} from '@/lib/eligible-song-moment-candidates'
+
+/** @deprecated use POOL_PAGE_SIZE */
+export const ELIGIBLE_SONG_MOMENTS_PAGE_SIZE = POOL_PAGE_SIZE
+/** @deprecated use POOL_MAX_SONGS */
+export const ELIGIBLE_SONG_MOMENTS_MAX_SONGS = POOL_MAX_SONGS
+
+export const ELIGIBLE_SONG_FALLBACK_SONG_BATCH = 25
 
 const supabase = createClient()
-
-export const ELIGIBLE_SONG_MOMENTS_PAGE_SIZE = 50
-export const ELIGIBLE_SONG_MOMENTS_MAX_SONGS = 1_000
-export const ELIGIBLE_SONG_FALLBACK_SONG_BATCH = 25
 
 export type EligibleSongMomentPick = {
   songId: string
   ownerProfileId: string
   createdAt: string
-  lineIndex: number
+  candidateLineIndices: number[]
 }
 
 export type EligiblePoolFetchResult = {
@@ -32,11 +49,44 @@ export type EligiblePoolFetchResult = {
 
 let lastEligiblePoolFetchPath: 'rpc' | 'fallback' | 'none' = 'none'
 
+const poolBuildInflight = new Map<string, Promise<EligiblePoolFetchResult>>()
+
 export function peekLastEligiblePoolFetchPath(): 'rpc' | 'fallback' | 'none' {
   return lastEligiblePoolFetchPath
 }
 
-const LINE_SELECT = `
+function resolveFirstBuildableMomentRow(
+  meta: SongMeta,
+  candidateLineIndices: number[],
+  atomsBySong: CatalogLyricAtom[],
+): LyricMomentRow | null {
+  for (const lineIndex of candidateLineIndices) {
+    const atom = atomsBySong.find((a) => a.lineIndex === lineIndex)
+    const vibes = atom?.vibes?.filter(Boolean) ?? []
+    if (vibes.length === 0) continue
+    const row: LyricMomentRow = {
+      lineIndex,
+      text: atom?.text ?? '',
+      startSec: atom?.startSec ?? 0,
+      endSec: atom?.endSec ?? 0,
+      songId: meta.songId,
+      songTitle: meta.songTitle,
+      artist: meta.artist,
+      ownerProfileId: meta.ownerProfileId,
+      artwork: meta.artwork,
+      audioUrl: meta.audioUrl,
+      vibes,
+      atmosphere: meta.atmosphere,
+    }
+    const built = buildLyricMomentsFromRows([row], { [meta.songId]: atomsBySong }, {
+      shuffle: false,
+    })
+    if (built.length > 0) return row
+  }
+  return null
+}
+
+const LINE_SELECT_MINIMAL = `
   line_index,
   text,
   start_sec,
@@ -44,7 +94,6 @@ const LINE_SELECT = `
   song_id,
   lyric_line_vibes ( vibe ),
   songs!inner (
-    id,
     title,
     artist_display_name,
     owner_profile_id,
@@ -55,77 +104,67 @@ const LINE_SELECT = `
   )
 `
 
-export function pickLineIndexForSongUtcDay(
-  songId: string,
-  lineIndices: number[],
-  utcDay: string,
-): number | null {
-  if (lineIndices.length === 0) return null
-  const sorted = [...lineIndices].sort((a, b) => a - b)
-  const idx = stableHash32(`${songId}:${utcDay}`) % sorted.length
-  return sorted[idx] ?? null
-}
-
-function neededLineIndexes(picked: number): number[] {
+function neededLineIndexes(candidates: number[]): number[] {
   const out = new Set<number>()
-  for (let d = -CATALOG_UNIT_DEFAULT_RADIUS; d <= CATALOG_UNIT_DEFAULT_RADIUS; d += 1) {
-    const i = picked + d
-    if (i >= 0) out.add(i)
+  for (const picked of candidates) {
+    for (let d = -CATALOG_UNIT_DEFAULT_RADIUS; d <= CATALOG_UNIT_DEFAULT_RADIUS; d += 1) {
+      const i = picked + d
+      if (i >= 0) out.add(i)
+    }
   }
   return [...out]
 }
 
-type HydrateResult = {
-  momentRows: LyricMomentRow[]
+type SongMeta = {
+  songId: string
+  songTitle: string
+  artist: string
+  ownerProfileId: string
+  artwork?: string | null
+  audioUrl?: string | null
+  atmosphere?: ReturnType<typeof parseAtmosphere>
+}
+
+function parseSongMeta(row: Record<string, unknown>): SongMeta | null {
+  const song = Array.isArray(row.songs) ? row.songs[0] : row.songs
+  if (!song || (song as { status?: string }).status === 'hidden') return null
+  const songRec = song as {
+    title: string
+    artist_display_name: string
+    owner_profile_id: string
+    artwork_url: string | null
+    audio_url: string | null
+    atmosphere: string | null
+  }
+  return {
+    songId: row.song_id as string,
+    songTitle: songRec.title,
+    artist: songRec.artist_display_name,
+    ownerProfileId: songRec.owner_profile_id,
+    artwork: songRec.artwork_url,
+    audioUrl: songRec.audio_url,
+    atmosphere: parseAtmosphere(songRec.atmosphere),
+  }
+}
+
+async function hydrateCandidateLines(picks: EligibleSongMomentPick[]): Promise<{
+  rows: LyricMomentRow[]
   atomsBySong: Record<string, CatalogLyricAtom[]>
-}
-
-function buildAtomsFromFiltered(
-  filtered: Record<string, unknown>[],
-  vibesBySongLine: Map<string, string[]>,
-): Record<string, CatalogLyricAtom[]> {
-  const out: Record<string, CatalogLyricAtom[]> = {}
-  for (const row of filtered) {
-    const songId = row.song_id as string
-    const lineIndex = row.line_index as number
-    const vibeKey = `${songId}_${lineIndex}`
-    const vibes = vibesBySongLine.get(vibeKey)
-      || ((row.lyric_line_vibes as { vibe: string }[]) || []).map((v) => v.vibe).filter(Boolean)
-    if (vibes.length > 0) vibesBySongLine.set(vibeKey, vibes)
-    const atom: CatalogLyricAtom = {
-      lineIndex,
-      text: row.text as string,
-      startSec: Number(row.start_sec),
-      endSec: Number(row.end_sec),
-      vibes,
-    }
-    if (!out[songId]) out[songId] = []
-    out[songId].push(atom)
-  }
-  for (const id of Object.keys(out)) {
-    out[id].sort((a, b) => a.lineIndex - b.lineIndex)
-  }
-  return out
-}
-
-async function hydratePickedLines(picks: EligibleSongMomentPick[]): Promise<HydrateResult> {
-  if (picks.length === 0) return { momentRows: [], atomsBySong: {} }
+}> {
+  if (picks.length === 0) return { rows: [], atomsBySong: {} }
   const songIds = picks.map((p) => p.songId)
   const allowed = new Map<string, Set<number>>()
-  const pickSet = new Set<string>()
   for (const p of picks) {
-    allowed.set(p.songId, new Set(neededLineIndexes(p.lineIndex)))
-    pickSet.add(`${p.songId}:${p.lineIndex}`)
+    allowed.set(p.songId, new Set(neededLineIndexes(p.candidateLineIndices)))
   }
 
   const { data, error } = await supabase
     .from('lyric_lines')
-    .select(LINE_SELECT)
+    .select(LINE_SELECT_MINIMAL)
     .in('song_id', songIds)
 
   if (error) {
-    console.error('hydratePickedLines: failed', error)
-    return { momentRows: [], atomsBySong: {} }
+    throw new Error(`hydrateCandidateLines failed: ${error.message}`)
   }
 
   const filtered = (data as Record<string, unknown>[] || []).filter((row) => {
@@ -134,46 +173,42 @@ async function hydratePickedLines(picks: EligibleSongMomentPick[]): Promise<Hydr
     return allowed.get(sid)?.has(li) === true
   })
 
-  const vibesBySongLine = new Map<string, string[]>()
-  const momentRows: LyricMomentRow[] = []
+  const atomsBySong: Record<string, CatalogLyricAtom[]> = {}
+  const metaBySong = new Map<string, SongMeta>()
 
   for (const row of filtered) {
-    const song = Array.isArray(row.songs) ? row.songs[0] : row.songs
-    if (!song || (song as { status?: string }).status === 'hidden') continue
-    const songRec = song as {
-      id: string
-      title: string
-      artist_display_name: string
-      owner_profile_id: string
-      artwork_url: string | null
-      audio_url: string | null
-      atmosphere: string | null
-    }
+    const meta = parseSongMeta(row)
+    if (!meta) continue
+    metaBySong.set(meta.songId, meta)
     const lineIndex = row.line_index as number
     const vibes = ((row.lyric_line_vibes as { vibe: string }[]) || [])
       .map((v) => v.vibe)
       .filter(Boolean)
-    const vibeKey = `${songRec.id}_${lineIndex}`
-    if (vibes.length > 0) vibesBySongLine.set(vibeKey, vibes)
-    if (!pickSet.has(`${songRec.id}:${lineIndex}`) || vibes.length === 0) continue
-    momentRows.push({
+    const atom: CatalogLyricAtom = {
       lineIndex,
       text: row.text as string,
       startSec: Number(row.start_sec),
       endSec: Number(row.end_sec),
-      songId: songRec.id,
-      songTitle: songRec.title,
-      artist: songRec.artist_display_name,
-      ownerProfileId: songRec.owner_profile_id,
-      artwork: songRec.artwork_url,
-      audioUrl: songRec.audio_url,
       vibes,
-      atmosphere: parseAtmosphere(songRec.atmosphere),
-    })
+    }
+    if (!atomsBySong[meta.songId]) atomsBySong[meta.songId] = []
+    atomsBySong[meta.songId].push(atom)
   }
 
-  const atomsBySong = buildAtomsFromFiltered(filtered, vibesBySongLine)
-  return { momentRows, atomsBySong }
+  for (const id of Object.keys(atomsBySong)) {
+    atomsBySong[id].sort((a, b) => a.lineIndex - b.lineIndex)
+  }
+
+  const rows: LyricMomentRow[] = []
+  for (const pick of picks) {
+    const meta = metaBySong.get(pick.songId)
+    const atoms = atomsBySong[pick.songId]
+    if (!meta || !atoms?.length) continue
+    const resolved = resolveFirstBuildableMomentRow(meta, pick.candidateLineIndices, atoms)
+    if (resolved) rows.push(resolved)
+  }
+
+  return { rows, atomsBySong }
 }
 
 async function fetchEligiblePicksRpcPage(
@@ -181,64 +216,59 @@ async function fetchEligiblePicksRpcPage(
   afterId: string | null,
   onlyShorts: boolean,
   utcDay: string,
-): Promise<{ picks: EligibleSongMomentPick[]; error: { code?: string; message: string } | null }> {
+): Promise<{ picks: EligibleSongMomentPick[] }> {
+  assertEligibleSongCursorPair(afterCreatedAt, afterId)
+
   const { data, error } = await supabase.rpc('list_eligible_song_moments', {
     after_created_at: afterCreatedAt,
     after_id: afterId,
-    page_size: ELIGIBLE_SONG_MOMENTS_PAGE_SIZE,
+    page_size: POOL_PAGE_SIZE,
     only_shorts: onlyShorts,
     utc_day: utcDay,
   })
 
   if (error) {
-    return { picks: [], error: { code: error.code, message: error.message } }
+    if (rpcFunctionMissing({ code: error.code, message: error.message })) {
+      throw Object.assign(new Error(error.message), { code: error.code, rpcMissing: true })
+    }
+    throw new Error(`list_eligible_song_moments: ${error.message}`)
   }
 
   const picks: EligibleSongMomentPick[] = (data || []).map((row: Record<string, unknown>) => ({
     songId: row.song_id as string,
     ownerProfileId: row.owner_profile_id as string,
     createdAt: row.created_at as string,
-    lineIndex: row.line_index as number,
+    candidateLineIndices: (row.candidate_line_indices as number[]) || [],
   }))
-  return { picks, error: null }
-}
-
-function rpcLooksMissing(error: { code?: string; message: string }): boolean {
-  return (
-    error.code === '42883'
-    || error.code === 'PGRST202'
-    || /list_eligible_song_moments/i.test(error.message)
-    || /could not find the function/i.test(error.message)
-  )
+  return { picks }
 }
 
 async function fetchEligiblePicksRpc(
   onlyShorts: boolean,
   utcDay: string,
   maxSongs: number,
-): Promise<{ picks: EligibleSongMomentPick[]; pageCount: number } | { missing: true }> {
+): Promise<{ picks: EligibleSongMomentPick[]; pageCount: number }> {
   const all: EligibleSongMomentPick[] = []
   let afterCreatedAt: string | null = null
   let afterId: string | null = null
   let pageCount = 0
 
   while (all.length < maxSongs) {
-    const { picks, error } = await fetchEligiblePicksRpcPage(
-      afterCreatedAt,
-      afterId,
-      onlyShorts,
-      utcDay,
-    )
-    if (error) {
-      if (rpcLooksMissing(error)) return { missing: true }
-      console.error('list_eligible_song_moments rpc failed', error.message)
-      return { missing: true }
+    let page: EligibleSongMomentPick[]
+    try {
+      const res = await fetchEligiblePicksRpcPage(afterCreatedAt, afterId, onlyShorts, utcDay)
+      page = res.picks
+    } catch (e: unknown) {
+      if (e && typeof e === 'object' && 'rpcMissing' in e && (e as { rpcMissing: boolean }).rpcMissing) {
+        throw e
+      }
+      throw e
     }
     pageCount += 1
-    if (picks.length === 0) break
-    all.push(...picks)
-    if (picks.length < ELIGIBLE_SONG_MOMENTS_PAGE_SIZE) break
-    const last = picks[picks.length - 1]
+    if (page.length === 0) break
+    all.push(...page)
+    if (page.length < POOL_PAGE_SIZE) break
+    const last = page[page.length - 1]
     afterCreatedAt = last.createdAt
     afterId = last.songId
     if (all.length >= maxSongs) break
@@ -260,6 +290,8 @@ async function fetchEligiblePicksFallbackPage(
   onlyShorts: boolean,
   utcDay: string,
 ): Promise<EligibleSongMomentPick[]> {
+  assertEligibleSongCursorPair(afterCreatedAt, afterId)
+
   let query = supabase
     .from('songs')
     .select('id, owner_profile_id, created_at, shorts_enabled, profiles!inner(artist_status)')
@@ -279,16 +311,10 @@ async function fetchEligiblePicksFallbackPage(
 
   const { data, error } = await query
   if (error) {
-    console.error('fallback songs page failed', error)
-    return []
+    throw new Error(`fallback songs page failed: ${error.message}`)
   }
 
-  const songs = ((data as RawSongRow[]) || []).filter((s) => {
-    if (onlyShorts && s.shorts_enabled === false) return false
-    const urlRow = s as RawSongRow & { audio_url?: string }
-    return true
-  })
-
+  const songs = ((data as RawSongRow[]) || []).filter((s) => !onlyShorts || s.shorts_enabled !== false)
   if (songs.length === 0) return []
 
   const ids = songs.map((s) => s.id)
@@ -298,8 +324,7 @@ async function fetchEligiblePicksFallbackPage(
     .in('song_id', ids)
 
   if (vibeErr) {
-    console.error('fallback vibed lines failed', vibeErr)
-    return []
+    throw new Error(`fallback vibed lines failed: ${vibeErr.message}`)
   }
 
   const bySong = new Map<string, number[]>()
@@ -315,13 +340,11 @@ async function fetchEligiblePicksFallbackPage(
   for (const s of songs) {
     const indices = bySong.get(s.id)
     if (!indices?.length) continue
-    const lineIndex = pickLineIndexForSongUtcDay(s.id, indices, utcDay)
-    if (lineIndex == null) continue
     picks.push({
       songId: s.id,
       ownerProfileId: s.owner_profile_id,
       createdAt: s.created_at,
-      lineIndex,
+      candidateLineIndices: orderedCandidateLineIndices(s.id, indices, utcDay),
     })
   }
   return picks
@@ -354,28 +377,30 @@ async function fetchEligiblePicksFallback(
   return { picks: all.slice(0, maxSongs), pageCount }
 }
 
-export async function fetchEligibleSongMomentsPool(options: {
-  onlyShorts: boolean
-  utcDay?: string
-  maxSongs?: number
-}): Promise<EligiblePoolFetchResult> {
-  const utcDay = options.utcDay ?? utcDayKey(new Date())
-  const maxSongs = options.maxSongs ?? ELIGIBLE_SONG_MOMENTS_MAX_SONGS
-  const rpcResult = await fetchEligiblePicksRpc(options.onlyShorts, utcDay, maxSongs)
+function isRpcMissingError(e: unknown): boolean {
+  return !!(e && typeof e === 'object' && 'rpcMissing' in e && (e as { rpcMissing: boolean }).rpcMissing)
+}
 
+async function buildEligiblePoolInner(options: {
+  onlyShorts: boolean
+  utcDay: string
+  maxSongs: number
+}): Promise<EligiblePoolFetchResult> {
   let picks: EligibleSongMomentPick[]
   let fetchPath: 'rpc' | 'fallback'
   let rpcPageCount: number
 
-  if ('missing' in rpcResult) {
-    const fb = await fetchEligiblePicksFallback(options.onlyShorts, utcDay, maxSongs)
-    picks = fb.picks
-    fetchPath = 'fallback'
-    rpcPageCount = fb.pageCount
-  } else {
+  try {
+    const rpcResult = await fetchEligiblePicksRpc(options.onlyShorts, options.utcDay, options.maxSongs)
     picks = rpcResult.picks
     fetchPath = 'rpc'
     rpcPageCount = rpcResult.pageCount
+  } catch (e: unknown) {
+    if (!isRpcMissingError(e)) throw e
+    const fb = await fetchEligiblePicksFallback(options.onlyShorts, options.utcDay, options.maxSongs)
+    picks = fb.picks
+    fetchPath = 'fallback'
+    rpcPageCount = fb.pageCount
   }
 
   lastEligiblePoolFetchPath = fetchPath
@@ -383,11 +408,11 @@ export async function fetchEligibleSongMomentsPool(options: {
   const momentRows: LyricMomentRow[] = []
   const atomsBySong: Record<string, CatalogLyricAtom[]> = {}
   let lineQueryCount = 0
-  for (let i = 0; i < picks.length; i += ELIGIBLE_SONG_MOMENTS_PAGE_SIZE) {
-    const chunk = picks.slice(i, i + ELIGIBLE_SONG_MOMENTS_PAGE_SIZE)
-    const hydrated = await hydratePickedLines(chunk)
+  for (let i = 0; i < picks.length; i += POOL_PAGE_SIZE) {
+    const chunk = picks.slice(i, i + POOL_PAGE_SIZE)
+    const hydrated = await hydrateCandidateLines(chunk)
     lineQueryCount += 1
-    momentRows.push(...hydrated.momentRows)
+    momentRows.push(...hydrated.rows)
     for (const [songId, atoms] of Object.entries(hydrated.atomsBySong)) {
       atomsBySong[songId] = atoms
     }
@@ -402,6 +427,28 @@ export async function fetchEligibleSongMomentsPool(options: {
   }
 }
 
+export async function fetchEligibleSongMomentsPool(options: {
+  onlyShorts: boolean
+  utcDay?: string
+  maxSongs?: number
+}): Promise<EligiblePoolFetchResult> {
+  const utcDay = options.utcDay ?? utcDayKey(new Date())
+  const maxSongs = options.maxSongs ?? POOL_MAX_SONGS
+  const inflightKey = `${options.onlyShorts}:${utcDay}:${maxSongs}`
+  const existing = poolBuildInflight.get(inflightKey)
+  if (existing) return existing
+
+  const p = buildEligiblePoolInner({
+    onlyShorts: options.onlyShorts,
+    utcDay,
+    maxSongs,
+  }).finally(() => {
+    poolBuildInflight.delete(inflightKey)
+  })
+  poolBuildInflight.set(inflightKey, p)
+  return p
+}
+
 export async function fetchEligibleSongMomentsKeysetPage(options: {
   onlyShorts: boolean
   afterCreatedAt: string | null
@@ -414,34 +461,36 @@ export async function fetchEligibleSongMomentsKeysetPage(options: {
   atomsBySong: Record<string, CatalogLyricAtom[]>
 }> {
   const utcDay = options.utcDay ?? utcDayKey(new Date())
-  const { picks, error } = await fetchEligiblePicksRpcPage(
-    options.afterCreatedAt,
-    options.afterId,
-    options.onlyShorts,
-    utcDay,
-  )
-  if (error) {
-    lastEligiblePoolFetchPath = 'fallback'
-    const fbPicks = await fetchEligiblePicksFallbackPage(
+  try {
+    const { picks } = await fetchEligiblePicksRpcPage(
       options.afterCreatedAt,
       options.afterId,
       options.onlyShorts,
       utcDay,
     )
-    const hydrated = await hydratePickedLines(fbPicks)
+    lastEligiblePoolFetchPath = 'rpc'
+    const hydrated = await hydrateCandidateLines(picks)
     return {
-      rows: hydrated.momentRows,
-      picks: fbPicks,
+      rows: hydrated.rows,
+      picks,
+      fetchPath: 'rpc',
+      atomsBySong: hydrated.atomsBySong,
+    }
+  } catch (e: unknown) {
+    if (!isRpcMissingError(e)) throw e
+    lastEligiblePoolFetchPath = 'fallback'
+    const picks = await fetchEligiblePicksFallbackPage(
+      options.afterCreatedAt,
+      options.afterId,
+      options.onlyShorts,
+      utcDay,
+    )
+    const hydrated = await hydrateCandidateLines(picks)
+    return {
+      rows: hydrated.rows,
+      picks,
       fetchPath: 'fallback',
       atomsBySong: hydrated.atomsBySong,
     }
-  }
-  lastEligiblePoolFetchPath = 'rpc'
-  const hydrated = await hydratePickedLines(picks)
-  return {
-    rows: hydrated.momentRows,
-    picks,
-    fetchPath: 'rpc',
-    atomsBySong: hydrated.atomsBySong,
   }
 }
