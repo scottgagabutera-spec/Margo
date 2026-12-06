@@ -27,7 +27,7 @@ function moment(vibes: string[]): LyricMoment {
 test('controls guard: only listed controls per page', () => {
   assert.deepEqual(DISCOVER_VM_CONTROLS.moments, ['vibe-chips'])
   assert.deepEqual(DISCOVER_VM_CONTROLS.songs, ['vibe-chips', 'sort-segment'])
-  assert.deepEqual(DISCOVER_VM_CONTROLS.resonance, ['vibe-chips'])
+  assert.deepEqual(DISCOVER_VM_CONTROLS.resonance, ['vibe-chips', 'sort-segment'])
   assert.deepEqual(DISCOVER_VM_CONTROLS.artists, ['sort-segment'])
 })
 

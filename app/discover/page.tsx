@@ -17,10 +17,14 @@ import { playLyricMomentPool, queueLyricMoment } from '@/lib/lyric-moment-playba
 import { playResonancePost, queueResonancePost } from '@/lib/resonance-snippet'
 import {
   filterMomentsByVibe,
-  filterPostsByVibe,
   filterSongsByVibe,
   songIdsForVibeFromMomentRows,
 } from '@/lib/discover-view-more-logic'
+import {
+  fetchDiscoverResonancePage,
+  vibeParamFromChip,
+  type DiscoverResonanceKeysetCursor,
+} from '@/lib/discovery/list-discover-resonance'
 import { capDiscoverHomeSongs, lyricMomentsStableKey } from '@/lib/discover-home-logic'
 import { DISCOVER_HOME_BATCH, DISCOVER_HOME_NEAR_END_TILES } from '@/lib/discover-home-batch'
 import { useDiscoverCarouselWindow } from '@/hooks/use-discover-carousel-window'
@@ -141,6 +145,13 @@ export default function DiscoverPage() {
   const artistsHasMoreRef = useRef(true)
   const artistsLoadInflightRef = useRef(false)
 
+  const [resonancePosts, setResonancePosts] = useState<Post[]>([])
+  const [resonanceLoading, setResonanceLoading] = useState(true)
+  const resonanceCursorRef = useRef<DiscoverResonanceKeysetCursor | null>(null)
+  const resonanceHasMoreRef = useRef(true)
+  const [resonanceHasMore, setResonanceHasMore] = useState(true)
+  const resonanceLoadInflightRef = useRef(false)
+
   const fetchArtistsPage = useCallback(async (append: boolean) => {
     if (artistsLoadInflightRef.current) return
     if (append && !artistsHasMoreRef.current) return
@@ -237,10 +248,46 @@ export default function DiscoverPage() {
     [songs, vibeSongIds],
   )
 
-  const filteredPosts = useMemo(
-    () => filterPostsByVibe(posts, selectedVibe),
-    [posts, selectedVibe],
-  )
+  const fetchResonancePage = useCallback(async (append: boolean) => {
+    if (resonanceLoadInflightRef.current) return
+    if (append && !resonanceHasMoreRef.current) return
+    resonanceLoadInflightRef.current = true
+    try {
+      const page = await fetchDiscoverResonancePage(supabase, {
+        sort: 'default',
+        vibe: vibeParamFromChip(selectedVibe),
+        pageSize: DISCOVER_HOME_BATCH,
+        cursor: append ? resonanceCursorRef.current : null,
+      })
+      const more = page.nextCursor != null
+      resonanceHasMoreRef.current = more
+      setResonanceHasMore(more)
+      resonanceCursorRef.current = page.nextCursor
+      setResonancePosts((prev) => {
+        if (!append) return page.posts
+        const seen = new Set(prev.map((p) => p.id))
+        return [...prev, ...page.posts.filter((p) => !seen.has(p.id))]
+      })
+    } catch (e) {
+      console.error('Failed to load resonance row:', e)
+    } finally {
+      resonanceLoadInflightRef.current = false
+      if (!append) setResonanceLoading(false)
+    }
+  }, [selectedVibe])
+
+  const loadMoreResonance = useCallback(() => {
+    void fetchResonancePage(true)
+  }, [fetchResonancePage])
+
+  useEffect(() => {
+    if (!discoverLive) return
+    resonanceCursorRef.current = null
+    resonanceHasMoreRef.current = true
+    setResonanceHasMore(true)
+    setResonanceLoading(true)
+    void fetchResonancePage(false)
+  }, [discoverLive, selectedVibe, fetchResonancePage])
 
   const onNeedMoreMoments = useCallback(() => {
     if (momentsHasMore) void loadMoreMoments()
@@ -486,10 +533,11 @@ export default function DiscoverPage() {
           </SectionBlock>
 
           <ResonanceDiscoverSection
-            posts={filteredPosts}
+            posts={resonancePosts}
             songs={songs}
-            loading={postsLoading && posts.length === 0}
+            loading={resonanceLoading}
             onSelectVibe={setSelectedVibe}
+            onNearEnd={resonanceHasMore ? loadMoreResonance : undefined}
             requireAuth={requireAuth}
           />
         </div>
@@ -503,12 +551,14 @@ function ResonanceDiscoverSection({
   songs,
   loading,
   onSelectVibe,
+  onNearEnd,
   requireAuth,
 }: {
   posts: Post[]
   songs: Song[]
   loading: boolean
   onSelectVibe: (v: string) => void
+  onNearEnd?: () => void
   requireAuth: () => boolean
 }) {
   const [playingId, setPlayingId] = useState<string | null>(null)
@@ -555,7 +605,7 @@ function ResonanceDiscoverSection({
       )}
     >
       <DiscoverSectionHeader title="Resonance" viewMoreHref="/discover/resonance" />
-      <DiscoverHorizontalScrollRow>
+      <DiscoverHorizontalScrollRow onNearEnd={onNearEnd}>
         {posts.map(post => (
           <ResonanceCard
             key={post.id}
