@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   dailyPickStartIndex,
   orderedCandidateLineIndices,
 } from './eligible-song-moment-candidates.ts'
-import { pickDailyMomentForSong, stableHash32 } from './shorts-shelf-rotation.ts'
-import type { LyricMoment } from './lyric-moments-board.ts'
+import { stableHash32 } from './shorts-shelf-rotation.ts'
 
 test('stableHash32 FNV-1a test vector "a"', () => {
   assert.equal(stableHash32('a'), 3826002220)
@@ -13,16 +13,6 @@ test('stableHash32 FNV-1a test vector "a"', () => {
 
 test('stableHash32 iterates UTF-16 code units (BMP)', () => {
   assert.equal(stableHash32('\u00E9'), stableHash32('é'))
-})
-
-test('orderedCandidateLineIndices first matches pickDailyMomentForSong on sorted lineIds', () => {
-  const songId = '550e8400-e29b-41d4-a716-446655440099'
-  const utcDay = '2026-12-06'
-  const lines = [0, 2, 5, 7]
-  const candidates = orderedCandidateLineIndices(songId, lines, utcDay)
-  const moments = lines.map((lineId) => ({ lineId, songId })) as LyricMoment[]
-  const picked = pickDailyMomentForSong(songId, moments, utcDay)
-  assert.equal(candidates[0], picked?.lineId)
 })
 
 test('next UTC day can change picked line_index position', () => {
@@ -34,4 +24,12 @@ test('next UTC day can change picked line_index position', () => {
   const c2 = orderedCandidateLineIndices(songId, lines, d2)[0]
   assert.notEqual(c1, c2)
   assert.notEqual(dailyPickStartIndex(songId, d1, lines.length), dailyPickStartIndex(songId, d2, lines.length))
+})
+
+test('parity docs: RPC order authoritative; pickDailyMomentForSong fallback-only', () => {
+  const pool = readFileSync(new URL('./eligible-song-moments-pool.ts', import.meta.url), 'utf8')
+  const candidates = readFileSync(new URL('./eligible-song-moment-candidates.ts', import.meta.url), 'utf8')
+  assert.match(candidates, /RPC path.*authoritative/i)
+  assert.match(candidates, /pickDailyMomentForSong.*fallback/i)
+  assert.match(pool, /normalizeCandidateLineIndices/)
 })

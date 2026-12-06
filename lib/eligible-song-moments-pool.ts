@@ -7,7 +7,6 @@ import type { LyricMomentRow } from '@/lib/lyric-moment-row'
 import { CATALOG_UNIT_DEFAULT_RADIUS } from '@/lib/catalog-lyric-unit'
 import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import { parseAtmosphere } from '@/lib/atmosphere'
-import { buildLyricMomentsFromRows } from '@/lib/lyric-moments-board'
 import {
   assertEligibleSongCursorPair,
   DISCOVER_HOME_CANDIDATE_SONGS,
@@ -16,6 +15,10 @@ import {
   POOL_PAGE_SIZE,
   rpcFunctionMissing,
 } from '@/lib/eligible-song-moment-candidates'
+import {
+  normalizeCandidateLineIndices,
+  resolveFirstBuildableMomentRow,
+} from '@/lib/eligible-song-moment-resolve'
 
 export {
   DISCOVER_HOME_CANDIDATE_SONGS,
@@ -53,37 +56,6 @@ const poolBuildInflight = new Map<string, Promise<EligiblePoolFetchResult>>()
 
 export function peekLastEligiblePoolFetchPath(): 'rpc' | 'fallback' | 'none' {
   return lastEligiblePoolFetchPath
-}
-
-function resolveFirstBuildableMomentRow(
-  meta: SongMeta,
-  candidateLineIndices: number[],
-  atomsBySong: CatalogLyricAtom[],
-): LyricMomentRow | null {
-  for (const lineIndex of candidateLineIndices) {
-    const atom = atomsBySong.find((a) => a.lineIndex === lineIndex)
-    const vibes = atom?.vibes?.filter(Boolean) ?? []
-    if (vibes.length === 0) continue
-    const row: LyricMomentRow = {
-      lineIndex,
-      text: atom?.text ?? '',
-      startSec: atom?.startSec ?? 0,
-      endSec: atom?.endSec ?? 0,
-      songId: meta.songId,
-      songTitle: meta.songTitle,
-      artist: meta.artist,
-      ownerProfileId: meta.ownerProfileId,
-      artwork: meta.artwork,
-      audioUrl: meta.audioUrl,
-      vibes,
-      atmosphere: meta.atmosphere,
-    }
-    const built = buildLyricMomentsFromRows([row], { [meta.songId]: atomsBySong }, {
-      shuffle: false,
-    })
-    if (built.length > 0) return row
-  }
-  return null
 }
 
 const LINE_SELECT_MINIMAL = `
@@ -204,7 +176,19 @@ async function hydrateCandidateLines(picks: EligibleSongMomentPick[]): Promise<{
     const meta = metaBySong.get(pick.songId)
     const atoms = atomsBySong[pick.songId]
     if (!meta || !atoms?.length) continue
-    const resolved = resolveFirstBuildableMomentRow(meta, pick.candidateLineIndices, atoms)
+    const resolved = resolveFirstBuildableMomentRow(
+      {
+        songId: meta.songId,
+        songTitle: meta.songTitle,
+        artist: meta.artist,
+        ownerProfileId: meta.ownerProfileId,
+        artwork: meta.artwork,
+        audioUrl: meta.audioUrl,
+        atmosphere: meta.atmosphere,
+      },
+      pick.candidateLineIndices,
+      atoms,
+    )
     if (resolved) rows.push(resolved)
   }
 
@@ -238,7 +222,9 @@ async function fetchEligiblePicksRpcPage(
     songId: row.song_id as string,
     ownerProfileId: row.owner_profile_id as string,
     createdAt: row.created_at as string,
-    candidateLineIndices: (row.candidate_line_indices as number[]) || [],
+    candidateLineIndices: normalizeCandidateLineIndices(
+      (row.candidate_line_indices as number[]) || [],
+    ),
   }))
   return { picks }
 }

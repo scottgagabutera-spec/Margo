@@ -54,4 +54,5 @@ test('migration returns candidate_line_indices array', () => {
   )
   assert.match(sql, /candidate_line_indices integer\[\]/)
   assert.match(sql, /must both be null or both set/)
+  assert.match(sql, /distinct ll\.line_index/)
 })

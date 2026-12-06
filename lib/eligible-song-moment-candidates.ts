@@ -8,7 +8,7 @@ export const DISCOVER_HOME_CANDIDATE_SONGS = 50
 
 export const POOL_PAGE_SIZE = 50
 
-/** Vibed line candidates per song per UTC day (SQL returns the same count). */
+/** Max vibed line candidates per song per UTC day (SQL returns 1..this many unique lines). */
 export const ELIGIBLE_CANDIDATE_LINES_PER_SONG = 3
 
 /**
@@ -21,11 +21,11 @@ export function dailyPickStartIndex(songId: string, utcDay: string, vibedLineCou
 }
 
 /**
- * Same rotation as SQL `candidate_line_indices`: vibed lines sorted by line_index,
- * start at `hash % n`, then next lines in rotation, up to 3 entries (may repeat when n = 1).
+ * Fallback-path rotation (when RPC is missing): distinct vibed lines sorted by line_index,
+ * start at `hash % n`, then next lines in rotation — up to min(3, n) **unique** indices.
  *
- * Maps to `pickDailyMomentForSong` when `moments` is one entry per vibed line sorted by
- * `lineId` / `line_index`: first candidate = `moments[hash % n].lineId`.
+ * **RPC path:** SQL `candidate_line_indices` order is authoritative; app does not recompute.
+ * `pickDailyMomentForSong` is fallback-only and may pick a different line for the same song/day.
  */
 export function orderedCandidateLineIndices(
   songId: string,
@@ -33,12 +33,13 @@ export function orderedCandidateLineIndices(
   utcDay: string,
   maxCandidates = ELIGIBLE_CANDIDATE_LINES_PER_SONG,
 ): number[] {
-  const sorted = [...lineIndices].sort((a, b) => a - b)
+  const sorted = [...new Set(lineIndices)].sort((a, b) => a - b)
   const n = sorted.length
   if (n === 0) return []
   const start = dailyPickStartIndex(songId, utcDay, n)
+  const limit = Math.min(maxCandidates, n)
   const out: number[] = []
-  for (let k = 0; k < maxCandidates; k++) {
+  for (let k = 0; k < limit; k++) {
     out.push(sorted[(start + k) % n])
   }
   return out

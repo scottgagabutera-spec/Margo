@@ -6,6 +6,9 @@
 -- Skips (already present in repo migrations):
 --   - lyric_line_vibes(line_id) via PRIMARY KEY (line_id, vibe)
 --   - lyric_lines(song_id, line_index) via UNIQUE (song_id, line_index)
+-- Privacy (intentional): SECURITY INVOKER + inner join profiles — signed-out callers (anon) only
+--   discover songs whose owner profile is readable (is_private = false, not deactivated). Private-artist
+--   owners are excluded from anonymous discovery; this is not changed here (no SECURITY DEFINER).
 -- No tables. No data changes.
 
 create or replace function public.margo_stable_hash32(input text)
@@ -63,14 +66,17 @@ begin
       s.owner_profile_id as opid,
       s.created_at as cat,
       (
-        select vibed.line_indices
+        select d.line_indices
         from (
-          select array_agg(ll.line_index order by ll.line_index) as line_indices
-          from public.lyric_lines ll
-          inner join public.lyric_line_vibes lv on lv.line_id = ll.id
-          where ll.song_id = s.id
-        ) as vibed
-        where cardinality(vibed.line_indices) > 0
+          select array_agg(distinct_line order by distinct_line) as line_indices
+          from (
+            select distinct ll.line_index as distinct_line
+            from public.lyric_lines ll
+            inner join public.lyric_line_vibes lv on lv.line_id = ll.id
+            where ll.song_id = s.id
+          ) distinct_vibed
+        ) as d
+        where cardinality(d.line_indices) > 0
       ) as line_indices
     from public.songs s
     inner join public.profiles p on p.id = s.owner_profile_id
@@ -107,17 +113,21 @@ begin
     p.sid,
     p.opid,
     p.cat,
-    array[
-      p.line_indices[1 + p.start_i],
-      p.line_indices[1 + ((p.start_i + 1) % p.n)],
-      p.line_indices[1 + ((p.start_i + 2) % p.n)]
-    ]::integer[] as candidate_line_indices
+    (
+      select coalesce(array_agg(slot.line_idx order by slot.ord), array[]::integer[])
+      from (
+        select
+          p.line_indices[1 + ((p.start_i + g.k) % p.n)] as line_idx,
+          g.k as ord
+        from generate_series(0, least(3, p.n) - 1) as g(k)
+      ) as slot
+    ) as candidate_line_indices
   from picked p;
 end;
 $$;
 
 comment on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) is
-  'Keyset page of live songs with up to 3 vibed line candidates per song (UTC-day rotation). RLS applies.';
+  'Keyset page of live songs with 1–3 unique vibed line candidates (UTC-day rotation on distinct lines). RLS applies.';
 
 revoke all on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) from public;
 grant execute on function public.list_eligible_song_moments(timestamptz, uuid, int, boolean, date) to anon, authenticated;
