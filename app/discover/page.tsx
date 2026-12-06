@@ -20,7 +20,6 @@ import {
   filterPostsByVibe,
   filterSongsByVibe,
   songIdsForVibeFromMomentRows,
-  sortArtistsCatalog,
 } from '@/lib/discover-view-more-logic'
 import { capDiscoverHomeSongs, lyricMomentsStableKey } from '@/lib/discover-home-logic'
 import { DISCOVER_HOME_BATCH, DISCOVER_HOME_NEAR_END_TILES } from '@/lib/discover-home-batch'
@@ -34,8 +33,11 @@ import { NewItemsPill } from '@/components/new-items-pill'
 import { useNewItemsBuffer } from '@/hooks/useNewItemsBuffer'
 import { getPrimaryTabPaneEl, usePrimaryTab } from '@/components/primary-tab-shell'
 import { useMargoExactScroll } from '@/hooks/useMargoExactScroll'
-import { isExcludedDiscoverArtist } from '@/lib/discover-artist-roster'
 import { subscribeAudioEngine, togglePlayPause } from '@/lib/audio-engine'
+import {
+  fetchDiscoverArtistsPage,
+  type DiscoverArtistsKeysetCursor,
+} from '@/lib/discovery/list-discover-artists'
 import { orderLyricMomentsForDiscover } from '@/lib/discovery/discover-moments-order'
 import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 
@@ -135,77 +137,41 @@ export default function DiscoverPage() {
 
   const [artists, setArtists] = useState<ArtistPreview[]>([])
   const [artistsLoading, setArtistsLoading] = useState(true)
-  const artistsNextOffsetRef = useRef(0)
+  const artistsCursorRef = useRef<DiscoverArtistsKeysetCursor | null>(null)
   const artistsHasMoreRef = useRef(true)
   const artistsLoadInflightRef = useRef(false)
-
-  const mapArtistRows = useCallback((data: {
-    id: string
-    username: string | null
-    display_name: string | null
-    avatar_url: string | null
-    artist_status: string | null
-  }[]) => {
-    const visible = data.filter(
-      (p) => p.artist_status !== 'frozen'
-        && p.artist_status !== 'removed'
-        && !isExcludedDiscoverArtist(p.username),
-    )
-    return sortArtistsCatalog(visible.map(p => ({
-      id: p.id,
-      username: p.username,
-      displayName: p.display_name,
-      avatarUrl: p.avatar_url,
-      artistStatus: p.artist_status ?? null,
-    }))).map(a => ({
-      id: a.id,
-      username: a.username,
-      displayName: a.displayName,
-      avatarUrl: a.avatarUrl,
-    }))
-  }, [])
 
   const fetchArtistsPage = useCallback(async (append: boolean) => {
     if (artistsLoadInflightRef.current) return
     if (append && !artistsHasMoreRef.current) return
     artistsLoadInflightRef.current = true
-    const offset = append ? artistsNextOffsetRef.current : 0
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, display_name, avatar_url, artist_status')
-        .eq('is_artist', true)
-        .order('display_name', { ascending: true, nullsFirst: false })
-        .range(offset, offset + DISCOVER_HOME_BATCH - 1)
-      if (error) {
-        console.error('Failed to load artists:', error)
-        return
-      }
-      const raw = data || []
-      artistsHasMoreRef.current = raw.length >= DISCOVER_HOME_BATCH
-      artistsNextOffsetRef.current = offset + raw.length
-      const mapped = mapArtistRows(raw)
-      setArtists((prev) => {
-        const merged = append ? [...prev, ...mapped] : mapped
-        const byId = new Map(merged.map((a) => [a.id, a] as const))
-        return sortArtistsCatalog([...byId.values()].map((a) => ({
-          id: a.id,
-          username: a.username,
-          displayName: a.displayName,
-          avatarUrl: a.avatarUrl,
-          artistStatus: null,
-        }))).map((a) => ({
-          id: a.id,
-          username: a.username,
-          displayName: a.displayName,
-          avatarUrl: a.avatarUrl,
-        }))
+      const page = await fetchDiscoverArtistsPage(supabase, {
+        sort: 'default',
+        pageSize: DISCOVER_HOME_BATCH,
+        cursor: append ? artistsCursorRef.current : null,
       })
+      artistsHasMoreRef.current = page.nextCursor != null
+      artistsCursorRef.current = page.nextCursor
+      const mapped = page.artists.map((a) => ({
+        id: a.id,
+        username: a.username,
+        displayName: a.displayName,
+        avatarUrl: a.avatarUrl,
+      }))
+      setArtists((prev) => {
+        if (!append) return mapped
+        const byId = new Map(prev.map((a) => [a.id, a] as const))
+        for (const row of mapped) byId.set(row.id, row)
+        return [...byId.values()]
+      })
+    } catch (e) {
+      console.error('Failed to load artists:', e)
     } finally {
       artistsLoadInflightRef.current = false
       if (!append) setArtistsLoading(false)
     }
-  }, [mapArtistRows])
+  }, [])
 
   const loadMoreArtists = useCallback(() => {
     void fetchArtistsPage(true)
@@ -215,7 +181,7 @@ export default function DiscoverPage() {
   useEffect(() => {
     if (!discoverLive) return
     if (artistsLoadedRef.current && artists.length > 0) return
-    artistsNextOffsetRef.current = 0
+    artistsCursorRef.current = null
     artistsHasMoreRef.current = true
     setArtistsLoading(artists.length === 0)
     void fetchArtistsPage(false).then(() => {

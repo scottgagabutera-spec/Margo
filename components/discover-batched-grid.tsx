@@ -23,6 +23,7 @@ export function DiscoverBatchedGrid<T>({
   renderItem,
   emptyMessage = 'Nothing here yet.',
   rememberPosition = true,
+  onAtEnd,
 }: {
   kind: DiscoverVmGridKind
   items: T[]
@@ -36,6 +37,8 @@ export function DiscoverBatchedGrid<T>({
   emptyMessage?: string
   /** Keep scroll and loaded batch when leaving and returning. */
   rememberPosition?: boolean
+  /** Fired when the user scrolls to the end of loaded items (fetch more server pages). */
+  onAtEnd?: () => void
 }) {
   const pathname = usePathname() ?? ''
   const pageKey = pageResumeKeyForPath(pathname)
@@ -95,14 +98,18 @@ export function DiscoverBatchedGrid<T>({
     const obs = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleCount(c => Math.min(c + batchSize, items.length))
+          if (hasMore) {
+            setVisibleCount(c => Math.min(c + batchSize, items.length))
+          } else {
+            onAtEnd?.()
+          }
         }
       },
       { root: null, rootMargin: '240px 0px', threshold: 0 },
     )
     obs.observe(el)
     return () => obs.disconnect()
-  }, [batchSize, hasMore, items.length, visibleCount])
+  }, [batchSize, hasMore, items.length, visibleCount, onAtEnd])
 
   if (loading) {
     return (

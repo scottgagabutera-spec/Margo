@@ -1,19 +1,24 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { DiscoverViewMoreShell } from '@/components/discover-view-more-shell'
 import { DiscoverBatchedGrid } from '@/components/discover-batched-grid'
+import { DiscoverArtistsSortSwitch } from '@/components/discover-artists-sort-switch'
 import { createClient } from '@/lib/supabase/client'
 import { ArtistBadge, type ArtistStatus } from '@/components/artist-badge'
-import { isExcludedDiscoverArtist } from '@/lib/discover-artist-roster'
 import { DISCOVER_VM_BATCH } from '@/lib/discover-view-more-layout'
-import { countSongsByOwnerProfile, sortArtistsCatalog, type ArtistRow } from '@/lib/discover-view-more-logic'
+import type { ArtistRow } from '@/lib/discover-view-more-logic'
 import { UI_FONT } from '@/lib/fonts'
 import {
   peekArtistsCatalogCache,
   writeArtistsCatalogCache,
 } from '@/lib/artists-catalog-cache'
+import {
+  fetchDiscoverArtistsPage,
+  type DiscoverArtistsKeysetCursor,
+  type DiscoverArtistsSort,
+} from '@/lib/discovery/list-discover-artists'
 
 const supabase = createClient()
 
@@ -88,85 +93,103 @@ function ArtistCatalogTile({ artist, songCount }: { artist: ArtistRow; songCount
 
 export default function ArtistsCatalogPage() {
   const cached = peekArtistsCatalogCache()
+  const [sort, setSort] = useState<DiscoverArtistsSort>(cached?.sort ?? 'default')
   const [artists, setArtists] = useState<ArtistRow[]>(cached?.artists ?? [])
   const [songCountByProfileId, setSongCountByProfileId] = useState<Map<string, number>>(
     () => cached?.songCountByProfileId ?? new Map(),
   )
   const [loading, setLoading] = useState(!(cached?.artists && cached.artists.length > 0))
+  const cursorRef = useRef<DiscoverArtistsKeysetCursor | null>(null)
+  const [hasMore, setHasMore] = useState(true)
+  const hasMoreRef = useRef(true)
+  const loadInflightRef = useRef(false)
 
-  useEffect(() => {
-    if (cached?.artists && cached.artists.length > 0) return
-    let cancelled = false
-    supabase
-      .from('profiles')
-      .select('id, username, display_name, avatar_url, artist_status')
-      .eq('is_artist', true)
-      .then(({ data, error }) => {
-        if (cancelled) return
-        if (error) { console.error('Failed to load artists:', error); setLoading(false); return }
-        const visible = (data || []).filter(
-          (p) => p.artist_status !== 'frozen'
-            && p.artist_status !== 'removed'
-            && !isExcludedDiscoverArtist(p.username),
-        )
-        const rows = visible.map(p => ({
-          id: p.id,
-          username: p.username,
-          displayName: p.display_name,
-          avatarUrl: p.avatar_url,
-          artistStatus: p.artist_status ?? null,
-        }))
-        setArtists(rows)
-        setLoading(false)
-        writeArtistsCatalogCache({
-          artists: rows,
-          songCountByProfileId: peekArtistsCatalogCache()?.songCountByProfileId ?? new Map(),
-        })
+  const syncCounts = useCallback((rows: ArtistRow[]) => {
+    const counts = new Map<string, number>()
+    for (const a of rows) {
+      counts.set(a.id, a.liveSongCount ?? 0)
+    }
+    return counts
+  }, [])
+
+  const loadPage = useCallback(async (append: boolean, sortMode: DiscoverArtistsSort) => {
+    if (loadInflightRef.current) return
+    if (append && !hasMoreRef.current) return
+    loadInflightRef.current = true
+    if (!append) setLoading(true)
+    try {
+      const page = await fetchDiscoverArtistsPage(supabase, {
+        sort: sortMode,
+        pageSize: DISCOVER_VM_BATCH.artists,
+        cursor: append ? cursorRef.current : null,
       })
-    return () => { cancelled = true }
-  }, [cached?.artists])
-
-  useEffect(() => {
-    if (artists.length === 0) return
-    if (cached?.songCountByProfileId && cached.songCountByProfileId.size > 0) return
-    let cancelled = false
-    const ids = artists.map(a => a.id)
-    supabase
-      .from('songs')
-      .select('owner_profile_id')
-      .in('owner_profile_id', ids)
-      .neq('status', 'hidden')
-      .then(({ data, error }) => {
-        if (cancelled) return
-        if (error) {
-          console.error('Failed to load artist song counts:', error)
-          return
-        }
-        const counts = countSongsByOwnerProfile(data || [])
+      const more = page.nextCursor != null
+      hasMoreRef.current = more
+      setHasMore(more)
+      cursorRef.current = page.nextCursor
+      const mapped: ArtistRow[] = page.artists.map((a) => ({
+        id: a.id,
+        username: a.username,
+        displayName: a.displayName,
+        avatarUrl: a.avatarUrl,
+        artistStatus: a.artistStatus,
+        liveSongCount: a.liveSongCount,
+      }))
+      setArtists((prev) => {
+        const merged = append
+          ? [...prev, ...mapped.filter((m) => !prev.some((p) => p.id === m.id))]
+          : mapped
+        const counts = syncCounts(merged)
         setSongCountByProfileId(counts)
-        writeArtistsCatalogCache({ artists, songCountByProfileId: counts })
+        writeArtistsCatalogCache({
+          artists: merged,
+          songCountByProfileId: counts,
+          sort: sortMode,
+        })
+        return merged
       })
-    return () => { cancelled = true }
-  }, [artists, cached?.songCountByProfileId])
+    } catch (e) {
+      console.error('Failed to load artists:', e)
+    } finally {
+      loadInflightRef.current = false
+      setLoading(false)
+    }
+  }, [syncCounts])
 
-  const sortedArtists = useMemo(() => sortArtistsCatalog(artists), [artists])
-  const resetKey = `artists:${sortedArtists.length}`
+  useEffect(() => {
+    if (cached?.artists && cached.artists.length > 0 && cached.sort === sort) return
+    cursorRef.current = null
+    hasMoreRef.current = true
+    setHasMore(true)
+    void loadPage(false, sort)
+  }, [sort, cached?.artists, cached?.sort, loadPage])
+
+  const loadMore = useCallback(() => {
+    void loadPage(true, sort)
+  }, [loadPage, sort])
+
+  const resetKey = `${sort}:${artists.length}`
 
   return (
-    <DiscoverViewMoreShell title="Artists" gridKind="artists">
+    <DiscoverViewMoreShell
+      title="Artists"
+      gridKind="artists"
+      titleRowEnd={<DiscoverArtistsSortSwitch value={sort} onChange={setSort} />}
+    >
       <DiscoverBatchedGrid
         kind="artists"
-        items={sortedArtists}
+        items={artists}
         batchSize={DISCOVER_VM_BATCH.artists}
         resetKey={resetKey}
         loading={loading}
         skeletonCount={DISCOVER_VM_BATCH.artists}
         getKey={a => a.id}
         emptyMessage="Nothing here yet."
+        onAtEnd={hasMore ? loadMore : undefined}
         renderItem={artist => (
           <ArtistCatalogTile
             artist={artist}
-            songCount={songCountByProfileId.get(artist.id) || 0}
+            songCount={songCountByProfileId.get(artist.id) || artist.liveSongCount || 0}
           />
         )}
       />

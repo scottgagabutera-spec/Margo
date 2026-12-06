@@ -28,7 +28,7 @@ test('controls guard: only listed controls per page', () => {
   assert.deepEqual(DISCOVER_VM_CONTROLS.moments, ['vibe-chips'])
   assert.deepEqual(DISCOVER_VM_CONTROLS.songs, ['vibe-chips', 'sort-segment'])
   assert.deepEqual(DISCOVER_VM_CONTROLS.resonance, ['vibe-chips'])
-  assert.deepEqual(DISCOVER_VM_CONTROLS.artists, [])
+  assert.deepEqual(DISCOVER_VM_CONTROLS.artists, ['sort-segment'])
 })
 
 test('moments Hope filter preserves subset with new-window ordering intent', () => {
