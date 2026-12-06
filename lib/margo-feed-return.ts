@@ -135,15 +135,6 @@ export function applyFeedReturnHorizontals(snap: FeedReturnSnapshot) {
   if (strip instanceof HTMLElement) strip.scrollLeft = snap.shortsStripX
 }
 
-/**
- * The saved-tab restore may only run on first mount or on a real Back
- * (popstate). Forward tab taps (Lyrics → Memories/Shorts) must never be
- * bounced back to the saved tab.
- */
-export function shouldRestoreFeedTabOnNav(input: { restored: boolean; viaPop: boolean }): boolean {
-  return !input.restored || input.viaPop
-}
-
 /** Restore saved feed sub-tab from localStorage only on Back or pending return — not cold open. */
 export function shouldRestoreFeedSubTabSnapshot(viaPop: boolean, pendingReturn: boolean): boolean {
   return viaPop || pendingReturn

@@ -112,23 +112,18 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 **Card size (feed pager):** `width = min(availableWidth − 2×12px, availableHeight × 9/16)`; `height = width × 16/9`; card centered horizontally and vertically in the scroll slide (`lib/shorts-frame-layout.ts`). Signed-in and signed-out use the same size. Future action rail overlays inside the card’s right edge and takes no layout space (empty today).
 
-**Frame:** All measures are fractions of card width **W** (`cqw` in CSS; layout resolver uses W/100 px).
+**Lyrics:** `presentLyricTextFillRegion` in the Shorts safe band; line-height **1.28**; stanza gap **0.38em**; fill-region shrink between ref max/min (main Promote).
 
-**Fonts:** Lyrics **Lora**; title, artist, pill **Geist**.
+**Sign up pill:** top-left **4cqw** (mirrors M mark top inset). **Mute:** **2.5cqw** bottom-right in feed chrome. **Stories dock:** portaled to `body`; `--margo-stories-dock-inset-x` = `max(12px, safe-area-inset-right)`.
 
-**Sizing:** Primary size by primary-row character count only — ≤45 → **7.6** cqw, ≤90 → **6.6** cqw, longer → **6.0** cqw (three tiers, no shrink-to-fit loop). Line-height **1.28**; text centered; letter-spacing normal. Lyric block vertically centered on **42%** of card height; side padding **7** cqw each side; max **6** rows.
+### Feed navigation and loading (**Today**)
 
-**Wrapping:** Rows that fit on one line never wrap; others balanced-wrap to at most **2** lines at content width `W − 14%`. Secondary rows (translation, romanization, parenthetical): **74%** of primary size, italic, muted, **0.25em** gap above. Gap between separate primary rows: **0.38em** (Promote `stanzaGapEm`).
+- Fresh **Feed** tab → **Lyrics** (`margo:primary-tab-reselect` in `app/feed/page.tsx`).
+- Sub-tab taps paint immediately (`paintFeedSubTab`); URL follows in one `router.push`.
+- **Back** restores sub-tab only via `shouldRestoreFeedSubTabSnapshot` (popstate / return pending) — not cold open.
+- `?tab=shorts` opens Shorts. Loading: `FeedSubtabSkeleton` (no “Loading clips” text).
 
-**Footer plate:** Width **77%** of W, centered horizontally, vertically centered on **80%** of card height; cover, title, artist, radius/padding from `LYRIC_PRESENTATION_PLATE_*` / `LYRIC_PRESENTATION_META_*` in `lib/lyric-presentation-constants.ts`. Long titles ellipsize the same in feed and Promote. **No** playback progress line on the feed card.
-
-**Sign up pill (signed-out feed only):** top-right **4** cqw inset from top and right; must not overlap lyric, plate, or mute; lyric/plate positions unchanged when hidden.
-
-**Mute (feed):** **2.5** cqw inset from bottom-right (matches Promote preview **10px** at 400px card width). Card radius **4.5** cqw.
-
-**Stories dock:** Fixed bottom-right; **12px** + `safe-area-inset-right` / `safe-area-inset-bottom` via `--margo-stories-dock-inset-*` in `app/globals.css` (no `max-width` clip on the dock). On Feed Shorts, dock sits above the tab bar + Shorts chrome; move dock up if it would cover pill/mute, never the card.
-
-**Tests:** `lib/shorts-card-parity.test.ts` (feed vs Promote resolver parity, tiers, card size, 42%/80%, abbreviations), `lib/shorts-frame-layout.test.ts`, `lib/lyric-presentation-standard.test.ts`, `lib/lyric-moment-presenter.test.ts`.
+**Tests:** `lib/shorts-card-parity.test.ts`, `lib/feed-navigation.test.ts`, `lib/shorts-frame-layout.test.ts`.
 
 **Studio copy hint (Today):** `components/studio/song-upload-form.tsx` — non-blocking tip when a lyric row is **>60** chars or has **≥2** sentence endings: “one short line per row looks best in Shorts.”
 
