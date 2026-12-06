@@ -2,6 +2,7 @@ import type { LyricMoment } from '@/lib/lyric-moments-board'
 import type { Song } from '@/hooks/useSongs'
 import type { Post } from '@/hooks/usePosts'
 import type { LyricMomentRow } from '@/lib/primary-tab-prefetch'
+import { applyNewSongWindowOrder } from '@/lib/discovery/new-song-window'
 
 export type SongsSortMode = 'trending' | 'top' | 'az'
 
@@ -30,6 +31,17 @@ export function songIdsForVibeFromMomentRows(moments: LyricMomentRow[], vibe: st
 export function filterSongsByVibe(songs: Song[], vibeSongIds: Set<string> | null): Song[] {
   if (!vibeSongIds) return songs
   return songs.filter(s => vibeSongIds.has(s.id))
+}
+
+/** Trending/default Discover see-more: trending score, then new-song window boost. */
+export function sortSongsCatalogDiscoverDefault(songs: Song[], now: Date): Song[] {
+  const trending = sortSongsCatalog(songs, 'trending')
+  return applyNewSongWindowOrder(
+    trending,
+    (s) => s.createdAt,
+    (s) => s.artist.trim().toLowerCase(),
+    now,
+  )
 }
 
 export function sortSongsCatalog(songs: Song[], sort: SongsSortMode): Song[] {

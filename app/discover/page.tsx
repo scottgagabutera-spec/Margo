@@ -36,6 +36,8 @@ import { getPrimaryTabPaneEl, usePrimaryTab } from '@/components/primary-tab-she
 import { useMargoExactScroll } from '@/hooks/useMargoExactScroll'
 import { isExcludedDiscoverArtist } from '@/lib/discover-artist-roster'
 import { subscribeAudioEngine, togglePlayPause } from '@/lib/audio-engine'
+import { orderLyricMomentsForDiscover } from '@/lib/discovery/discover-moments-order'
+import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 
 const supabase = createClient()
 
@@ -221,13 +223,25 @@ export default function DiscoverPage() {
     })
   }, [discoverLive, fetchArtistsPage, artists.length])
 
+  const songCreatedAtById = useMemo(
+    () => new Map(songs.map((s) => [s.id, s.createdAt])),
+    [songs],
+  )
+
   useEffect(() => {
     const key = lyricMomentsStableKey(momentRows)
     if (key === momentsStableKeyRef.current && allMoments.length > 0) return
     if (momentRows.length === 0 && allMoments.length === 0) return
     momentsStableKeyRef.current = key
-    setAllMoments(buildLyricMomentsFromRows(momentRows, songAtomsBySongId, { curatedBySongId, shuffle: true }))
-  }, [momentRows, songAtomsBySongId, curatedBySongId, allMoments.length])
+    const built = buildLyricMomentsFromRows(momentRows, songAtomsBySongId, {
+      curatedBySongId,
+      shuffle: false,
+    })
+    const now = new Date()
+    setAllMoments(
+      orderLyricMomentsForDiscover(built, songCreatedAtById, utcDayKey(now), now),
+    )
+  }, [momentRows, songAtomsBySongId, curatedBySongId, songCreatedAtById, allMoments.length])
 
   useEffect(() => {
     return subscribeAudioEngine(state => {

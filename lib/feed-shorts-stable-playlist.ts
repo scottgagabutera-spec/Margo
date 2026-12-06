@@ -28,11 +28,15 @@ export function buildNextShortsPlaylistBatch(
   seenEntries: ShortsSeenDeviceEntry[],
   utcHourSlot: number,
   batchSize = SHORTS_BATCH_SIZE,
-): LyricMoment[] {
+): { clips: LyricMoment[]; recyclingPass: boolean } {
   const remaining = dailyPool.filter((c) => !alreadyShown.has(feedShortsClipStableKey(c)))
-  if (remaining.length === 0) return []
+  const recyclingPass = remaining.length === 0 && dailyPool.length > 0
+  const source = recyclingPass ? dailyPool : remaining
+  if (source.length === 0) {
+    return { clips: [], recyclingPass: false }
+  }
 
-  const ordered = deprioritizeSeenShortsClips(remaining as ShortsClipCandidate[], {
+  const ordered = deprioritizeSeenShortsClips(source as ShortsClipCandidate[], {
     entries: seenEntries,
   }) as LyricMoment[]
 
@@ -44,20 +48,32 @@ export function buildNextShortsPlaylistBatch(
   const seenInBatch = new Set<string>()
   for (const clip of batch) {
     const key = feedShortsClipStableKey(clip)
-    if (alreadyShown.has(key) || seenInBatch.has(key)) continue
+    if (!recyclingPass && alreadyShown.has(key)) continue
+    if (seenInBatch.has(key)) continue
     seenInBatch.add(key)
     out.push(clip)
   }
-  return out
+  if (out.length === 0 && recyclingPass) {
+    const fallback = rotateShortsBatch(ordered as ShortsClipCandidate[], utcHourSlot + 2, {
+      batchSize: 1,
+    }) as LyricMoment[]
+    return { clips: fallback.slice(0, 1), recyclingPass: true }
+  }
+  return { clips: out, recyclingPass }
 }
 
-export function mergeAppendedPlaylist(current: LyricMoment[], append: LyricMoment[]): LyricMoment[] {
+export function mergeAppendedPlaylist(
+  current: LyricMoment[],
+  append: LyricMoment[],
+  options?: { allowRepeatKeys?: boolean },
+): LyricMoment[] {
   if (append.length === 0) return current
+  const allowRepeatKeys = options?.allowRepeatKeys === true
   const keys = new Set(current.map(feedShortsClipStableKey))
   const merged = [...current]
   for (const clip of append) {
     const key = feedShortsClipStableKey(clip)
-    if (keys.has(key)) continue
+    if (!allowRepeatKeys && keys.has(key)) continue
     keys.add(key)
     merged.push(clip)
   }

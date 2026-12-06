@@ -70,9 +70,11 @@ Read the repo before changing behavior (last aligned: December 2026, discovery v
 
 ## 4. Discover artists / songs ordering
 
-**Today:** Songs — `sortSongsCatalog` (`lib/discover-view-more-logic.ts`): “trending” = `plays + resonates×3` (lifetime, not windowed); “top” = `lyricUses`; A–Z. Artists — display name sort. Moments — vibe filter + `lib/lyric-moments-board.ts`.
+**Today:** Songs — `sortSongsCatalog` (`lib/discover-view-more-logic.ts`): “trending” = `plays + resonates×3` (lifetime, not windowed); “top” = `lyricUses`; A–Z. **Discover see-more default (Trending segment only):** after trending sort, `applyNewSongWindowOrder` (`lib/discovery/new-song-window.ts`, **`NEW_SONG_WINDOW_DAYS = 14`**) lifts eligible songs whose `createdAt` is within the last 14 days to the top (newest first), then keeps the rest in trending order; deterministic **`interleaveAdjacentOwners`** avoids back-to-back songs from the same artist when a swap exists. Top / A–Z segments are unchanged. **Discover home Songs row** stays newest-first (unchanged). **Moments** (home row + see-all): one moment per song per UTC day (`pickDailyMomentForSong`), then the same new-window + interleave helper — no free shuffle. Vibe chips still filter subsets; default ordering runs on the filtered list. **This is new-song discovery, not new-artist share** — the prepared **5–10% new-artist allocation remains OFF** (§2).
 
-**Proposed (inactive until data):** Default song sort = windowed velocity (§5) + per-artist exposure caps; artist rows = tiered round-robin + engagement with caps. **Needs Scott's approval** to replace Today’s simple sort on Discover.
+**Today — Shorts end-of-shelf:** When every clip key from the daily pool is already on the playlist, `buildNextShortsPlaylistBatch` (`lib/feed-shorts-stable-playlist.ts`) starts a **recycling pass** over the full pool (seen clips deprioritized, stable keys on screen never reordered); the pager no longer stops solely because `playlistKeys.size >= pool.length`. `rotateShortsBatch` caps and round-robin rules are unchanged.
+
+**Proposed (inactive until data):** Default song sort = windowed velocity (§5) + per-artist exposure caps; artist rows = tiered round-robin + engagement with caps. **Needs Scott's approval** to replace Today’s lifetime trending formula on Discover.
 
 ---
 

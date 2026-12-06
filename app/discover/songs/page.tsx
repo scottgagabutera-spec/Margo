@@ -14,6 +14,7 @@ import {
   filterSongsByVibe,
   songIdsForVibeFromMomentRows,
   sortSongsCatalog,
+  sortSongsCatalogDiscoverDefault,
   type SongsSortMode,
 } from '@/lib/discover-view-more-logic'
 
@@ -39,10 +40,12 @@ export default function SongsCatalogPage() {
     [songs, vibeSongIds],
   )
 
-  const sorted = useMemo(
-    () => sortSongsCatalog(vibeFiltered, sort),
-    [vibeFiltered, sort],
-  )
+  const sorted = useMemo(() => {
+    if (sort === 'trending') {
+      return sortSongsCatalogDiscoverDefault(vibeFiltered, new Date())
+    }
+    return sortSongsCatalog(vibeFiltered, sort)
+  }, [vibeFiltered, sort])
 
   const resetKey = `${vibe}:${sort}:${sorted.length}`
 

@@ -6,6 +6,9 @@ import { DiscoverViewMoreShell } from '@/components/discover-view-more-shell'
 import { DiscoverBatchedGrid } from '@/components/discover-batched-grid'
 import { LyricMomentCard } from '@/components/lyric-moment-card'
 import { useLyricMoments } from '@/hooks/useLyricMoments'
+import { useSongs } from '@/hooks/useSongs'
+import { orderLyricMomentsForDiscover } from '@/lib/discovery/discover-moments-order'
+import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { subscribeAudioEngine } from '@/lib/audio-engine'
 import { buildLyricMomentsFromRows, momentPlayingKey, type LyricMoment } from '@/lib/lyric-moments-board'
@@ -15,16 +18,26 @@ import { filterMomentsByVibe } from '@/lib/discover-view-more-logic'
 
 export default function LyricMomentsCatalogPage() {
   const { moments: momentRows, songAtomsBySongId, curatedBySongId, loading } = useLyricMoments()
+  const { songs } = useSongs()
   const { requireAuth } = useAuthGate()
   const [vibe, setVibe] = useState('ALL')
   const [playingKey, setPlayingKey] = useState<string | null>(null)
   const [bufferingKey, setBufferingKey] = useState<string | null>(null)
   const playingRef = useRef(false)
 
-  const allMoments = useMemo(
-    () => buildLyricMomentsFromRows(momentRows, songAtomsBySongId, { curatedBySongId }),
-    [momentRows, songAtomsBySongId, curatedBySongId],
+  const songCreatedAtById = useMemo(
+    () => new Map(songs.map((s) => [s.id, s.createdAt])),
+    [songs],
   )
+
+  const allMoments = useMemo(() => {
+    const built = buildLyricMomentsFromRows(momentRows, songAtomsBySongId, {
+      curatedBySongId,
+      shuffle: false,
+    })
+    const utcDay = utcDayKey(new Date())
+    return orderLyricMomentsForDiscover(built, songCreatedAtById, utcDay, new Date())
+  }, [momentRows, songAtomsBySongId, curatedBySongId, songCreatedAtById])
 
   const filtered = useMemo(
     () => filterMomentsByVibe(allMoments, vibe),

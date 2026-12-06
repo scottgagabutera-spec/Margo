@@ -283,11 +283,10 @@ export function FeedShortsPager({
   useEffect(() => {
     if (!tabActive || vibeFilterActive || pool.length === 0 || displayClips.length === 0) return
     if (settledIndex < displayClips.length - 2) return
-    if (playlistKeysRef.current.size >= pool.length) return
     if (lastAppendAtSettledRef.current === settledIndex) return
     lastAppendAtSettledRef.current = settledIndex
     appendBatchRef.current += 1
-    const next = buildNextShortsPlaylistBatch(
+    const { clips: next, recyclingPass } = buildNextShortsPlaylistBatch(
       pool,
       playlistKeysRef.current,
       readShortsSeenDevice(),
@@ -295,7 +294,7 @@ export function FeedShortsPager({
     )
     if (next.length === 0) return
     setPlaylist((prev) => {
-      const merged = mergeAppendedPlaylist(prev, next)
+      const merged = mergeAppendedPlaylist(prev, next, { allowRepeatKeys: recyclingPass })
       playlistKeysRef.current = new Set(merged.map(feedShortsClipStableKey))
       return merged
     })
