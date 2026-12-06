@@ -49,7 +49,14 @@ export function StageSocialCardLayers({
           ? layout.lyric.lines.map((line, i) => (
               <span
                 key={`${i}-${line.text}`}
-                style={{ display: 'block', whiteSpace: 'pre', marginTop: lyricLineOffset(layout, i) }}
+                style={{
+                  display: 'block',
+                  whiteSpace: 'pre',
+                  marginTop: lyricLineOffset(layout, i),
+                  fontSize: line.fontSize ?? lyricStyle.fontSize,
+                  fontStyle: line.fontStyle ?? lyricStyle.fontStyle,
+                  opacity: line.opacity ?? 1,
+                }}
               >
                 {line.text || '\u00a0'}
               </span>

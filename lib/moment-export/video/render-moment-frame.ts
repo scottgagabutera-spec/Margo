@@ -3,8 +3,11 @@ import { drawExportAtmosphere } from '@/lib/moment-export/draw-export-atmosphere
 import type { MomentTimeline } from '@/lib/moment-export/timeline/types'
 import { wordRevealProgress } from '@/lib/moment-export/timeline/build-moment-timeline'
 import { clamp01, easeOutCubic, windowProgress } from '@/lib/moment-export/timeline/interpolate'
-import type { ResolvedStageCardLayout } from '@/lib/moment-export/layout/types'
-import type { LayoutLyricBlock } from '@/lib/moment-export/layout/types'
+import type {
+  LayoutLyricBlock,
+  LayoutLyricLine,
+  ResolvedStageCardLayout,
+} from '@/lib/moment-export/layout/types'
 import type { StageCardTheme } from '@/lib/moment/stage-theme'
 
 const MARGO_GOLD = '#E8C547'
@@ -147,22 +150,23 @@ function computeWordPositions(
   lyric: LayoutLyricBlock,
   words: MomentTimeline['words'],
 ): Array<{ x: number; y: number; timing: MomentTimeline['words'][number] }> {
-  const font = `${lyric.style.fontStyle} ${lyric.style.fontSize}px ${lyric.style.fontFamily}`
-  ctx.font = font
-  const linePx = lyric.style.fontSize * lyric.style.lineHeight
   const positions: Array<{ x: number; y: number; timing: MomentTimeline['words'][number] }> = []
   let wordIdx = 0
-  const lyricRows = lyric.lines.length > 0
+  const lyricRows: LayoutLyricLine[] = lyric.lines.length > 0
     ? lyric.lines
     : lyric.displayLines.map((text, i) => ({
         text,
-        y: lyric.y + i * linePx,
+        y: lyric.y + i * lyric.style.fontSize * lyric.style.lineHeight,
         continuation: false,
       }))
 
   for (const line of lyricRows) {
     if (line.text === '') continue
-    const baseline = line.y + lyric.style.fontSize * 0.92
+    const fontSize = line.fontSize ?? lyric.style.fontSize
+    const fontStyle = line.fontStyle ?? lyric.style.fontStyle
+    const font = `${fontStyle} ${fontSize}px ${lyric.style.fontFamily}`
+    ctx.font = font
+    const baseline = line.y + fontSize * 0.92
     const lineWidth = ctx.measureText(line.text).width
     let x = lyric.align === 'center'
       ? lyric.x + (lyric.maxWidth - lineWidth) / 2
