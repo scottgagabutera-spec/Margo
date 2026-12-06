@@ -238,7 +238,7 @@ test('default interleave display only; cursor from sql order', async () => {
   const displayIds = page.posts.map((p) => p.id)
   assert.equal(new Set(displayIds).size, displayIds.length)
   assert.deepEqual(new Set(displayIds), new Set(sqlIds))
-  const interleaved = applyResonanceDisplayInterleave('default', page.sqlOrderedPosts)
+  const interleaved = applyResonanceDisplayInterleave('default', page.sqlOrderedPosts as never)
   if (interleaved.map((p) => p.authorUid).join(',') !== page.sqlOrderedPosts.map((p) => p.authorUid).join(',')) {
     assert.notDeepEqual(interleaved.map((p) => p.id), sqlIds)
   }

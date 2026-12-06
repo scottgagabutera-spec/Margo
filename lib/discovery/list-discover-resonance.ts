@@ -119,7 +119,8 @@ export function applyResonanceDisplayInterleave(
   sqlOrdered: Post[],
 ): Post[] {
   if (sort !== 'default' || sqlOrdered.length <= 1) return sqlOrdered
-  return interleaveAdjacentOwners(sqlOrdered, (p) => p.authorUid ?? p.username ?? p.id)
+  // Authorless posts (no author_profile_id) each own a slot — never group by legacy label.
+  return interleaveAdjacentOwners(sqlOrdered, (p) => p.authorUid ?? p.id)
 }
 
 export function assertDiscoverResonanceCursor(cursor: DiscoverResonanceKeysetCursor | null): void {

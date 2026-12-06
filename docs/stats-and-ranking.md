@@ -73,7 +73,9 @@ If both would apply, the card shows **Top** (not both).
 
 ### Post resonates
 
-**Increments when:** signed-in user taps Resonate. Unique `(post_id, actor_id)`. Toggle off deletes the row. `post_stats.resonate_count` updates by **±1** per write (no `COUNT(*)` in triggers). Service role may call `recount_resonate_counters()` if drift is suspected.
+**Increments when:** signed-in user taps Resonate. Unique `(post_id, actor_id)`. Toggle off deletes the row. `post_stats.resonate_count` updates by **±1** per write (no `COUNT(*)` in triggers). Service role may call `recount_resonate_counters()` if drift is suspected (`EXECUTE` revoked from anon/authenticated; Supabase also grants new functions to those roles explicitly, so `REVOKE … FROM PUBLIC` alone is insufficient).
+
+**Direct stats writes:** Clients should not update `post_stats` / `song_stats` resonate columns; resonate paths use `post_resonates` / `song_resonates` only. Table-level grants exist but RLS allows **SELECT** only on stats for anon/authenticated (no write policies).
 
 **Does not count:** signed-out taps (auth gate); a second resonate by the same user; **song** resonates (separate table).
 

@@ -70,13 +70,22 @@ begin
 end;
 $$;
 
+-- RECONSTRUCTED (not verbatim pg_get_triggerdef — triggers dropped in production):
+-- post_resonate_insert / post_resonate_delete — evidence: Step 0 live DB audit (Dec 2026) and
+--   docs/Margo music supabase migration plan.md (post_resonate_insert + post_resonate_delete on
+--   public.post_resonates, FOR EACH ROW, calling on_post_resonate_change).
 -- create trigger post_resonate_insert after insert on public.post_resonates
 --   for each row execute function public.on_post_resonate_change();
 -- create trigger post_resonate_delete after delete on public.post_resonates
 --   for each row execute function public.on_post_resonate_change();
+
+-- VERBATIM from supabase/migrations/20260731_songs_and_engagement_schema.sql (song insert/delete):
 -- create trigger song_resonate_insert after insert on public.song_resonates
 --   for each row execute function public.on_song_resonate_change();
 -- create trigger song_resonate_delete after delete on public.song_resonates
 --   for each row execute function public.on_song_resonate_change();
+
+-- RECONSTRUCTED: song_resonate_changed — evidence: Step 0 live DB (duplicate AFTER INSERT OR DELETE
+--   trigger on song_resonates calling on_song_resonate_changed).
 -- create trigger song_resonate_changed after insert or delete on public.song_resonates
 --   for each row execute function public.on_song_resonate_changed();
