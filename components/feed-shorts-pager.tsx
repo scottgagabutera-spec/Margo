@@ -29,9 +29,9 @@ import {
 } from '@/lib/shorts-frame-layout'
 import {
   buildNextShortsPlaylistBatch,
-  buildStableInitialPlaylist,
   feedShortsClipStableKey,
   mergeAppendedPlaylist,
+  syncFeedShortsPlaylistFromClips,
 } from '@/lib/feed-shorts-stable-playlist'
 import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
@@ -256,29 +256,27 @@ export function FeedShortsPager({
   const [playlist, setPlaylist] = useState<LyricMoment[]>([])
   const playlistKeysRef = useRef(new Set<string>())
   const appendBatchRef = useRef(0)
-  const playlistSourceRef = useRef('')
+  const playlistInitializedRef = useRef(false)
   const lastAppendAtSettledRef = useRef(-1)
+  const didInitialShortsScrollRef = useRef(false)
 
   const pool = dailyPool && dailyPool.length > 0 ? dailyPool : clips
 
   useEffect(() => {
     if (loading || !meetsMinimum) return
-    const sourceKey = clips.map((c) => feedShortsClipStableKey(c)).join('|')
-    if (playlist.length === 0 && clips.length > 0) {
-      playlistSourceRef.current = sourceKey
-      const initial = buildStableInitialPlaylist(clips)
-      setPlaylist(initial)
-      playlistKeysRef.current = new Set(initial.map(feedShortsClipStableKey))
-      return
-    }
-    if (playlist.length > 0 && sourceKey !== playlistSourceRef.current && clips.length > 0) {
-      playlistSourceRef.current = sourceKey
-      const initial = buildStableInitialPlaylist(clips)
-      setPlaylist(initial)
-      playlistKeysRef.current = new Set(initial.map(feedShortsClipStableKey))
-      appendBatchRef.current = 0
-    }
-  }, [clips, loading, meetsMinimum, playlist.length])
+    setPlaylist((prev) => {
+      const synced = syncFeedShortsPlaylistFromClips(
+        prev,
+        playlistKeysRef.current,
+        clips,
+        playlistInitializedRef.current,
+      )
+      if (synced.initialized) playlistInitializedRef.current = true
+      playlistKeysRef.current = synced.playlistKeys
+      if (synced.playlist === prev) return prev
+      return synced.playlist
+    })
+  }, [clips, loading, meetsMinimum])
 
   const displayClips = playlist
 
@@ -351,8 +349,14 @@ export function FeedShortsPager({
   }, [displayClips.length])
 
   useEffect(() => {
-    if (!tabActive || displayClips.length === 0) return
+    if (!tabActive) {
+      didInitialShortsScrollRef.current = false
+      return
+    }
+    if (displayClips.length === 0) return
+    if (didInitialShortsScrollRef.current) return
     scrollToShortIndex(initialIndex, 'auto')
+    didInitialShortsScrollRef.current = true
   }, [tabActive, displayClips.length, initialIndex, scrollToShortIndex])
 
   const flushShortsWatch = useCallback(

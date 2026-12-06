@@ -63,3 +63,36 @@ export function mergeAppendedPlaylist(current: LyricMoment[], append: LyricMomen
   }
   return merged
 }
+
+/**
+ * Pager policy: freeze the first on-screen batch; later `clips` prop updates only append
+ * new stable keys at the end (never replace or reorder clips already shown).
+ */
+export function syncFeedShortsPlaylistFromClips(
+  playlist: LyricMoment[],
+  playlistKeys: ReadonlySet<string>,
+  clips: LyricMoment[],
+  initialized: boolean,
+): { playlist: LyricMoment[]; playlistKeys: Set<string>; initialized: boolean } {
+  if (clips.length === 0) {
+    return { playlist, playlistKeys: new Set(playlistKeys), initialized }
+  }
+  if (!initialized || playlist.length === 0) {
+    const initial = buildStableInitialPlaylist(clips)
+    return {
+      playlist: initial,
+      playlistKeys: new Set(initial.map(feedShortsClipStableKey)),
+      initialized: true,
+    }
+  }
+  const toAppend = clips.filter((c) => !playlistKeys.has(feedShortsClipStableKey(c)))
+  if (toAppend.length === 0) {
+    return { playlist, playlistKeys: new Set(playlistKeys), initialized: true }
+  }
+  const merged = mergeAppendedPlaylist(playlist, toAppend)
+  return {
+    playlist: merged,
+    playlistKeys: new Set(merged.map(feedShortsClipStableKey)),
+    initialized: true,
+  }
+}
