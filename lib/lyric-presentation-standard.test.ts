@@ -19,6 +19,9 @@ import {
 const DRIBBLE =
   '♪ Dribble, dribble, yeah. Dribble, dribble, yeah. Yeah. Faster more, you caught my eye. Now you\'re mine. Tonight we vibe'
 
+const MR_LOVE =
+  'Mr. Love, I\'ve been writing you letters Mr. Love, in my quiet, in my prayers Mr. Love, I\'m not rushing Just believing that you\'re somewhere'
+
 const HINDI_GHAR =
   'आपने कुछ नहीं मांगा बस एक बार आने को कहा\nAapne kuch nahin maanga bas ek baar aane ko kaha'
 
@@ -78,7 +81,12 @@ const GOLDEN_CASES: Array<{ name: string; lyric: string; semanticCount: number }
     semanticCount: 2,
   },
   { name: 'Six row cap', lyric: SIX_ROW, semanticCount: FEED_SHORTS_MAX_PRESENT_ROWS },
+  { name: 'Mr. Love', lyric: MR_LOVE, semanticCount: -1 },
 ]
+
+function assertNoLoneMrRow(rows: { text: string }[]): void {
+  assert.ok(rows.every((r) => r.text.trim() !== 'Mr.'))
+}
 
 describe('lyric presentation golden — feed and export parity', () => {
   const measure = deterministicLoraMeasure()
@@ -87,7 +95,8 @@ describe('lyric presentation golden — feed and export parity', () => {
     for (const { name, lyric, semanticCount } of GOLDEN_CASES) {
       test(`${name} @ ${frameW}px — rows, tier, widths`, () => {
         const semantic = presentLyricMomentRows(lyric, 'feedShorts')
-        assert.equal(semantic.length, semanticCount)
+        if (semanticCount >= 0) assert.equal(semantic.length, semanticCount)
+        if (name === 'Mr. Love') assertNoLoneMrRow(semantic)
         const expectedTier = lyricPresentationSizeTierCqw(countPrimaryLyricCharacters(semantic))
 
         const feed = layoutFeedShortsLyric(lyric, frameW, measure)

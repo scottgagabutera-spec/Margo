@@ -41,6 +41,7 @@
     "test:lyric-moment-presenter": "node --experimental-strip-types --test lib/lyric-moment-presenter.test.ts lib/studio/lyrics-shorts-line-tip.test.ts",
     "test:feed-shorts-lyric-parse": "npm run test:lyric-moment-presenter",
     "test:feed-shorts-lyric-layout": "node --experimental-strip-types --test lib/lyric-presentation-standard.test.ts lib/lyric-moment-presenter.test.ts lib/studio/lyrics-shorts-line-tip.test.ts",
+    "test:feed-shorts-stable-playlist": "node --experimental-strip-types --test lib/feed-shorts-stable-playlist.test.ts",
     "test:feed-shorts-session": "node --experimental-strip-types --test lib/analytics/feed-shorts-session.test.ts",
     "test:feed-shorts-seen-device": "node --experimental-strip-types --test lib/feed-shorts-seen-device.test.ts",
     "test:signup-once-logic": "node --experimental-strip-types --test lib/analytics/signup-once-logic.test.ts",

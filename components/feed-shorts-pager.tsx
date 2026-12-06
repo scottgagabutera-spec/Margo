@@ -1,7 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import Link from 'next/link'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import {
   ShortsCenterPauseIcon,
@@ -28,9 +27,16 @@ import { getShortsChromeTokens } from '@/lib/shorts-chrome-tokens'
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
 import {
   computeShortsFrameLayoutForViewport,
+  SHORTS_ACTION_RAIL_PX,
   SHORTS_DESKTOP_MIN_WIDTH,
   type ShortsFrameLayout,
 } from '@/lib/shorts-frame-layout'
+import {
+  buildNextShortsPlaylistBatch,
+  buildStableInitialPlaylist,
+  feedShortsClipStableKey,
+  mergeAppendedPlaylist,
+} from '@/lib/feed-shorts-stable-playlist'
 import { utcDayKey } from '@/lib/shorts-shelf-rotation'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
 import { writeFeedReturnSnapshot } from '@/lib/margo-feed-return'
@@ -51,11 +57,11 @@ import {
 } from '@/lib/analytics/shorts-events'
 import {
   artistKeyForSeen,
-  deprioritizeSeenShortsClips,
   readShortsSeenDevice,
   recordShortsSeenOnDevice,
   SHORTS_SEEN_DWELL_MS,
 } from '@/lib/feed-shorts-seen-device'
+import { utcHourSlot } from '@/lib/shorts-shelf-rotation'
 
 const ANON_PLAYS_BEFORE_SIGNUP = 5
 const SHORTS_UNMUTE_STORAGE_KEY = 'margo-shorts-unmuted'
@@ -155,33 +161,6 @@ function FeedShortsSlide({
     return () => window.clearTimeout(t)
   }, [tapFlash])
 
-  const songBlock = (
-    <div className="margo-feed-shorts-slide__meta-row">
-      {clip.artwork ? (
-        <img src={clip.artwork} alt="" className="margo-feed-shorts-slide__meta-art" />
-      ) : null}
-      <div className="margo-feed-shorts-slide__meta-text">
-        <Link href={`/song/${clip.songId}`} className="margo-feed-shorts-slide__song">
-          {clip.songTitle}
-        </Link>
-        <span className="margo-feed-shorts-slide__artist">{clip.artist}</span>
-      </div>
-      {desktopLayout && showCenterPlay ? (
-        <button
-          type="button"
-          className="margo-feed-shorts-slide__footer-play"
-          aria-label="Play Short"
-          onClick={(e) => {
-            e.stopPropagation()
-            onCenterPlay()
-          }}
-        >
-          <ShortsCenterPlayIcon />
-        </button>
-      ) : null}
-    </div>
-  )
-
   return (
     <section
       className="margo-feed-shorts-slide"
@@ -191,13 +170,14 @@ function FeedShortsSlide({
       data-shorts-theme={stageThemeId}
       data-shorts-atmosphere={atmosphereId}
     >
-      <div
-        className="margo-feed-shorts-slide__frame"
-        style={chromeStyleVars(chromeTokens)}
-      >
+      <div className="margo-feed-shorts-slide__row">
+        <div
+          className="margo-feed-shorts-slide__frame"
+          style={chromeStyleVars(chromeTokens)}
+        >
         <MomentExportPreviewFrame
           shapeId="vertical"
-          framed={false}
+          framed
           fillParent
           style={{ height: '100%', width: '100%' }}
         >
@@ -213,7 +193,7 @@ function FeedShortsSlide({
             shortsFeedStableLook
             shapeId="vertical"
             hideVibeChrome
-            hideShortsCreditRow
+            hideShortsMark
             shortsLyricAnimate={lyricAnimate}
             canPlay={false}
             playing={isPlaying}
@@ -288,10 +268,24 @@ function FeedShortsSlide({
                   style={{ width: `${Math.min(100, Math.max(0, progressPct * 100))}%` }}
                 />
               </div>
-              <div className="margo-feed-shorts-slide__meta">{songBlock}</div>
+              {desktopLayout && showCenterPlay ? (
+                <button
+                  type="button"
+                  className="margo-feed-shorts-slide__footer-play"
+                  aria-label="Play Short"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onCenterPlay()
+                  }}
+                >
+                  <ShortsCenterPlayIcon />
+                </button>
+              ) : null}
             </div>
           </>
         ) : null}
+        </div>
+        <div className="margo-feed-shorts-slide__action-rail" aria-hidden />
       </div>
     </section>
   )
@@ -299,6 +293,8 @@ function FeedShortsSlide({
 
 type Props = {
   clips: LyricMoment[]
+  /** Full daily pool for append-only batches (optional e2e / fixture). */
+  dailyPool?: LyricMoment[]
   loading: boolean
   meetsMinimum: boolean
   signedIn: boolean
@@ -311,6 +307,7 @@ type Props = {
 
 export function FeedShortsPager({
   clips,
+  dailyPool,
   loading,
   meetsMinimum,
   signedIn,
@@ -351,25 +348,55 @@ export function FeedShortsPager({
   const playbackMarkRef = useRef<FeedShortsPlaybackMark | null>(null)
   const activeClipRef = useRef<LyricMoment | null>(null)
   const completedKeysRef = useRef(new Set<string>())
-  const [seenRevision, setSeenRevision] = useState(0)
-  const intentionalReplaySongIdsRef = useRef(new Set<string>())
-  /** Active slide — never demote while viewer is on it (even after seen revision). */
-  const settledPinSongIdRef = useRef<string | null>(null)
+  const [playlist, setPlaylist] = useState<LyricMoment[]>([])
+  const playlistKeysRef = useRef(new Set<string>())
+  const appendBatchRef = useRef(0)
+  const playlistSourceRef = useRef('')
+  const lastAppendAtSettledRef = useRef(-1)
 
-  const displayClips = useMemo(
-    () => {
-      const pinSongIds = new Set(intentionalReplaySongIdsRef.current)
-      const settledPin = settledPinSongIdRef.current
-      if (settledPin) pinSongIds.add(settledPin)
-      return deprioritizeSeenShortsClips(clips, {
-        skipDeprioritize: vibeFilterActive,
-        pinSongIds: pinSongIds.size > 0 ? pinSongIds : undefined,
-        exemptArtistKeys: followedArtistProfileIds,
-        entries: readShortsSeenDevice(),
-      })
-    },
-    [clips, seenRevision, vibeFilterActive, followedArtistProfileIds],
-  )
+  const pool = dailyPool && dailyPool.length > 0 ? dailyPool : clips
+
+  useEffect(() => {
+    if (loading || !meetsMinimum) return
+    const sourceKey = clips.map((c) => feedShortsClipStableKey(c)).join('|')
+    if (playlist.length === 0 && clips.length > 0) {
+      playlistSourceRef.current = sourceKey
+      const initial = buildStableInitialPlaylist(clips)
+      setPlaylist(initial)
+      playlistKeysRef.current = new Set(initial.map(feedShortsClipStableKey))
+      return
+    }
+    if (playlist.length > 0 && sourceKey !== playlistSourceRef.current && clips.length > 0) {
+      playlistSourceRef.current = sourceKey
+      const initial = buildStableInitialPlaylist(clips)
+      setPlaylist(initial)
+      playlistKeysRef.current = new Set(initial.map(feedShortsClipStableKey))
+      appendBatchRef.current = 0
+    }
+  }, [clips, loading, meetsMinimum, playlist.length])
+
+  const displayClips = playlist
+
+  useEffect(() => {
+    if (!tabActive || vibeFilterActive || pool.length === 0 || displayClips.length === 0) return
+    if (settledIndex < displayClips.length - 2) return
+    if (playlistKeysRef.current.size >= pool.length) return
+    if (lastAppendAtSettledRef.current === settledIndex) return
+    lastAppendAtSettledRef.current = settledIndex
+    appendBatchRef.current += 1
+    const next = buildNextShortsPlaylistBatch(
+      pool,
+      playlistKeysRef.current,
+      readShortsSeenDevice(),
+      utcHourSlot(new Date()) + appendBatchRef.current,
+    )
+    if (next.length === 0) return
+    setPlaylist((prev) => {
+      const merged = mergeAppendedPlaylist(prev, next)
+      playlistKeysRef.current = new Set(merged.map(feedShortsClipStableKey))
+      return merged
+    })
+  }, [displayClips.length, pool, settledIndex, tabActive, vibeFilterActive])
 
   const syncFrameMetrics = useCallback(() => {
     const root = scrollerRef.current
@@ -395,8 +422,9 @@ export function FeedShortsPager({
     const stridePx = Math.max(1, viewportH)
     layoutRef.current = { ...layout, slideStridePx: stridePx, frameHeightPx: stridePx }
     root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
-    root.style.setProperty('--margo-shorts-frame-h', `${stridePx}px`)
+    root.style.setProperty('--margo-shorts-frame-h', `${layout.frameHeightPx}px`)
     root.style.setProperty('--margo-shorts-slide-h', `${stridePx}px`)
+    root.style.setProperty('--margo-shorts-action-rail-w', `${SHORTS_ACTION_RAIL_PX}px`)
     root.dataset.shortsCols = '1'
     if (shell instanceof HTMLElement && shell.classList.contains('margo-feed-shorts-shell')) {
       shell.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
@@ -460,14 +488,11 @@ export function FeedShortsPager({
     setPlayingKey(null)
     const stride = layoutRef.current?.slideStridePx ?? 0
     const idx = findSettledSlideIndex(root, stride)
-    const settledClip = displayClips[idx] ?? null
-    settledPinSongIdRef.current = settledClip?.songId ?? null
     settledIndexRef.current = idx
     setSettledIndex(idx)
     writeFeedReturnSnapshot({ tab: 'shorts', shortsAt: idx })
     if (idx !== prevIdx) {
       lastAutoIndexRef.current = -1
-      setSeenRevision((v) => v + 1)
     }
   }, [displayClips, flushShortsWatch])
 
@@ -798,7 +823,6 @@ export function FeedShortsPager({
     if (onThisClip && !state.playing && userPausedRef.current) {
       userPausedRef.current = false
       setUserPaused(false)
-      intentionalReplaySongIdsRef.current.add(clip.songId)
       togglePlayPause()
       return
     }
@@ -894,7 +918,7 @@ export function FeedShortsPager({
     <div className={shellClass}>
       <div ref={scrollerRef} className="margo-feed-shorts-pager">
       {displayClips.map((clip, index) => {
-        const key = `${clip.songId}_${clip.lineId}`
+        const key = feedShortsClipStableKey(clip)
         const vibeLabel = emotionToVibeLabel(clip.vibes[0]) || clip.vibes[0] || null
         const isPlaying = playingKey === key
         const isSettled = index === settledIndex

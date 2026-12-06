@@ -1,3 +1,4 @@
+import { isAbbreviationPeriod } from './lyric-abbreviation-splits.ts'
 import {
   LYRIC_PRESENTATION_CHAR_TIER_A,
   LYRIC_PRESENTATION_CHAR_TIER_B,
@@ -103,6 +104,7 @@ export function splitLongRowAtSentenceEnds(line: string): string[] {
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i]
     if (ch !== '.' && ch !== '!' && ch !== '?') continue
+    if (ch === '.' && isAbbreviationPeriod(trimmed, i)) continue
     let j = i + 1
     while (j < trimmed.length && trimmed[j] === ' ') j += 1
     if (j >= trimmed.length) continue

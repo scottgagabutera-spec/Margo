@@ -14,6 +14,9 @@ import {
 const DRIBBLE =
   '♪ Dribble, dribble, yeah. Dribble, dribble, yeah. Yeah. Faster more, you caught my eye. Now you\'re mine. Tonight we vibe'
 
+const MR_LOVE =
+  'Mr. Love, I\'ve been writing you letters Mr. Love, in my quiet, in my prayers Mr. Love, I\'m not rushing Just believing that you\'re somewhere'
+
 describe('presentLyricMomentRows — catalog fixtures', () => {
   test('Dribble long single line → five primary rows', () => {
     const rows = presentLyricMomentRows(DRIBBLE, 'feedShorts')
@@ -58,6 +61,12 @@ describe('presentLyricMomentRows — catalog fixtures', () => {
     assert.deepEqual(splitLongPrimaryAtCapitalBoundaries(line), [line])
     const rows = presentLyricMomentRows(line, 'feedShorts')
     assert.equal(rows.length, 1)
+  })
+
+  test('Mr. Love — no split after Mr. abbreviation', () => {
+    const rows = presentLyricMomentRows(MR_LOVE, 'feedShorts')
+    assert.ok(rows.every((r) => r.text.trim() !== 'Mr.'))
+    assert.ok(rows.some((r) => r.text.startsWith('Mr. Love')))
   })
 
   test('Hindi inline + Latin secondary', () => {

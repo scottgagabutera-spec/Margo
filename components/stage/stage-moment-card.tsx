@@ -54,6 +54,8 @@ interface StageMomentCardProps {
   hideVibeChrome?: boolean
   /** Feed Shorts desktop: lyric-only inside the frame; credits live in the overlay. */
   hideShortsCreditRow?: boolean
+  /** Feed Shorts: no Margo mark (export card without logo). */
+  hideShortsMark?: boolean
   /** Feed Shorts: paint + layout use atmosphere from first frame (not gated on effectOwnsFill). */
   shortsFeedStableLook?: boolean
   /** Feed Shorts: lyric enter motion when slide settles. */
@@ -149,6 +151,7 @@ export function StageMomentCard({
   listenUrl,
   hideVibeChrome = false,
   hideShortsCreditRow = false,
+  hideShortsMark = false,
   shortsFeedStableLook = false,
   shortsLyricAnimate = false,
   effectOwnsFill = false,
@@ -351,6 +354,10 @@ export function StageMomentCard({
             artwork={artwork}
             vibeLabel={showPreviewVibeChip ? vibeLabel : null}
             onVibeChipClick={showPreviewVibeChip ? onVibeChipClick : undefined}
+            hideMark={isShorts && hideShortsMark}
+            lyricEnterClassName={
+              isShorts && shortsLyricAnimate ? 'margo-feed-shorts-lyric--enter' : undefined
+            }
           />
         ) : feedShortsFixedLyric ? null : brandWatermark ? (
           <div

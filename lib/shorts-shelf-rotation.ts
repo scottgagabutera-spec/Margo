@@ -126,12 +126,17 @@ export function rotateShortsBatch(
 export function buildShortsShelfClips(
   moments: ShortsClipCandidate[],
   now: Date,
-): { eligibleSongCount: number; clips: ShortsClipCandidate[]; meetsMinimum: boolean } {
+): {
+  eligibleSongCount: number
+  clips: ShortsClipCandidate[]
+  dailyPool: ShortsClipCandidate[]
+  meetsMinimum: boolean
+} {
   const daily = buildDailyClipsPerSong(moments, utcDayKey(now))
   const eligibleSongCount = daily.length
   const meetsMinimum = meetsShortsMinimum(eligibleSongCount)
   const clips = meetsMinimum
     ? rotateShortsBatch(daily, utcHourSlot(now))
     : []
-  return { eligibleSongCount, clips, meetsMinimum }
+  return { eligibleSongCount, clips, dailyPool: daily, meetsMinimum }
 }

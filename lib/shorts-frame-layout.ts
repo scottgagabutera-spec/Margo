@@ -14,7 +14,12 @@ export const SHORTS_DESKTOP_MAX_FRAME_H = 960
 export const SHORTS_DESKTOP_VERTICAL_RESERVE = 48
 export const SHORTS_ARROW_SIZE_PX = 52
 export const SHORTS_ARROW_GAP_PX = 24
-export const SHORTS_PHONE_WIDTH_MARGIN = 32
+/** Horizontal inset on each side of the Shorts card + action rail column. */
+export const SHORTS_SIDE_MARGIN_PX = 12
+/** Reserved column inside the viewport for a future action rail (empty today). */
+export const SHORTS_ACTION_RAIL_PX = 48
+/** @deprecated use SHORTS_SIDE_MARGIN_PX * 2 + SHORTS_ACTION_RAIL_PX */
+export const SHORTS_PHONE_WIDTH_MARGIN = SHORTS_SIDE_MARGIN_PX * 2 + SHORTS_ACTION_RAIL_PX
 /** Keep stride === visible card so snap never leaves a half card. */
 export const SHORTS_PHONE_BOTTOM_RESERVE = 0
 
@@ -46,8 +51,14 @@ export function computeShortsPhoneFrameLayout(
   viewportWidth: number,
   scrollAreaHeightPx: number,
 ): ShortsFrameLayout {
-  const frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, viewportWidth - SHORTS_PHONE_WIDTH_MARGIN))
-  const frameHeightPx = Math.max(160, scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE)
+  const usableW =
+    viewportWidth - 2 * SHORTS_SIDE_MARGIN_PX - SHORTS_ACTION_RAIL_PX
+  let frameWidthPx = Math.max(160, Math.min(SHORTS_DESKTOP_MAX_FRAME_W, usableW))
+  let frameHeightPx = frameWidthPx * (16 / 9)
+  if (frameHeightPx > scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE) {
+    frameHeightPx = Math.max(160, scrollAreaHeightPx - SHORTS_PHONE_BOTTOM_RESERVE)
+    frameWidthPx = Math.min(SHORTS_DESKTOP_MAX_FRAME_W, frameHeightPx * (9 / 16))
+  }
   return {
     frameWidthPx,
     frameHeightPx,
@@ -62,7 +73,10 @@ export function computeShortsDesktopFrameLayout(
   scrollAreaHeightPx: number,
 ): ShortsFrameLayout {
   const maxWFromViewport =
-    viewportWidth - 2 * (SHORTS_ARROW_SIZE_PX + SHORTS_ARROW_GAP_PX)
+    viewportWidth
+    - 2 * (SHORTS_ARROW_SIZE_PX + SHORTS_ARROW_GAP_PX)
+    - 2 * SHORTS_SIDE_MARGIN_PX
+    - SHORTS_ACTION_RAIL_PX
   let frameHeightPx = Math.min(
     SHORTS_DESKTOP_MAX_FRAME_H,
     Math.max(200, scrollAreaHeightPx - SHORTS_DESKTOP_VERTICAL_RESERVE),

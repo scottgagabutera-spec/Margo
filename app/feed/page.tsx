@@ -456,6 +456,7 @@ function FeedPageInner() {
 
   const {
     clips: shortsClips,
+    dailyPool: shortsDailyPool,
     loading: shortsLoading,
     meetsMinimum: shortsMeetsMinimum,
   } = useFeedShortsClips({
@@ -474,6 +475,11 @@ function FeedPageInner() {
     : e2eShortsFixture
       ? E2E_SHORTS_FIXTURE_CLIPS
       : shortsClips
+  const resolvedShortsDailyPool = isFeedShortsComingSoon()
+    ? []
+    : e2eShortsFixture
+      ? E2E_SHORTS_FIXTURE_CLIPS
+      : shortsDailyPool
   const resolvedShortsLoading = isFeedShortsComingSoon() ? false : e2eShortsFixture ? false : shortsLoading
   const resolvedShortsMeetsMinimum = isFeedShortsComingSoon()
     ? false
@@ -1224,6 +1230,7 @@ function FeedPageInner() {
           ) : (
             <FeedShortsPager
               clips={resolvedShortsClips}
+              dailyPool={resolvedShortsDailyPool}
               loading={resolvedShortsLoading}
               meetsMinimum={resolvedShortsMeetsMinimum}
               signedIn={!!user?.id}

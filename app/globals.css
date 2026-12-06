@@ -6807,18 +6807,37 @@ html, body {
   margin: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 0;
+}
+.margo-feed-shorts-slide__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
+  gap: 0;
+}
+.margo-feed-shorts-slide__action-rail {
+  width: var(--margo-shorts-action-rail-w, 48px);
+  flex: 0 0 var(--margo-shorts-action-rail-w, 48px);
+  min-height: 1px;
+  pointer-events: none;
 }
 .margo-feed-shorts-slide__frame {
   position: relative;
-  flex: 1 1 auto;
-  width: 100%;
+  flex: 0 0 auto;
+  width: var(--margo-shorts-frame-w, min(100%, 420px));
   max-width: min(100%, 420px);
-  height: 100%;
-  min-height: 100%;
-  margin: 0 auto;
+  height: var(--margo-shorts-frame-h, 100%);
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
   container-type: inline-size;
   container-name: margo-shorts-frame;
   display: flex;
@@ -6833,11 +6852,11 @@ html, body {
 @keyframes margo-feed-shorts-lyric-enter {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 6px));
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%);
+    transform: translateY(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -6937,9 +6956,9 @@ html, body {
 }
 .margo-feed-shorts-slide__chrome-bottom {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 7cqw;
+  right: 7cqw;
+  bottom: calc(12cqw + 52px);
   z-index: 3;
   pointer-events: none;
 }
@@ -6978,8 +6997,9 @@ html, body {
 }
 .margo-feed-shorts-slide__mute {
   position: absolute;
-  top: 3cqw;
-  right: 3cqw;
+  top: auto;
+  bottom: max(12px, 3cqw);
+  right: max(12px, 3cqw);
   z-index: 6;
   min-width: var(--margo-touch-min);
   min-height: var(--margo-touch-min);
@@ -7240,7 +7260,7 @@ html, body {
 }
 /* Fixed shell must use top + bottom inset only — height:100% ignores bottom tab bar on mobile. */
 html[data-margo-feed-shorts-active='1'] .margo-feed-shorts-slide__mute {
-  top: max(12px, 3cqw);
+  bottom: max(12px, 3cqw);
   right: max(12px, 3cqw);
 }
 html[data-margo-feed-shorts-active='1'] .margo-stories-dock {
@@ -7731,8 +7751,11 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
 .margo-stories-dock {
   position: fixed;
   z-index: 70;
-  right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: calc(var(--margo-page-bottom, 0px) + max(12px, env(safe-area-inset-bottom, 0px)));
+  --margo-stories-dock-inset-x: max(12px, env(safe-area-inset-right, 0px));
+  --margo-stories-dock-inset-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  right: var(--margo-stories-dock-inset-x);
+  bottom: calc(var(--margo-page-bottom, 0px) + var(--margo-stories-dock-inset-bottom));
+  max-width: min(44px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   display: flex;
   flex-direction: column;
   align-items: flex-end;

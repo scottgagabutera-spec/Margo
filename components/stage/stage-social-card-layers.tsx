@@ -16,6 +16,8 @@ export function StageSocialCardLayers({
   artwork,
   vibeLabel = null,
   onVibeChipClick,
+  hideMark = false,
+  lyricEnterClassName,
 }: {
   layout: ResolvedStageCardLayout
   theme: StageCardTheme
@@ -25,16 +27,21 @@ export function StageSocialCardLayers({
   artwork?: string | null
   vibeLabel?: string | null
   onVibeChipClick?: () => void
+  hideMark?: boolean
+  lyricEnterClassName?: string
 }) {
   const markVariant = theme.markVariant === 'on-light' ? 'ink' : 'gold'
   const lyricStyle = stageCardLyricStyle(layout)
 
   return (
     <>
-      <div style={{ ...stageCardMarkStyle(layout), zIndex: 4 }}>
-        <MargoSymbol size={layout.mark.symbolSize} variant={markVariant} />
-      </div>
+      {hideMark ? null : (
+        <div style={{ ...stageCardMarkStyle(layout), zIndex: 4 }}>
+          <MargoSymbol size={layout.mark.symbolSize} variant={markVariant} />
+        </div>
+      )}
       <p
+        className={lyricEnterClassName}
         style={{
           ...lyricStyle,
           position: 'absolute',
