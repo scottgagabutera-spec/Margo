@@ -36,12 +36,24 @@ describe('feed-shorts-stable-playlist', () => {
     const current = [clip('a', 0), clip('b', 0)]
     const keys = new Set(current.map(feedShortsClipStableKey))
     const pool = [clip('a', 0), clip('b', 0), clip('c', 0), clip('d', 0)]
-    const next = buildNextShortsPlaylistBatch(pool, keys, [], 100, 2)
+    const { clips: next } = buildNextShortsPlaylistBatch(pool, keys, [], 100, 2)
     const merged = mergeAppendedPlaylist(current, next)
     assert.equal(merged.length, current.length + next.length)
     assert.deepEqual(merged.slice(0, 2).map(feedShortsClipStableKey), ['a::0', 'b::0'])
     const allKeys = merged.map(feedShortsClipStableKey)
     assert.equal(new Set(allKeys).size, allKeys.length)
+  })
+
+  test('exhausted pool recycling appends without reordering on-screen head', () => {
+    const pool = [clip('a', 0), clip('b', 0), clip('c', 0)]
+    let playlist = buildStableInitialPlaylist(pool)
+    const keys = new Set(playlist.map(feedShortsClipStableKey))
+    const { clips: recycled, recyclingPass } = buildNextShortsPlaylistBatch(pool, keys, [], 200, 2)
+    assert.equal(recyclingPass, true)
+    assert.ok(recycled.length > 0)
+    playlist = mergeAppendedPlaylist(playlist, recycled, { allowRepeatKeys: recyclingPass })
+    assert.deepEqual(playlist.slice(0, 3).map(feedShortsClipStableKey), ['a::0', 'b::0', 'c::0'])
+    assert.ok(playlist.length > 3)
   })
 
   test('multi-step pool updates do not reorder the frozen head', () => {
@@ -80,7 +92,7 @@ describe('feed-shorts-stable-playlist', () => {
     const batch = [clip('s1', 1), clip('s2', 2)]
     let playlist = buildStableInitialPlaylist(batch)
     const atIndex1 = playlist[1]
-    const append = buildNextShortsPlaylistBatch(
+    const { clips: append } = buildNextShortsPlaylistBatch(
       [clip('s1', 1), clip('s2', 2), clip('s3', 3)],
       new Set(playlist.map(feedShortsClipStableKey)),
       [],

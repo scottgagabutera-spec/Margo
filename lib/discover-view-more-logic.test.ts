@@ -6,6 +6,7 @@ import {
   filterPostsByVibe,
   sortArtistsCatalog,
   sortSongsCatalog,
+  sortSongsCatalogDiscoverDefault,
   countSongsByOwnerProfile,
 } from './discover-view-more-logic.ts'
 import type { LyricMoment } from './lyric-moments-board.ts'
@@ -30,11 +31,70 @@ test('controls guard: only listed controls per page', () => {
   assert.deepEqual(DISCOVER_VM_CONTROLS.artists, [])
 })
 
+test('moments Hope filter preserves subset with new-window ordering intent', () => {
+  const now = new Date('2026-06-15T12:00:00.000Z')
+  const msDay = 86_400_000
+  const songs = [
+    {
+      id: 's-new',
+      title: 'N',
+      plays: 1,
+      resonates: 0,
+      lyricUses: 0,
+      createdAt: new Date(now.getTime() - 2 * msDay).toISOString(),
+      artist: 'A',
+    },
+    {
+      id: 's-old',
+      title: 'O',
+      plays: 500,
+      resonates: 0,
+      lyricUses: 0,
+      createdAt: new Date(now.getTime() - 100 * msDay).toISOString(),
+      artist: 'B',
+    },
+  ]
+  const ordered = sortSongsCatalogDiscoverDefault(songs as never, now)
+  const hopeIds = new Set(['s-new'])
+  const vibeFiltered = ordered.filter((s) => hopeIds.has(s.id))
+  assert.equal(vibeFiltered.length, 1)
+  assert.equal(vibeFiltered[0].id, 's-new')
+})
+
 test('moments Hope filter and ALL restore', () => {
   const pool = [moment(['HOPE']), moment(['CHILL']), moment(['HOPE', 'JOY'])]
   const hope = filterMomentsByVibe(pool, 'HOPE')
   assert.equal(hope.length, 2)
   assert.equal(filterMomentsByVibe(pool, 'ALL').length, 3)
+})
+
+test('discover default trending puts 3-day-old song before higher-play older songs', () => {
+  const now = new Date('2026-06-15T12:00:00.000Z')
+  const msDay = 86_400_000
+  const songs = [
+    {
+      id: 'stale-hit',
+      title: 'Hit',
+      plays: 10_000,
+      resonates: 0,
+      lyricUses: 0,
+      createdAt: new Date(now.getTime() - 90 * msDay).toISOString(),
+      artist: 'Veteran',
+    },
+    {
+      id: 'fresh',
+      title: 'Fresh',
+      plays: 10,
+      resonates: 0,
+      lyricUses: 0,
+      createdAt: new Date(now.getTime() - 3 * msDay).toISOString(),
+      artist: 'Newcomer',
+    },
+  ]
+  const ordered = sortSongsCatalogDiscoverDefault(songs as never, now)
+  assert.equal(ordered[0].id, 'fresh')
+  const trendingOnly = sortSongsCatalog(songs as never, 'trending')
+  assert.equal(trendingOnly[0].id, 'stale-hit')
 })
 
 test('songs sort modes change order', () => {
