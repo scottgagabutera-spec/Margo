@@ -1,10 +1,12 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { TextMeasureFn } from './moment-export/layout/types.ts'
+import { layoutFeedShortsLyric } from './feed-shorts-lyric-layout.ts'
+import { deterministicLoraMeasure } from './lyric-presentation-test-measure.ts'
+import { lyricPresentationSizeTierCqw } from './lyric-presentation-constants.ts'
 import {
+  countPrimaryLyricCharacters,
   FEED_SHORTS_MAX_PRESENT_ROWS,
   feedShortsLyricSizeTierCqw,
-  layoutFeedShortsLyricDisplay,
   presentLyricMomentRows,
   splitLongPrimaryAtCapitalBoundaries,
 } from './lyric-moment-presenter.ts'
@@ -85,17 +87,15 @@ describe('presentLyricMomentRows — caps and tiers', () => {
   })
 })
 
-describe('layoutFeedShortsLyricDisplay', () => {
-  const mockMeasure: TextMeasureFn = (text, _font) => text.length * 7.2
+describe('layoutFeedShortsLyric', () => {
+  const measure = deterministicLoraMeasure()
 
-  test('one display row per semantic row when widths fit', () => {
-    const { rows, mainSizeCqw } = layoutFeedShortsLyricDisplay(
-      'Sometimes we\'re wounded Sometimes we\'re the wound',
-      390,
-      mockMeasure,
-    )
+  test('fixed tier from character count (no shrink)', () => {
+    const lyric = 'Sometimes we\'re wounded Sometimes we\'re the wound'
+    const semantic = presentLyricMomentRows(lyric, 'feedShorts')
+    const expected = lyricPresentationSizeTierCqw(countPrimaryLyricCharacters(semantic))
+    const { rows, mainSizeCqw } = layoutFeedShortsLyric(lyric, 390, measure)
     assert.equal(rows.length, 2)
-    assert.ok(mainSizeCqw <= 7.6)
-    assert.ok(rows.every((r) => !r.balanceWrap))
+    assert.equal(mainSizeCqw, expected)
   })
 })

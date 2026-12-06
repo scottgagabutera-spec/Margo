@@ -6778,8 +6778,9 @@ html, body {
   scroll-snap-type: y mandatory;
   scroll-snap-stop: always;
   scroll-behavior: smooth;
+  scroll-padding: 0;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;
   touch-action: pan-y;
   padding: 0;
   margin: 0;
@@ -6799,7 +6800,7 @@ html, body {
   min-height: var(--margo-shorts-slide-h, 100%);
   max-height: var(--margo-shorts-slide-h, 100%);
   flex-shrink: 0;
-  scroll-snap-align: center;
+  scroll-snap-align: start;
   scroll-snap-stop: always;
   box-sizing: border-box;
   padding: 0;
@@ -6825,9 +6826,6 @@ html, body {
   justify-content: center;
   overflow: hidden;
   border-radius: 18px;
-}
-.margo-feed-shorts-lyric__balanced {
-  text-wrap: balance;
 }
 .margo-feed-shorts-lyric--enter {
   animation: margo-feed-shorts-lyric-enter 220ms var(--ease-out) both;

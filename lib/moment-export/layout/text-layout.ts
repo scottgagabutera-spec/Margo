@@ -1,3 +1,4 @@
+import { layoutLyricPresentationDisplay } from '../../lyric-presentation-standard.ts'
 import type { TextMeasureFn } from '@/lib/moment-export/layout/types'
 
 /** Normalize line endings without destroying intentional breaks */
@@ -189,6 +190,24 @@ function tryLyricSize(
  * Fit lyric type so each selected line stays on one row when possible.
  * Wrapping is a last resort at minFontSize, and uses a balanced split.
  */
+/**
+ * Shorts / 9:16 moment export — fixed tier sizes from `lib/lyric-presentation-standard.ts`.
+ */
+export function presentLyricTextShortsStandard(
+  text: string,
+  frameWidthPx: number,
+  measure: TextMeasureFn,
+): LyricPresentation {
+  const laid = layoutLyricPresentationDisplay(text, frameWidthPx, measure)
+  return {
+    fontSize: laid.mainSizePx,
+    lines: laid.lines.map((line) => ({
+      text: line.text,
+      continuation: line.continuation,
+    })),
+  }
+}
+
 export function presentLyricText(
   text: string,
   maxWidth: number,

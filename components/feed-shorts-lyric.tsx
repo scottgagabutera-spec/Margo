@@ -3,17 +3,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { LYRIC_FONT } from '@/lib/fonts'
-import { buildCanvasTextMeasure } from '@/lib/moment-export/layout'
 import {
   FEED_SHORTS_LYRIC_LINE_HEIGHT,
   FEED_SHORTS_LYRIC_MIN_PX,
   FEED_SHORTS_LYRIC_PAD_CQW,
   FEED_SHORTS_LYRIC_VERTICAL_FRAC,
   FEED_SHORTS_SECONDARY_GAP_EM,
-  FEED_SHORTS_SECONDARY_SCALE,
-  layoutFeedShortsLyricDisplay,
-  type FeedShortsLyricDisplayRow,
+  LYRIC_PRESENTATION_SECONDARY_OPACITY,
 } from '@/lib/lyric-moment-presenter'
+import { layoutFeedShortsLyric, type FeedShortsLyricDisplayRow } from '@/lib/feed-shorts-lyric-layout'
+import { buildCanvasTextMeasure } from '@/lib/moment-export/layout'
 
 type Props = {
   lyric: string
@@ -41,14 +40,10 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = f
       const card = host.closest('.margo-shorts-canvas') as HTMLElement | null
       const cardW = card?.getBoundingClientRect().width ?? host.getBoundingClientRect().width
       if (!cardW) return
-      const laid = layoutFeedShortsLyricDisplay(lyric, cardW, measure)
+      const laid = layoutFeedShortsLyric(lyric, cardW, measure)
       setRows(laid.rows)
       setMainSizeCqw(laid.mainSizeCqw)
       host.style.setProperty('--margo-shorts-lyric-main-cqw', `${laid.mainSizeCqw}cqw`)
-      host.style.setProperty(
-        '--margo-shorts-lyric-secondary-cqw',
-        `${laid.mainSizeCqw * FEED_SHORTS_SECONDARY_SCALE}cqw`,
-      )
       const mainPx = Math.max(FEED_SHORTS_LYRIC_MIN_PX, (laid.mainSizeCqw / 100) * cardW)
       host.style.setProperty('--margo-shorts-lyric-main-px', `${mainPx}px`)
     }
@@ -77,8 +72,6 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = f
     fontFamily: LYRIC_FONT,
     textAlign: 'center',
     pointerEvents: 'none',
-    maxHeight: '52%',
-    overflow: 'hidden',
     fontSize: `max(${FEED_SHORTS_LYRIC_MIN_PX}px, var(--margo-shorts-lyric-main-cqw, ${mainSizeCqw}cqw))`,
     lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT,
   }
@@ -96,25 +89,28 @@ export function FeedShortsLyric({ lyric, ink, inkMuted, className, animateIn = f
         const prev = rows[i - 1]
         const isSecondary = row.role === 'secondary'
         const marginTop =
-          isSecondary && prev && prev.role === 'primary' && prev.text !== '' && row.text !== ''
+          isSecondary && prev && prev.role === 'primary' && !row.continuation && row.text !== ''
             ? `${FEED_SHORTS_SECONDARY_GAP_EM}em`
-            : 0
+            : row.continuation
+              ? 0
+              : 0
+        const rowFontPx = Math.max(
+          isSecondary ? FEED_SHORTS_LYRIC_MIN_PX * 0.74 : FEED_SHORTS_LYRIC_MIN_PX,
+          row.fontSizePx,
+        )
         return (
           <div
             key={`${i}-${row.text}-${row.role}`}
-            className={row.balanceWrap ? 'margo-feed-shorts-lyric__balanced' : undefined}
             style={{
               display: 'block',
-              whiteSpace: row.balanceWrap ? 'normal' : 'nowrap',
+              whiteSpace: isSecondary ? 'normal' : 'nowrap',
               marginTop,
-              fontSize: isSecondary
-                ? `max(${FEED_SHORTS_LYRIC_MIN_PX * FEED_SHORTS_SECONDARY_SCALE}px, var(--margo-shorts-lyric-secondary-cqw, ${mainSizeCqw * FEED_SHORTS_SECONDARY_SCALE}cqw))`
-                : undefined,
+              fontSize: rowFontPx,
               lineHeight: FEED_SHORTS_LYRIC_LINE_HEIGHT,
               fontStyle: isSecondary ? 'italic' : 'normal',
               fontWeight: 400,
               color: isSecondary ? muted : ink,
-              opacity: isSecondary ? 0.74 : 1,
+              opacity: isSecondary ? LYRIC_PRESENTATION_SECONDARY_OPACITY : 1,
             }}
           >
             {row.text || '\u00a0'}

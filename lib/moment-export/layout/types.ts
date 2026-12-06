@@ -32,6 +32,11 @@ export interface LayoutLyricLine {
   y: number
   /** True when this row continues a stanza that could not fit on one line. */
   continuation: boolean
+  /** Shorts / shared presentation standard — per-line overrides */
+  role?: 'primary' | 'secondary'
+  fontSize?: number
+  fontStyle?: 'normal' | 'italic'
+  opacity?: number
 }
 
 export interface LayoutLyricBlock {

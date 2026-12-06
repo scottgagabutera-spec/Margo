@@ -106,19 +106,33 @@ If `unique_listeners_W < 5`: `score *= unique_listeners_W / 5` (smoothing).
 
 **Proposed (founder-aligned):** Keep **dual standard** — flexible user moments vs validated system moments; document in one spec. **Substring inside a line (Proposed):** Requires word-level timestamps — **Needs Scott's approval** (schema + UI).
 
-### Lyric presentation standard (feed Shorts — **Today**)
+### Shorts and export presentation standard (**Today**)
 
-**Module:** `lib/lyric-moment-presenter.ts` with profile `feedShorts` (`stageExport` reserved for Promote/export convergence).
+**Owner:** `lib/lyric-presentation-standard.ts` (constants in `lib/lyric-presentation-constants.ts`). Semantic row rules live in `lib/lyric-moment-presenter.ts`. Feed layout adapter: `lib/feed-shorts-lyric-layout.ts`. Export Shorts layout: `lib/moment-export/layout/social-export-layout.ts` (`layoutVariant === 'shorts'`) and `presentLyricTextShortsStandard` in `lib/moment-export/layout/text-layout.ts`. UI: `components/feed-shorts-lyric.tsx`.
 
-**Row rules (order):** Strip `♪` and collapse spaces (keep periods and case as written) → split on `\n` → on rows **>28** chars split after `.` `!` `?` when followed by space + capital (fragments **<10** chars merge into previous row) → at most **one** interior capital split per row (skip Title Case–heavy lines, both parts ≥10 chars, never before `I`) → parenthetical gloss and non-Latin→Latin pairs become **secondary** rows → cap **6** rows.
+**Frame:** All measures are fractions of frame width **W** (`cqw` in feed; in export, W/100 px; at **1080px** wide, **1cqw = 10.8px**).
 
-**Sizing (one rule):** Horizontal pad **7cqw**; tier ceiling from primary character count (≤45 → **7.6cqw**, ≤90 → **6.6cqw**, else **6.0cqw**); shrink until every **primary** row fits **one line** on the measured card width, floor **5.4cqw**; only at floor, enable `text-wrap: balance` per row. Line-height **1.28**; secondary rows **74%**, italic, muted, **0.25em** gap after primary.
+**Fonts:** Lyrics **Lora** (upright primary, italic secondary); song/artist/progress chrome **Geist** — same families in feed and export.
 
-**UI:** `components/feed-shorts-lyric.tsx` — one `<div>` per row; no pre-split balanced wrapping at estimated widths.
+**Row rules (order):** From `lib/lyric-moment-presenter.ts` — remove `♪`, split on `\n`, sentence-end splits on long rows, one capital split with guards (skip when ≥50% words capitalized, both parts ≥10 chars, never before `I`), script change to a secondary row; cap **6** rows.
 
-**Tests:** `lib/lyric-moment-presenter.test.ts` (Dribble five-row sentence splits, Betrayal/Harvest two-row splits, Title Case guard, Hindi secondary, tier boundaries, six-row cap).
+**Sizing:** Three **fixed** primary sizes by total primary character count — ≤45 → **7.6** cqw, ≤90 → **6.6** cqw, longer → **6.0** cqw. **No** continuous shrink. A row that does not fit at its tier uses balanced wrapping (**≤2** visual lines per semantic row). Rows that fit stay one line. Line-height **1.28**. Secondary rows: **74%** of lyric size, italic, muted (**0.74** opacity), **0.25em** gap above, wrap allowed. Side padding **7** cqw. Lyric block centered horizontally and vertically at **42%** of frame height.
 
-**Planned:** Reuse presenter for Studio Promote preview and MP4 export (`presentLyricText` stack today) — not shipped yet; export path unchanged in this doc revision.
+**Footer (unchanged proportions):** Progress bar, cover, title, artist keep the same relative positions; colors from stage theme tokens.
+
+| Token | Feed (cqw / fraction) | Export at W=1080px |
+|-------|------------------------|---------------------|
+| Primary size tier A | 7.6 cqw | 82.08 px |
+| Primary size tier B | 6.6 cqw | 71.28 px |
+| Primary size tier C | 6.0 cqw | 64.8 px |
+| Side padding | 7 cqw (7% W) | 75.6 px each side → 928.8 px content |
+| Line-height | 1.28 | 1.28 |
+| Secondary size | 74% of primary px | 74% of primary px |
+| Secondary gap | 0.25em (primary) | 0.25em (primary) |
+| Block center Y | 42% frame height | 42% frame height |
+| Max semantic rows | 6 | 6 |
+
+**Tests:** `lib/lyric-presentation-standard.test.ts` — golden layout through feed (`layoutFeedShortsLyric`) and export (`layoutLyricPresentationDisplay` / `presentLyricTextShortsStandard`); row-parser fixtures in `lib/lyric-moment-presenter.test.ts`.
 
 **Studio copy hint (Today):** `components/studio/song-upload-form.tsx` — non-blocking tip when a lyric row is **>60** chars or has **≥2** sentence endings: “one short line per row looks best in Shorts.”
 

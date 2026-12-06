@@ -24,8 +24,19 @@ import {
   presentLyricTextFillRegion,
   truncateToWidth,
 } from '@/lib/moment-export/layout/text-layout'
+import {
+  LYRIC_PRESENTATION_LINE_HEIGHT,
+  LYRIC_PRESENTATION_SECONDARY_GAP_EM,
+  LYRIC_PRESENTATION_SECONDARY_OPACITY,
+  LYRIC_PRESENTATION_VERTICAL_FRAC,
+  layoutLyricPresentationDisplay,
+  lyricPresentationBlockHeightPx,
+  lyricPresentationContentWidthPx,
+  lyricPresentationPadPx,
+} from '../../lyric-presentation-standard.ts'
 import type {
   LayoutLyricBlock,
+  LayoutLyricLine,
   LayoutMetaBlock,
   ResolvedStageCardLayout,
   StageCardFormat,
@@ -173,42 +184,60 @@ export function resolveSocialExportLayout(
   const lyricX = padding.left
   const creditBlockH = plateH + lyricCreditGap
 
-  const lyricSizeRef = isShorts
-    ? STAGE_SHORTS_LAYOUT_REF.lyric.fontSize
-    : isWide
-      ? 20
-      : 18
-  const lyricMinRef = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.minFontSize : 11
-  const lyricLeading = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.lineHeight : ref.lyric.lineHeight
-  const lyricGapEm = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.stanzaGapEm : ref.lyric.stanzaGapEm
+  const lyricSizeRef = isWide ? 20 : 18
+  const lyricMinRef = 11
+  const lyricLeading = ref.lyric.lineHeight
+  const lyricGapEm = ref.lyric.stanzaGapEm
 
-  const safeLyricSpan = lyricBottom - lyricTop
-  const maxLyricHeight = Math.max(
-    roundStageToken(lyricMinRef, W) * lyricLeading,
-    safeLyricSpan,
-  )
+  let presentedFill: ReturnType<typeof presentLyricTextFillRegion> | null = null
+  let shortsPresentation: ReturnType<typeof layoutLyricPresentationDisplay> | null = null
 
-  const presented = presentLyricTextFillRegion(input.lyric || '', lyricColWidth, measure, {
-    fontStyle: ref.lyric.fontStyle,
-    fontFamily: ref.lyric.fontFamily,
-    maxFontSize: roundStageToken(lyricSizeRef, W),
-    minFontSize: roundStageToken(lyricMinRef, W),
-    maxHeightPx: maxLyricHeight,
-    lineHeight: lyricLeading,
-    stanzaGapEm: lyricGapEm,
-  })
+  if (isShorts) {
+    shortsPresentation = layoutLyricPresentationDisplay(input.lyric || '', W, measure)
+  } else {
+    const safeLyricSpan = lyricBottom - lyricTop
+    const maxLyricHeight = Math.max(
+      roundStageToken(lyricMinRef, W) * lyricLeading,
+      safeLyricSpan,
+    )
+    presentedFill = presentLyricTextFillRegion(input.lyric || '', lyricColWidth, measure, {
+      fontStyle: ref.lyric.fontStyle,
+      fontFamily: ref.lyric.fontFamily,
+      maxFontSize: roundStageToken(lyricSizeRef, W),
+      minFontSize: roundStageToken(lyricMinRef, W),
+      maxHeightPx: maxLyricHeight,
+      lineHeight: lyricLeading,
+      stanzaGapEm: lyricGapEm,
+    })
+  }
+
+  const presented = isShorts
+    ? {
+        fontSize: shortsPresentation!.mainSizePx,
+        lines: shortsPresentation!.lines.map((line) => ({
+          text: line.text,
+          continuation: line.continuation,
+        })),
+      }
+    : presentedFill!
 
   const lyricFontSize = presented.fontSize
-  const lyricLineHeight = lyricFontSize * lyricLeading
-  const stanzaGap = lyricFontSize * lyricGapEm
-  const lyricHeight = lyricBlockHeight(presented.lines, lyricLineHeight, stanzaGap)
-  const available = Math.max(lyricLineHeight, lyricBottom - lyricTop)
+  const stanzaGap = isShorts ? 0 : lyricFontSize * lyricGapEm
+  const lyricHeight = isShorts
+    ? lyricPresentationBlockHeightPx(shortsPresentation!.lines, shortsPresentation!.mainSizePx)
+    : lyricBlockHeight(presented.lines, lyricFontSize * lyricLeading, stanzaGap)
 
   let cursorY: number
   let artY: number
   let metaY: number
 
-  cursorY = lyricTop + Math.max(0, (available - lyricHeight) / 2)
+  if (isShorts) {
+    const centerY = frameHeight * LYRIC_PRESENTATION_VERTICAL_FRAC
+    cursorY = centerY - lyricHeight / 2
+  } else {
+    const available = Math.max(lyricFontSize * lyricLeading, lyricBottom - lyricTop)
+    cursorY = lyricTop + Math.max(0, (available - lyricHeight) / 2)
+  }
   artY = hasCredit
     ? plateY + platePad + Math.max(0, (innerRowH - artSize) / 2)
     : bottomPinnedArtY
@@ -224,24 +253,56 @@ export function resolveSocialExportLayout(
         ? ADAPTIVE_TEXT_GOLD
         : ADAPTIVE_TEXT_CREAM
 
-  const lyricLines = placeLyricLines(presented.lines, cursorY, lyricLineHeight, stanzaGap)
+  const shortsLyricWidth = lyricPresentationContentWidthPx(W)
+  const shortsLyricX = lyricPresentationPadPx(W)
+
+  let lyricLines: LayoutLyricLine[]
+  if (isShorts && shortsPresentation) {
+    lyricLines = []
+    let y = cursorY
+    for (let i = 0; i < shortsPresentation.lines.length; i++) {
+      const line = shortsPresentation.lines[i]
+      const prev = shortsPresentation.lines[i - 1]
+      if (
+        i > 0
+        && line.role === 'secondary'
+        && prev?.role === 'primary'
+        && !line.continuation
+      ) {
+        y += shortsPresentation.mainSizePx * LYRIC_PRESENTATION_SECONDARY_GAP_EM
+      }
+      lyricLines.push({
+        text: line.text,
+        y,
+        continuation: line.continuation,
+        role: line.role,
+        fontSize: line.fontSizePx,
+        fontStyle: line.fontStyle,
+        opacity: line.role === 'secondary' ? LYRIC_PRESENTATION_SECONDARY_OPACITY : 1,
+      })
+      y += line.fontSizePx * LYRIC_PRESENTATION_LINE_HEIGHT
+    }
+  } else {
+    lyricLines = placeLyricLines(presented.lines, cursorY, lyricFontSize * lyricLeading, stanzaGap)
+  }
+
   const lyric: LayoutLyricBlock = {
     sourceText: input.lyric || '',
     displayLines: presented.lines.map((l) => l.text),
     lines: lyricLines,
     stanzaGap,
-    align: 'left',
+    align: isShorts ? 'center' : 'left',
     style: {
       fontFamily: ref.lyric.fontFamily,
-      fontStyle: ref.lyric.fontStyle,
+      fontStyle: isShorts ? 'normal' : ref.lyric.fontStyle,
       fontWeight: ref.lyric.fontWeight,
       fontSize: lyricFontSize,
-      lineHeight: lyricLeading,
+      lineHeight: isShorts ? LYRIC_PRESENTATION_LINE_HEIGHT : lyricLeading,
       color: lyricColor,
     },
-    x: lyricX,
+    x: isShorts ? shortsLyricX : lyricX,
     y: cursorY,
-    maxWidth: lyricColWidth,
+    maxWidth: isShorts ? shortsLyricWidth : lyricColWidth,
     height: lyricHeight,
   }
 
