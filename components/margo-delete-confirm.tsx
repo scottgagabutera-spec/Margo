@@ -1,8 +1,6 @@
 'use client'
 
 import { DeleteMomentDialog } from '@/components/delete-moment-dialog'
-import { PostInlineFocusedDelete } from '@/components/post-inline-focused-delete'
-import { margoDeleteUiMode } from '@/lib/margo-delete-ui-mode'
 
 type Props = {
   open: boolean
@@ -10,30 +8,18 @@ type Props = {
   postId: string
   target?: 'moment' | 'lyric-back'
   onDeleted?: (outcome?: 'deleted' | 'shelled') => void
-  anchorRef: React.RefObject<HTMLElement | null>
+  /** Kept for call-site compatibility; confirm is always centered modal. */
+  anchorRef?: React.RefObject<HTMLElement | null>
 }
 
-/** Routes to popup (default) or inline focused delete for A/B until Scott picks one. */
+/** Product surfaces always use centered DeleteMomentDialog (no inline path). */
 export function MargoDeleteConfirm({
   open,
   onOpenChange,
   postId,
   target = 'moment',
   onDeleted,
-  anchorRef,
 }: Props) {
-  if (margoDeleteUiMode() === 'inline') {
-    return (
-      <PostInlineFocusedDelete
-        open={open}
-        onOpenChange={onOpenChange}
-        anchorRef={anchorRef}
-        postId={postId}
-        target={target}
-        onDeleted={onDeleted}
-      />
-    )
-  }
   return (
     <DeleteMomentDialog
       open={open}
@@ -41,6 +27,7 @@ export function MargoDeleteConfirm({
       postId={postId}
       target={target}
       onDeleted={onDeleted}
+      zIndex={320}
     />
   )
 }

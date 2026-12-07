@@ -37,6 +37,7 @@ import { useRecentReplays } from '@/hooks/useRecentReplays'
 import { usePostReplays } from '@/hooks/usePostReplays'
 import { usePrimaryTab, restoreActivePrimaryScroll } from '@/components/primary-tab-shell'
 import { FeedPostSkeletonList } from '@/components/margo-skeletons'
+import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
 import { useFeedMemories, useFeedMemoriesGrid } from '@/hooks/useFeedMemories'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
@@ -83,7 +84,24 @@ import {
   mergeResonateRealtimeUpdate,
   resonateCountAfterDelta,
   resonateDeltaForToggle,
+  resolveResonateAfterWrite,
+  RESONATE_SETTLE_MS,
 } from '@/lib/feed-resonate-optimistic'
+import {
+  captureFeedLyricsAnchorFromDom,
+  isFeedLyricsSnapshotValid,
+  loadFeedLyricsSnapshot,
+  saveFeedLyricsSnapshot,
+  scrollToFeedLyricsAnchor,
+} from '@/lib/feed-lyrics-snapshot'
+import {
+  shouldApplySnapshotFeedCatchUp,
+  shouldSyncBufferAfterSnapshotBoot,
+} from '@/lib/feed-snapshot-buffer-sync'
+import { FeedTabDebugPanel } from '@/components/feed-tab-debug-panel'
+import { useFeedTopChromeHide, resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
+import { isFeedTabDebugEnabled, readNavigationType, readWasDiscarded } from '@/lib/feed-tab-debug'
+import { useFeedWelcomeGatePending } from '@/components/post-auth-mount-gate'
 import { StoryRing } from '@/components/stories/story-ring'
 import { StoriesPortalDock } from '@/components/stories/stories-portal-dock'
 import { useMargoMobileViewport } from '@/components/stories/stories-dock'
@@ -96,6 +114,11 @@ import { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from '@/lib/feed-content-tab'
 import { feedListReady } from '@/lib/feed-list-ready'
+import {
+  shouldDeferMemoryPromoInsert,
+  shouldIncludeMemoryPromoBlocks,
+  shouldShowFeedSkeleton,
+} from '@/lib/feed-lyrics-display-gate'
 import { peekFeedPostsCache } from '@/lib/primary-tab-prefetch'
 import { useFeedShortsClips } from '@/hooks/useFeedShortsClips'
 import {
@@ -179,6 +202,7 @@ function FeedPageInner() {
     seeded,
     pendingCount,
     flushPending,
+    flushPendingFeedLyrics,
     applyImmediate,
   } = useNewItemsBuffer(livePosts, { settleEmpty: !loading })
   const postsRef = useRef(posts)
@@ -215,6 +239,11 @@ function FeedPageInner() {
     },
     feedLive && !ptrBusy && !!user?.id,
   )
+  const [feedSectorScroller, setFeedSectorScroller] = useState<HTMLElement | null>(null)
+  const [livePillScrollHidden, setLivePillScrollHidden] = useState(false)
+  const hadSnapshotBootRef = useRef(
+    typeof window !== 'undefined' && !!(loadFeedLyricsSnapshot()?.posts?.length),
+  )
   const { refetch: refetchNotifications } = useNotifications()
   const { refetch: refetchMessages } = useMessaging()
   const [selectedSort, setSelectedSort] = useState('NEW')
@@ -247,6 +276,8 @@ function FeedPageInner() {
   const resonatePendingServerRef = useRef<Record<string, number>>({})
   const resonateDesiredRef = useRef(new Map<string, boolean>())
   const resonateProcessingRef = useRef(new Set<string>())
+  const resonateOptimisticTargetRef = useRef<Record<string, number>>({})
+  const resonateWroteAtRef = useRef<Record<string, number>>({})
   const highlightHandledRef = useRef<string | null>(null)
   const [sharedLabel, setSharedLabel] = useState(false)
   const [highlightPostId, setHighlightPostId] = useState<string | null>(null)
@@ -281,9 +312,15 @@ function FeedPageInner() {
     setPostStats((prev) => {
       const map = { ...prev }
       for (const p of posts) {
+        const inflight = resonateWriteInflightRef.current.has(p.id)
+        const wroteAt = resonateWroteAtRef.current[p.id]
+        const withinSettle = wroteAt != null && Date.now() - wroteAt < RESONATE_SETTLE_MS
+        const keepOptimistic = inflight || withinSettle
         map[p.id] = {
           views: prev[p.id]?.views,
-          resonateCount: p.resonates ?? prev[p.id]?.resonateCount ?? 0,
+          resonateCount: keepOptimistic
+            ? (prev[p.id]?.resonateCount ?? p.resonates ?? 0)
+            : (p.resonates ?? prev[p.id]?.resonateCount ?? 0),
           echoCount: p.replies ?? prev[p.id]?.echoCount ?? 0,
           replayCount: p.replays ?? prev[p.id]?.replayCount ?? 0,
         }
@@ -323,6 +360,7 @@ function FeedPageInner() {
               priorResonateCount: prior?.resonateCount,
               serverResonateCount: row?.resonate_count,
               writeInflight: inflight,
+              optimisticTarget: resonateOptimisticTargetRef.current[postId],
             })
             if (merged.pendingServer != null) {
               resonatePendingServerRef.current[postId] = merged.pendingServer
@@ -437,6 +475,58 @@ function FeedPageInner() {
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
   const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
+  useFeedTopChromeHide(feedSectorScroller, feedLive)
+  useEffect(() => {
+    resetFeedTopChromeHide()
+    setLivePillScrollHidden(false)
+    const el = readFeedSubTabScroller(uiFeedContentTab)
+    setFeedSectorScroller(el)
+  }, [uiFeedContentTab, feedLive])
+  useEffect(() => {
+    if (livePill.active) setLivePillScrollHidden(false)
+  }, [livePill.active?.kind, livePill.active?.count])
+  useEffect(() => {
+    if (!hadSnapshotBootRef.current || loading) return
+    const snap = loadFeedLyricsSnapshot()
+    const snapIds = snap?.posts?.map((p) => p.id) ?? []
+    if (
+      shouldApplySnapshotFeedCatchUp({
+        snapshotPostIds: snapIds,
+        livePostIds: livePosts.map((p) => p.id),
+      })
+    ) {
+      hadSnapshotBootRef.current = false
+      applyImmediate(livePosts)
+      return
+    }
+    const root = readFeedSubTabScroller('lyrics')
+    const scrollTopPx = root?.scrollTop ?? 0
+    if (!shouldSyncBufferAfterSnapshotBoot({
+      hadSnapshotPosts: hadSnapshotBootRef.current,
+      loading,
+      scrollTopPx,
+    })) {
+      return
+    }
+    hadSnapshotBootRef.current = false
+    applyImmediate(livePosts)
+  }, [loading, livePosts, applyImmediate])
+  useEffect(() => {
+    if (!feedLive || !livePill.active) return
+    const scroller = readFeedSubTabScroller('lyrics')
+    if (!scroller) return
+    let moved = false
+    const onScroll = () => {
+      const y = scroller.scrollTop
+      if (y > 40) moved = true
+      if (moved && y < 12) {
+        setLivePillScrollHidden(true)
+        livePill.dismissActive()
+      }
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => scroller.removeEventListener('scroll', onScroll)
+  }, [feedLive, livePill.active, livePill.dismissActive])
   useEffect(() => {
     if (paintedFeedContentTab === feedContentTab) setPaintedFeedContentTab(null)
   }, [feedContentTab, paintedFeedContentTab])
@@ -677,7 +767,6 @@ function FeedPageInner() {
       return
     }
     let active = true
-    setOwnMemoryCount(null)
     void supabase
       .from('memories')
       .select('id', { count: 'exact', head: true })
@@ -761,13 +850,23 @@ function FeedPageInner() {
     const pending = resonatePendingServerRef.current[postId]
     if (pending === undefined) return
     delete resonatePendingServerRef.current[postId]
-    setPostStats((prev) => ({
-      ...prev,
-      [postId]: {
-        ...prev[postId],
-        resonateCount: pending,
-      },
-    }))
+    const wroteAt = resonateWroteAtRef.current[postId] ?? Date.now()
+    setPostStats((prev) => {
+      const optimistic = prev[postId]?.resonateCount
+      const resolved = resolveResonateAfterWrite({
+        optimistic,
+        pendingServer: pending,
+        optimisticTarget: resonateOptimisticTargetRef.current[postId],
+        wroteAt,
+      })
+      return {
+        ...prev,
+        [postId]: {
+          ...prev[postId],
+          resonateCount: resolved,
+        },
+      }
+    })
   }, [])
 
   const ensureResonateSynced = useCallback(async (postId: string) => {
@@ -864,11 +963,14 @@ function FeedPageInner() {
       const base = prev[postId]?.resonateCount
         ?? postsRef.current.find((p) => p.id === postId)?.resonates
         ?? 0
+      const nextCount = resonateCountAfterDelta(base, delta)
+      resonateOptimisticTargetRef.current[postId] = nextCount
+      resonateWroteAtRef.current[postId] = Date.now()
       return {
         ...prev,
         [postId]: {
           ...prev[postId],
-          resonateCount: resonateCountAfterDelta(base, delta),
+          resonateCount: nextCount,
         },
       }
     })
@@ -884,6 +986,7 @@ function FeedPageInner() {
   }
 
   const handleFeedContentTab = (tab: 'lyrics' | 'memories' | 'shorts' | 'echoes') => {
+    resetFeedTopChromeHide()
     setPaintedFeedContentTab(tab)
     ensureSectorMounted(tab)
     if (tab !== feedContentTab) {
@@ -941,16 +1044,49 @@ function FeedPageInner() {
   }
 
   const listReady = feedListReady(seeded, posts.length, loading)
-  const lyricsMixGateReady = listReady && (!user?.id || ownMemoryCount !== null)
-  const lyricsMixReady = lyricsMixGateReady
+  const hasOnScreenPosts = posts.length > 0
+  const lyricsMixReady = listReady || hasOnScreenPosts
+  const welcomeGatePending = useFeedWelcomeGatePending()
   const cachedFeedPosts = peekFeedPostsCache()
   const hasCachedFeedPosts = (cachedFeedPosts?.data?.length ?? 0) > 0
-  const showFeedSkeleton =
-    ((loading && posts.length === 0 && !seeded && !hasCachedFeedPosts)
-      || (listReady && !!user?.id && ownMemoryCount === null))
+  const lyricsSnapshot = typeof window !== 'undefined' ? loadFeedLyricsSnapshot() : null
+  const hasSnapshotPosts = isFeedLyricsSnapshotValid(lyricsSnapshot, { userId: user?.id ?? null })
+  const coldFeedSkeleton = shouldShowFeedSkeleton({
+    loading,
+    postsLength: posts.length,
+    seeded,
+    hasCachedFeedPosts,
+    hasSnapshotPosts,
+  })
+  const bodyWantsSkeleton = (coldFeedSkeleton || welcomeGatePending)
+    && !hasOnScreenPosts
+  const showFeedSkeleton = useDeferredSkeleton(bodyWantsSkeleton)
+
+  const [deferPromoInsert, setDeferPromoInsert] = useState(false)
+  useEffect(() => {
+    if (!feedLive) setDeferPromoInsert(false)
+  }, [feedLive])
+  useEffect(() => {
+    if (
+      shouldDeferMemoryPromoInsert({
+        listReady,
+        lyricPostCount: lyricPostRows.length,
+        signedIn: !!user?.id,
+        ownMemoryCount,
+      })
+    ) {
+      setDeferPromoInsert(true)
+    }
+  }, [listReady, lyricPostRows.length, user?.id, ownMemoryCount])
+  const includeMemoryPromoBlocks = shouldIncludeMemoryPromoBlocks({
+    signedIn: !!user?.id,
+    ownMemoryCount,
+    deferPromoInsert,
+  })
 
   const mixedLyricRows = useMemo((): FeedLyricsRow[] => {
-    if (!lyricsMixGateReady) return []
+    if (!listReady && !hasOnScreenPosts) return []
+    if (!listReady && hasOnScreenPosts) return lyricPostRows
     return buildFeedLyricsRows({
       lyricPosts: lyricPostRows,
       memories: feedMemories,
@@ -960,13 +1096,16 @@ function FeedPageInner() {
       shortsStripAvailable:
         !isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
       echoesBlock,
+      memoryPromoBlocks: includeMemoryPromoBlocks,
     })
   }, [
     lyricPostRows,
     feedMemories,
     peoplePool,
     promoAnchor,
-    lyricsMixGateReady,
+    listReady,
+    hasOnScreenPosts,
+    includeMemoryPromoBlocks,
     user?.id,
     resolvedShortsMeetsMinimum,
     shortsStripTiles.length,
@@ -975,6 +1114,85 @@ function FeedPageInner() {
 
   const feedTabRestoredRef = useRef(false)
   const feedNavViaPopRef = useRef(false)
+  const feedListMountedRef = useRef(false)
+  useEffect(() => {
+    feedListMountedRef.current = mixedLyricRows.length > 0
+  }, [mixedLyricRows.length])
+
+  useLayoutEffect(() => {
+    if (!feedLive || feedContentTab !== 'lyrics') return
+    const snap = loadFeedLyricsSnapshot()
+    if (!isFeedLyricsSnapshotValid(snap, { userId: user?.id ?? null }) || !snap?.anchor) return
+    const run = () => { scrollToFeedLyricsAnchor(snap.anchor!) }
+    run()
+    requestAnimationFrame(run)
+  }, [feedLive, feedContentTab, mixedLyricRows.length, user?.id])
+
+  useEffect(() => {
+    if (!feedLive || feedContentTab !== 'lyrics') return
+    let scrollThrottle = 0
+    const persist = () => {
+      if (posts.length === 0) return
+      saveFeedLyricsSnapshot({
+        userId: user?.id ?? null,
+        tab: feedContentTab,
+        posts,
+        anchor: captureFeedLyricsAnchorFromDom('lyrics'),
+      })
+    }
+    const onScroll = () => {
+      const now = Date.now()
+      if (now - scrollThrottle < 450) return
+      scrollThrottle = now
+      persist()
+    }
+    const sector = readFeedSubTabScroller('lyrics')
+    sector?.addEventListener('scroll', onScroll, { passive: true })
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') persist()
+    }
+    const onHide = () => persist()
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      sector?.removeEventListener('scroll', onScroll)
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pagehide', onHide)
+    }
+  }, [feedLive, feedContentTab, posts, user?.id])
+
+  const debugEnabled = isFeedTabDebugEnabled(searchParams.toString())
+  const [debugEvents, setDebugEvents] = useState<{ type: string; at: number }[]>([])
+  const firstTouchRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!debugEnabled || !feedLive) return
+    const push = (type: string) => {
+      setDebugEvents((prev) => {
+        const next = [...prev, { type, at: Date.now() }]
+        return next.length > 14 ? next.slice(-14) : next
+      })
+    }
+    push('debug-on')
+    const onVis = () => push(`visibility:${document.visibilityState}`)
+    const onShow = (e: PageTransitionEvent) => push(`pageshow:${e.persisted ? 'bfcache' : 'normal'}`)
+    const onHide = () => push('pagehide')
+    const onFocus = () => push('focus')
+    const onTouch = () => {
+      if (firstTouchRef.current == null) firstTouchRef.current = Date.now()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pageshow', onShow)
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('touchstart', onTouch, { passive: true })
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pageshow', onShow)
+      window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('touchstart', onTouch)
+    }
+  }, [debugEnabled, feedLive])
   const feedSubTabPaneProps = (tab: FeedContentTab, extraClass = '') => {
     const active = uiFeedContentTab === tab
     return {
@@ -1165,19 +1383,16 @@ function FeedPageInner() {
   )
 
   const vibeFilterActive = selectedVibe !== 'ALL'
-  const feedTopChrome = vibeFilterActive
-    ? 'calc(var(--margo-header-h, var(--nav-height, 72px)) + var(--margo-feed-tab-bar-h, 44px) + var(--margo-feed-vibe-bar-h))'
-    : 'calc(var(--margo-header-h, var(--nav-height, 72px)) + var(--margo-feed-tab-bar-h, 44px))'
 
   if (e2eFeedReturnFixture) {
     return (
       <div
+        className="margo-feed-page-root"
         style={{
           minHeight: '100vh',
           background: 'var(--bg)',
           position: 'relative',
           overflowX: 'hidden',
-          paddingTop: feedTopChrome,
         }}
       >
         <FeedContentTabBar
@@ -1208,17 +1423,19 @@ function FeedPageInner() {
         applyImmediate(latest)
       }}
     >
-    <div style={{
-      minHeight: '100dvh',
-      background: 'var(--bg)',
-      position: 'relative',
-      overflowX: 'hidden',
-      overflowAnchor: 'none',
-      paddingTop: feedTopChrome,
-      display: 'flex',
-      flexDirection: 'column',
-      boxSizing: 'border-box',
-    }}>
+    <div
+      className="margo-feed-page-root"
+      style={{
+        minHeight: '100dvh',
+        background: 'var(--bg)',
+        position: 'relative',
+        overflowX: 'hidden',
+        overflowAnchor: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+      }}
+    >
       <FeedFilterLiveRegion message={filterAnnouncement} />
       <FeedContentTabBar
         active={uiFeedContentTab}
@@ -1238,12 +1455,14 @@ function FeedPageInner() {
           kind={livePill.active.kind}
           count={livePill.active.count}
           reducedMotion={reducedMotion}
-          onDismiss={livePill.dismissActive}
+          hidden={livePillScrollHidden}
           onActivate={() => {
             const kind = livePill.active?.kind
             if (kind === 'posts') {
-              flushPending()
-              scrollFeedSubTabTo('lyrics', 0)
+              resetFeedTopChromeHide()
+              const root = readFeedSubTabScroller('lyrics')
+              if (root) flushPendingFeedLyrics(root, reducedMotion)
+              else flushPending()
               window.requestAnimationFrame(() => highlightNewItems('[id^="feed-post-"]', 3))
             } else if (kind === 'songs') {
               openSongs()
@@ -1253,6 +1472,7 @@ function FeedPageInner() {
               handleFeedContentTab('memories')
               window.requestAnimationFrame(() => highlightNewItems('[data-margo-memory-tile]', 3))
             }
+            setLivePillScrollHidden(true)
             livePill.acknowledge()
           }}
         />
@@ -1391,9 +1611,9 @@ function FeedPageInner() {
             Moment shared
           </p>
         )}
-        {showFeedSkeleton && <FeedPostSkeletonList count={4} />}
+        {showFeedSkeleton && mixedLyricRows.length === 0 && <FeedPostSkeletonList count={4} />}
 
-        {lyricsMixReady && lyricPostRows.length === 0 && !mixedLyricRows.some((r) => r.kind !== 'post') && (
+        {lyricsMixReady && !loading && seeded && lyricPostRows.length === 0 && !mixedLyricRows.some((r) => r.kind !== 'post') && (
           <div style={{ textAlign: 'center', padding: '64px 0' }}>
             <p style={{ fontFamily: 'var(--font-lora), serif', fontStyle: 'normal', color: 'var(--text-secondary)', fontSize: '1rem', marginBottom: '16px' }}>
               {selectedVibe === 'ALL'
@@ -1543,6 +1763,23 @@ function FeedPageInner() {
         />
       )}
       {mixSurface ? <FeedMixOverlay surface={mixSurface} /> : null}
+      {debugEnabled && feedLive ? (
+        <FeedTabDebugPanel
+          snapshot={{
+            wasDiscarded: readWasDiscarded(),
+            navigationType: readNavigationType(),
+            recentEvents: debugEvents,
+            firstTouchAt: firstTouchRef.current,
+            feedListLength: mixedLyricRows.length,
+            ownMemoryCount,
+            loading,
+            listReady,
+            lyricsMixReady,
+            snapshotPostCount: lyricsSnapshot?.posts?.length ?? 0,
+            listMounted: feedListMountedRef.current,
+          }}
+        />
+      ) : null}
     </StoryRingProvider>
   )
 }

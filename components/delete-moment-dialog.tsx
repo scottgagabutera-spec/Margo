@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MargoMenuSheet } from '@/components/margo-menu-sheet'
+import { MargoDeleteConfirmDialog } from '@/components/margo-delete-confirm-dialog'
 
 type DeletePostTarget = 'moment' | 'lyric-back'
 
@@ -27,7 +27,10 @@ export function DeleteMomentDialog({
 
   const isLyricBack = target === 'lyric-back'
   const title = isLyricBack ? 'Delete this Lyric Back?' : 'Delete this lyric?'
-  const body = error ?? 'This can\u2019t be undone.'
+  const defaultBody = isLyricBack
+    ? 'It will be removed from this thread.'
+    : 'It will be removed from your profile and the feed.'
+  const body = error ?? defaultBody
 
   const handleDelete = async () => {
     setDeleting(true)
@@ -73,8 +76,7 @@ export function DeleteMomentDialog({
   }
 
   return (
-    <MargoMenuSheet
-      variant="confirm"
+    <MargoDeleteConfirmDialog
       open={open}
       onOpenChange={(o) => {
         if (!o) setError(null)
@@ -82,10 +84,10 @@ export function DeleteMomentDialog({
       }}
       title={title}
       message={body}
-      primaryLabel="Delete"
-      secondaryLabel={isLyricBack ? 'Cancel' : 'Not now'}
       primaryBusy={deleting}
-      onPrimary={handleDelete}
+      onPrimary={() => {
+        void handleDelete()
+      }}
       zIndex={zIndex}
     />
   )

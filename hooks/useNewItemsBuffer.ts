@@ -3,6 +3,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { readActiveScrollTop, scrollActiveTo } from '@/components/primary-tab-shell'
 import { isFeedPostDeleted } from '@/lib/feed-post-evict'
+import {
+  animateFeedLyricsScrollToTop,
+  applyFeedLyricsScrollAnchor,
+  captureFeedLyricsScrollAnchor,
+  type FeedScrollAnchorCapture,
+} from '@/lib/feed-new-posts-scroll'
 
 export interface UseNewItemsBufferResult<T extends { id: string }> {
   /** Stable list shown in the UI (may lag live while scrolled). */
@@ -13,6 +19,11 @@ export interface UseNewItemsBufferResult<T extends { id: string }> {
   pendingCount: number
   /** Merge pending into the list and scroll to top (pill tap). */
   flushPending: () => void
+  /**
+   * Merge pending with scroll anchoring on the lyrics sector scroller, then
+   * ease to top (feed pill). Dedupes by id.
+   */
+  flushPendingFeedLyrics: (scroller: HTMLElement, reducedMotion: boolean) => void
   /**
    * Force displayed = snapshot (or current live) and clear the buffer.
    * Pass the array returned from reload() after pull-to-refresh so PTR
@@ -29,9 +40,20 @@ export interface UseNewItemsBufferResult<T extends { id: string }> {
  * Not wired inside usePosts — Profile / Music keep immediate updates.
  * Feed and Discover compose this hook around the shared posts stream.
  */
+function dedupeLiveById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const item of items) {
+    if (seen.has(item.id) || isFeedPostDeleted(item.id)) continue
+    seen.add(item.id)
+    out.push(item)
+  }
+  return out
+}
+
 export function useNewItemsBuffer<T extends { id: string }>(
   liveItems: T[],
-  options?: { scrollThresholdPx?: number; settleEmpty?: boolean }
+  options?: { settleEmpty?: boolean }
 ): UseNewItemsBufferResult<T> {
   const settleEmpty = options?.settleEmpty === true
   const liveRef = useRef(liveItems)
@@ -43,6 +65,19 @@ export function useNewItemsBuffer<T extends { id: string }>(
   const displayedRef = useRef(displayed)
   displayedRef.current = displayed
   const seededRef = useRef(seeded)
+  const feedScrollFlushRef = useRef<{
+    scroller: HTMLElement
+    anchor: FeedScrollAnchorCapture | null
+    reducedMotion: boolean
+  } | null>(null)
+
+  useLayoutEffect(() => {
+    const job = feedScrollFlushRef.current
+    if (!job) return
+    feedScrollFlushRef.current = null
+    if (job.anchor) applyFeedLyricsScrollAnchor(job.scroller, job.anchor)
+    animateFeedLyricsScrollToTop(job.scroller, 350, job.reducedMotion)
+  }, [displayed])
 
   useLayoutEffect(() => {
     const live = liveItems
@@ -92,7 +127,7 @@ export function useNewItemsBuffer<T extends { id: string }>(
   }, [liveItems, settleEmpty])
 
   const flushPending = useCallback(() => {
-    const next = liveRef.current
+    const next = dedupeLiveById(liveRef.current)
     displayedRef.current = next
     seededRef.current = true
     setDisplayed(next)
@@ -101,6 +136,20 @@ export function useNewItemsBuffer<T extends { id: string }>(
     if (readActiveScrollTop() < 96) {
       scrollActiveTo(0, 'smooth')
     }
+  }, [])
+
+  const flushPendingFeedLyrics = useCallback((scroller: HTMLElement, reducedMotion: boolean) => {
+    feedScrollFlushRef.current = {
+      scroller,
+      anchor: captureFeedLyricsScrollAnchor(scroller),
+      reducedMotion,
+    }
+    const next = dedupeLiveById(liveRef.current)
+    displayedRef.current = next
+    seededRef.current = true
+    setDisplayed(next)
+    setPendingIds([])
+    setSeeded(true)
   }, [])
 
   const applyImmediate = useCallback((snapshot?: T[]) => {
@@ -117,6 +166,7 @@ export function useNewItemsBuffer<T extends { id: string }>(
     seeded,
     pendingCount: pendingIds.length,
     flushPending,
+    flushPendingFeedLyrics,
     applyImmediate,
   }
 }

@@ -49,32 +49,20 @@ function feedTabBones() {
   )
 }
 
-/** Feed route / primary tab — tab bar + post cards (matches /feed layout). */
+/** @deprecated Prefer FeedPostSkeletonList in pane body — chrome is never skeletonized. */
 export function FeedPageSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div
-      className="margo-skeleton-pulse-scope"
       style={{
-        minHeight: '100vh',
-        background: 'var(--bg)',
-        position: 'relative',
-        overflowX: 'hidden',
+        maxWidth: 'var(--margo-feed-max-width, 720px)',
+        margin: '0 auto',
+        paddingTop: 12,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingBottom: 'var(--margo-page-padding-bottom)',
       }}
     >
-      <PulseStyle />
-      {feedTabBones()}
-      <div
-        style={{
-          maxWidth: 'var(--margo-feed-max-width, 720px)',
-          margin: '0 auto',
-          paddingTop: 12,
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingBottom: 'var(--margo-page-padding-bottom)',
-        }}
-      >
-        <FeedPostSkeletonList count={count} />
-      </div>
+      <FeedPostSkeletonList count={count} />
     </div>
   )
 }
@@ -116,58 +104,40 @@ export function FeedMemoriesGridSkeleton({ count = 6 }: { count?: number }) {
   )
 }
 
+function ShimmerBone({ style }: { style: CSSProperties }) {
+  return <span className="margo-skeleton-shimmer" aria-hidden style={style} />
+}
+
 /** Feed-shaped post cards — layout-matched to margo-post-card. */
 export function FeedPostSkeletonList({ count = 4 }: { count?: number }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <PulseStyle />
+    <div className="margo-feed-lyrics-skeleton" aria-busy>
       {Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          className="margo-post-card"
-          style={{
-            borderRadius: 16,
-            padding: 16,
-            border: '1px solid var(--border)',
-          }}
-        >
-          <div className="margo-post-card__header" style={{ marginBottom: 10 }}>
-            <div style={bone({ width: 36, height: 36, borderRadius: '50%', border: 'none', gridRow: '1 / span 2' }, i * 60)} />
-            <div style={{ gridColumn: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={bone({ height: 10, width: '42%', borderRadius: 4, border: 'none' }, i * 60 + 40)} />
-              <div style={bone({ height: 8, width: '28%', borderRadius: 4, border: 'none' }, i * 60 + 80)} />
-            </div>
+        <div key={i} className="margo-post-card margo-post-card--portrait-feed margo-feed-lyrics-skeleton__card" style={{ position: 'relative', marginTop: 34 }}>
+          <ShimmerBone style={{ position: 'absolute', left: 14, top: -22, width: 66, height: 82, borderRadius: 14, zIndex: 1 }} />
+          <div className="margo-post-card__header margo-post-card__header--portrait" style={{ marginBottom: 10, minHeight: 48, display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center', paddingTop: 8 }}>
+            <ShimmerBone style={{ width: 84, height: 34, borderRadius: 999 }} />
+            <ShimmerBone style={{ width: 48, height: 48, borderRadius: '50%' }} />
           </div>
           <div className="margo-post-card__lyric-zone">
-            <div style={bone({ height: 14, width: '78%', borderRadius: 4, border: 'none' }, i * 60 + 100)} />
-            <div style={bone({ height: 14, width: '62%', borderRadius: 4, border: 'none', marginTop: 8 }, i * 60 + 110)} />
+            <ShimmerBone style={{ height: 26, width: '85%', borderRadius: 4, margin: '40px 0 24px' }} />
+            <ShimmerBone style={{ height: 14, width: '30%', borderRadius: 4 }} />
           </div>
-          <div className="margo-post-card__song-block">
+          <div className="margo-post-card__song-block" style={{ marginTop: 12 }}>
             <div className="margo-post-card__song-row-shell">
               <div className="margo-post-card__song-row">
-                <div style={bone({ width: 40, height: 40, borderRadius: 8, border: 'none' }, i * 60 + 120)} />
+                <ShimmerBone style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0 }} />
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={bone({ height: 10, width: '55%', borderRadius: 4, border: 'none' }, i * 60 + 140)} />
-                  <div style={bone({ height: 8, width: '35%', borderRadius: 4, border: 'none' }, i * 60 + 160)} />
+                  <ShimmerBone style={{ height: 10, width: '55%', borderRadius: 4 }} />
+                  <ShimmerBone style={{ height: 8, width: '35%', borderRadius: 4 }} />
                 </div>
-                <div style={bone({ width: 44, height: 44, borderRadius: '50%', border: 'none' }, i * 60 + 180)} />
+                <ShimmerBone style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0 }} />
               </div>
             </div>
-            <div className="margo-post-card__song-util">
-              <div style={bone({ width: 120, height: 28, borderRadius: 8, border: 'none' }, i * 60 + 200)} />
-            </div>
           </div>
-          <div className="margo-feed-actions">
+          <div className="margo-feed-actions" style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
             {[0, 1, 2, 3].map((j) => (
-              <div
-                key={j}
-                style={bone({
-                  height: 44,
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'rgba(255,255,255,0.03)',
-                }, i * 60 + 240 + j * 30)}
-              />
+              <ShimmerBone key={j} style={{ height: 44, borderRadius: 8 }} />
             ))}
           </div>
         </div>

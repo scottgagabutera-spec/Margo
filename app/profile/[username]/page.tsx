@@ -38,6 +38,8 @@ import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { PenLineIcon, PlusIcon } from '@/components/icons'
+import { margoMenuActionIcon } from '@/lib/margo-menu-action-icons'
+import { CardOverflowMenu, type CardOverflowItem } from '@/components/card-overflow-menu'
 import { FeedIconMore } from '@/components/feed-card-icons'
 import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
 import { MargoLongPressHint } from '@/components/margo-long-press-hint'
@@ -246,7 +248,28 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const [artistSongs, setArtistSongs] = useState<ArtistSongRow[]>([])
   const [artistSongsLoading, setArtistSongsLoading] = useState(false)
   const [artistStats, setArtistStats] = useState({ totalPlays: 0, totalResonates: 0 })
-  const signatureMenuRef = useRef<HTMLButtonElement>(null)
+  const signatureMenuItems: CardOverflowItem[] = [
+    {
+      id: 'edit',
+      label: 'Edit',
+      icon: margoMenuActionIcon('edit'),
+      onSelect: () => { router.push('/profile/edit') },
+    },
+    {
+      id: 'replace',
+      label: 'Replace',
+      icon: margoMenuActionIcon('plus'),
+      onSelect: () => { router.push('/profile/edit#signature') },
+    },
+    {
+      id: 'remove',
+      label: 'Remove',
+      tone: 'destructive',
+      separatorBefore: true,
+      icon: margoMenuActionIcon('delete'),
+      onSelect: () => setSignatureRemoveConfirmOpen(true),
+    },
+  ]
   const [signatureMenuOpen, setSignatureMenuOpen] = useState(false)
   const [signatureRemoveConfirmOpen, setSignatureRemoveConfirmOpen] = useState(false)
   const [signatureActionBusy, setSignatureActionBusy] = useState(false)
@@ -868,7 +891,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             <div className="margo-profile-block--signature">
             {profile.signatureLyric ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="margo-item-action-host margo-item-action-host--signature" style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative', flexWrap: 'wrap' }}>
               <MargoLongPressHint
                 active={isOwnProfile ? signatureLongPress.pressing : false}
                 progress={signatureLongPress.progress}
@@ -888,19 +911,15 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 />
               </MargoLongPressHint>
               {isOwnProfile ? (
-                <button
-                  ref={signatureMenuRef}
-                  type="button"
-                  className="margo-profile-signature-owner-menu"
-                  aria-label="Signature actions"
-                  aria-haspopup="menu"
-                  aria-expanded={signatureMenuOpen}
-                  onClick={() => setSignatureMenuOpen(true)}
-                  style={{ minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <FeedIconMore size={20} />
-                </button>
+                <CardOverflowMenu
+                  items={signatureMenuItems}
+                  ariaLabel="Signature actions"
+                  corner
+                  open={signatureMenuOpen}
+                  onOpenChange={setSignatureMenuOpen}
+                />
               ) : null}
+              <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden style={{ width: '100%', flexBasis: '100%' }} />
               </div>
             ) : isOwnProfile ? (
               <Link href="/profile/edit#signature" className="margo-profile-add-tile">
@@ -1340,39 +1359,6 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           target={{ kind: 'profile', profileId: profile.id }}
         />
       ) : null}
-      <MargoMenuSheet
-        variant="menu"
-        presentation="popover"
-        anchorRef={signatureMenuRef}
-        open={signatureMenuOpen}
-        onOpenChange={setSignatureMenuOpen}
-        rows={[
-          {
-            id: 'edit',
-            label: 'Edit',
-            icon: <PenLineIcon size={20} />,
-            onSelect: () => { router.push('/profile/edit') },
-          },
-          {
-            id: 'replace',
-            label: 'Replace',
-            icon: <PlusIcon size={20} />,
-            onSelect: () => { router.push('/profile/edit#signature') },
-          },
-          {
-            id: 'remove',
-            label: 'Remove',
-            tone: 'destructive',
-            separatorBefore: true,
-            icon: (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M4 6h16M9 6V4h6v2m-1 0v14H10V6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            ),
-            onSelect: () => setSignatureRemoveConfirmOpen(true),
-          },
-        ] satisfies MargoMenuSheetRow[]}
-      />
       <MargoMenuSheet
         variant="confirm"
         presentation="confirm"
