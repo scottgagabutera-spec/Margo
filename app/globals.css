@@ -2922,6 +2922,16 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   border: var(--margo-frame-border);
   background: var(--surface);
   animation: margo-menu-popover-in 160ms var(--ease-out);
+  pointer-events: auto;
+}
+.margo-menu-sheet-root--popover-lb-owner .margo-menu-sheet__panel {
+  min-width: 168px;
+  max-width: 200px;
+}
+.margo-menu-sheet-root--popover-lb-owner .margo-menu-sheet__row {
+  min-height: 40px;
+  font-weight: 600;
+  font-size: 0.9375rem;
 }
 .margo-menu-sheet-root--popover-compact .margo-menu-sheet__panel {
   min-width: 0;

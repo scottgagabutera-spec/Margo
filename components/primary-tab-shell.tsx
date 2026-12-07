@@ -1275,21 +1275,47 @@ export function PrimaryTabShell({
         if (!pane) continue
         const cs = getComputedStyle(pane)
         if (cs.display === 'none' || Number(cs.opacity) === 0) continue
+        const surface = id === 'feed' ? feedSectorScrollEl(pane) : pane
+        const y = surface.scrollTop
         persistScroll(
           frozenScrollRef.current,
           id,
-          pane.scrollTop,
-          id === 'feed' ? feedAnchorFromPane(pane) : undefined,
+          y,
+          id === 'feed' && y > 0 ? feedAnchorFromPane(pane) : undefined,
         )
+      }
+    }
+    const restoreFromBfCache = () => {
+      const tab = activeTabRef.current
+      if (!tab) return
+      const el = paneElsRef.current.get(tab)
+      if (!el) return
+      if (tab === 'feed') {
+        const surface = feedSectorScrollEl(el)
+        const target = frozenScrollRef.current[tab] ?? readStoredScrollMap()[tab] ?? surface.scrollTop
+        restoreExactElementScroll(surface, target)
+        restoreActivePrimaryScroll()
+        requestAnimationFrame(() => {
+          restoreExactElementScroll(surface, target)
+          restoreActivePrimaryScroll()
+        })
+      } else {
+        const target = frozenScrollRef.current[tab] ?? readStoredScrollMap()[tab] ?? el.scrollTop
+        restoreExactElementScroll(el, target)
       }
     }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') persistVisible()
     }
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) restoreFromBfCache()
+    }
     window.addEventListener('pagehide', persistVisible)
+    window.addEventListener('pageshow', onPageShow)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('pagehide', persistVisible)
+      window.removeEventListener('pageshow', onPageShow)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])

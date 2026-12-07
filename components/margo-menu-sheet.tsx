@@ -126,6 +126,7 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
       ? Math.min(naturalHeight, POPOVER_MAX_HEIGHT_COMPACT)
       : naturalHeight
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    const anchorStart = compact || props.popoverAnchorStart === true
     const pos = computeMargoPopoverPosition({
       triggerRect: rect,
       menuWidth,
@@ -135,6 +136,7 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
       viewportWidth: vv?.width ?? window.innerWidth,
       viewportOffsetLeft: vv?.offsetLeft ?? 0,
       placement: compact ? 'beside' : 'below',
+      anchorStart,
       besideColumnBoundaryX: compact
         ? (vv?.offsetLeft ?? 0) + (vv?.width ?? window.innerWidth) / 2
         : undefined,
@@ -178,6 +180,9 @@ export function MargoMenuSheet(props: MargoMenuSheetProps) {
     `margo-menu-sheet-root--${presentation}`,
     presentation === 'popover' && props.variant === 'menu' && props.popoverCompact
       ? 'margo-menu-sheet-root--popover-compact'
+      : '',
+    presentation === 'popover' && props.variant === 'menu' && props.popoverRootClass
+      ? props.popoverRootClass
       : '',
     isConfirm && props.primaryTone === 'brand' ? 'margo-menu-sheet-root--confirm-brand' : '',
     isConfirm && props.primaryTone !== 'brand' ? 'margo-menu-sheet-root--confirm-destructive' : '',

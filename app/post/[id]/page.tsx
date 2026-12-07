@@ -43,6 +43,14 @@ export default function PostDetailPage() {
     setReplyCountDelta(0)
   }, [post?.id])
 
+  useEffect(() => {
+    if (!post?.id) return
+    setResonateCounts((prev) => {
+      if (prev[post.id] != null) return prev
+      return { ...prev, [post.id]: post.resonates ?? 0 }
+    })
+  }, [post?.id, post?.resonates])
+
   const {
     stackApi,
     composeRef,
@@ -121,10 +129,13 @@ export default function PostDetailPage() {
       try { localStorage.setItem('margoResonated', JSON.stringify([...next])) } catch {}
       return next
     })
-    setResonateCounts(prev => ({
-      ...prev,
-      [id]: Math.max(0, (prev[id] ?? 0) + (already ? -1 : 1)),
-    }))
+    setResonateCounts(prev => {
+      const base = prev[id] ?? (id === post?.id ? post.resonates : undefined) ?? 0
+      return {
+        ...prev,
+        [id]: Math.max(0, base + (already ? -1 : 1)),
+      }
+    })
     try {
       if (already) {
         const { error } = await supabase.from('post_resonates').delete().eq('post_id', id).eq('actor_id', myId)

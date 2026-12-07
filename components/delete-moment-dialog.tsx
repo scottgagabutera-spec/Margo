@@ -11,6 +11,7 @@ interface DeleteMomentDialogProps {
   postId: string
   target?: DeletePostTarget
   onDeleted?: (outcome?: 'deleted' | 'shelled') => void
+  zIndex?: number
 }
 
 export function DeleteMomentDialog({
@@ -19,6 +20,7 @@ export function DeleteMomentDialog({
   postId,
   target = 'moment',
   onDeleted,
+  zIndex = 260,
 }: DeleteMomentDialogProps) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -81,9 +83,10 @@ export function DeleteMomentDialog({
       title={title}
       message={body}
       primaryLabel="Delete"
-      secondaryLabel="Not now"
+      secondaryLabel={isLyricBack ? 'Cancel' : 'Not now'}
       primaryBusy={deleting}
       onPrimary={handleDelete}
+      zIndex={zIndex}
     />
   )
 }
