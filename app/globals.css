@@ -2939,8 +2939,9 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     0 10px 30px rgba(232, 197, 71, 0.15);
 }
 .margo-profile-lyric-row.margo-item-action-host--open {
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(232, 197, 71, 0.12), var(--surface));
+  box-shadow:
+    0 0 0 1px rgba(232, 197, 71, 0.45),
+    0 10px 30px rgba(232, 197, 71, 0.15);
 }
 .margo-item-action-host--signature.margo-item-action-host--open {
   border-radius: 18px;

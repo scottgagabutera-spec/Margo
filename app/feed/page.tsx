@@ -94,6 +94,7 @@ import {
   saveFeedLyricsSnapshot,
   scrollToFeedLyricsAnchor,
 } from '@/lib/feed-lyrics-snapshot'
+import { shouldSyncBufferAfterSnapshotBoot } from '@/lib/feed-snapshot-buffer-sync'
 import { FeedTabDebugPanel } from '@/components/feed-tab-debug-panel'
 import { useFeedTopChromeHide, resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
 import { isFeedTabDebugEnabled, readNavigationType, readWasDiscarded } from '@/lib/feed-tab-debug'
@@ -237,6 +238,9 @@ function FeedPageInner() {
   )
   const [feedSectorScroller, setFeedSectorScroller] = useState<HTMLElement | null>(null)
   const [livePillScrollHidden, setLivePillScrollHidden] = useState(false)
+  const hadSnapshotBootRef = useRef(
+    typeof window !== 'undefined' && !!(loadFeedLyricsSnapshot()?.posts?.length),
+  )
   const { refetch: refetchNotifications } = useNotifications()
   const { refetch: refetchMessages } = useMessaging()
   const [selectedSort, setSelectedSort] = useState('NEW')
@@ -478,6 +482,20 @@ function FeedPageInner() {
   useEffect(() => {
     if (livePill.active) setLivePillScrollHidden(false)
   }, [livePill.active?.kind, livePill.active?.count])
+  useEffect(() => {
+    if (!hadSnapshotBootRef.current) return
+    const root = readFeedSubTabScroller('lyrics')
+    const scrollTopPx = root?.scrollTop ?? 0
+    if (!shouldSyncBufferAfterSnapshotBoot({
+      hadSnapshotPosts: hadSnapshotBootRef.current,
+      loading,
+      scrollTopPx,
+    })) {
+      return
+    }
+    hadSnapshotBootRef.current = false
+    applyImmediate(livePosts)
+  }, [loading, livePosts, applyImmediate])
   useEffect(() => {
     if (!feedLive || !livePill.active) return
     const scroller = readFeedSubTabScroller('lyrics')

@@ -372,10 +372,10 @@
 }
 .margo-profile-lyric-row__menu {
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -385,6 +385,31 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   align-self: center;
+}
+.margo-profile-lyric-row__menu .margo-btn,
+.margo-profile-lyric-row__menu .margo-card-corner-menu__btn,
+.margo-profile-lyric-row__menu button {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+.margo-profile-lyric-row.margo-item-action-host--open {
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(232, 197, 71, 0.12), var(--surface));
+  margin-bottom: 4px;
+}
+.margo-profile-lyric-row.margo-item-action-host--open .margo-profile-lyric-row__top {
+  padding: 0 12px 0 16px;
+  box-sizing: border-box;
+}
+.margo-profile-lyric-row.margo-item-action-host--open .margo-item-action-strip__grid {
+  padding: 8px 12px 12px 16px;
+}
+.margo-profile-lyric-row:not(.margo-item-action-host--open) .margo-profile-lyric-row__top {
+  align-items: center;
 }
 .margo-profile-flow-root .margo-profile-artist-icon-row {
   justify-content: flex-start;
