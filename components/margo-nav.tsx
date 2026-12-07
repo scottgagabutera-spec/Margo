@@ -9,6 +9,7 @@ import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import { isDiscoverMobileLayoutPath } from '@/lib/discover-mobile-layout'
 import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
@@ -106,13 +107,9 @@ export function MargoNav() {
     () => (isMobile ? resolveMobilePrimaryChromeSurface(pathname) : null),
     [isMobile, pathname],
   )
-  const mobilePrimaryLogoBar = Boolean(mobileChromeSurface) && !navBack
-  const mobileFloatChrome =
-    isMobile
-    && !!navBack
-    && (mobileChromeSurface === 'discover-vm-chips'
-      || mobileChromeSurface === 'discover-vm-plain')
-  const mobileTransparentChrome = mobilePrimaryLogoBar || mobileFloatChrome
+  const mobilePrimaryLogoBar = mobileChromeSurface === 'feed' && !navBack
+  const discoverCompactChrome = isMobile && isDiscoverMobileLayoutPath(pathname)
+  const mobileTransparentChrome = mobilePrimaryLogoBar || discoverCompactChrome
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -129,46 +126,27 @@ export function MargoNav() {
   return (
     <nav
       ref={navElRef}
-      className={
-        mobilePrimaryLogoBar
-          ? 'margo-nav-bar margo-mobile-logo-bar margo-mobile-chrome-hideable'
-          : mobileFloatChrome
-            ? 'margo-nav-bar margo-mobile-float-chrome'
-            : 'margo-nav-bar'
-      }
+      className={[
+        'margo-nav-bar',
+        mobilePrimaryLogoBar ? 'margo-mobile-logo-bar margo-mobile-chrome-hideable' : '',
+        discoverCompactChrome ? 'margo-discover-compact-chrome margo-discover-chrome-hideable' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
       paddingTop:
-        mobilePrimaryLogoBar || mobileFloatChrome
+        mobilePrimaryLogoBar || discoverCompactChrome
           ? 'env(safe-area-inset-top, 0px)'
           : 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: mobilePrimaryLogoBar || mobileFloatChrome ? '12px' : '24px',
-      paddingBottom: mobilePrimaryLogoBar || mobileFloatChrome ? '0' : '14px',
-      paddingLeft: mobilePrimaryLogoBar || mobileFloatChrome ? '12px' : '24px',
+      paddingRight: mobilePrimaryLogoBar || discoverCompactChrome ? '12px' : '24px',
+      paddingBottom: mobilePrimaryLogoBar || discoverCompactChrome ? '0' : '14px',
+      paddingLeft: mobilePrimaryLogoBar || discoverCompactChrome ? '12px' : '24px',
       background: mobileTransparentChrome ? 'transparent' : 'var(--bg)',
       boxShadow: mobileTransparentChrome ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
     }}
     >
-      {mobileFloatChrome ? (
-        <div className="margo-mobile-float-chrome__row">
-          <div className="margo-mobile-chrome-orb margo-mobile-float-chrome__back">
-            <BackButton
-              variant="chrome"
-              fallbackHref={navBack!.fallbackHref}
-              preferHistory={navBack!.preferHistory}
-              replace={navBack!.replace}
-              onBack={navBack!.onBack}
-              label={navBack!.label || 'Back'}
-            />
-          </div>
-          {isLanding || hideSongSearch ? null : (
-            <div className="margo-mobile-chrome-orb margo-mobile-float-chrome__search">
-              <SearchNavLink compact />
-            </div>
-          )}
-        </div>
-      ) : (
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: 'space-between',
@@ -203,12 +181,7 @@ export function MargoNav() {
               className="margo-mobile-logo-lockup"
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
-              <MargoLogo
-                tier="symbol"
-                size={28}
-                wordmark={mobileChromeSurface === 'feed'}
-                rings={false}
-              />
+              <MargoLogo tier="symbol" size={28} wordmark rings={false} />
             </Link>
           ) : (
             <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
@@ -218,10 +191,7 @@ export function MargoNav() {
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', pointerEvents: 'none' }}>
-          {isLanding
-          || hideSongSearch
-          || (mobilePrimaryLogoBar
-            && (mobileChromeSurface === 'feed' || mobileChromeSurface === 'discover-chips')) ? null : (
+          {isLanding || hideSongSearch || (mobilePrimaryLogoBar && mobileChromeSurface === 'feed') ? null : (
             <div data-margo-nav-search style={{ pointerEvents: 'auto' }}><SearchNavLink /></div>
           )}
 
@@ -359,7 +329,6 @@ export function MargoNav() {
           </div>
         </div>
       </div>
-      )}
 
       <style>{`
         :root {

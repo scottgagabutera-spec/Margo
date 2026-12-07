@@ -2,28 +2,20 @@
 
 import { DISCOVER_VIBES, discoverVibeColor } from '@/lib/discover-vibes'
 import { UI_FONT } from '@/lib/fonts'
-import { SearchNavLink } from '@/components/hub-menu'
 
 export function DiscoverVibeFilterRow({
   selected,
   onSelect,
-  mobileSearchInPill = false,
 }: {
   selected: string
   onSelect: (v: string) => void
-  /** Mobile Discover: search on the right edge of the vibe pill (not in the logo row). */
-  mobileSearchInPill?: boolean
 }) {
   return (
     <div
       data-discover-vibe-row
-      className="margo-discover-vibe-row margo-mobile-chrome-hideable margo-mobile-chrome-chips"
-      style={{ display: 'flex' }}
+      className="margo-discover-vibe-row margo-discover-chrome-hideable"
+      style={{ display: 'flex', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}
     >
-      <div
-        className="margo-discover-vibe-row__scroll"
-        style={{ scrollbarWidth: 'none' }}
-      >
       {DISCOVER_VIBES.map(vibe => {
         const active = selected === vibe
         const color = vibe === 'ALL' ? 'var(--text-secondary)' : discoverVibeColor(vibe)
@@ -46,12 +38,6 @@ export function DiscoverVibeFilterRow({
           </button>
         )
       })}
-      </div>
-      {mobileSearchInPill ? (
-        <div className="margo-discover-vibe-row__search">
-          <SearchNavLink compact />
-        </div>
-      ) : null}
     </div>
   )
 }

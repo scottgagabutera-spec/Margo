@@ -73,8 +73,7 @@ export function MargoChromeInsetsPublisher() {
       const surface = root.getAttribute(
         'data-margo-mobile-chrome-surface',
       ) as MobilePrimaryChromeSurface | null
-      const tabH =
-        surface === 'feed' ? MOBILE_SECONDARY_CHROME_H_PX : 44
+      const tabH = surface === 'feed' ? MOBILE_SECONDARY_CHROME_H_PX : 44
       publishRootChromePx('--margo-feed-tab-bar-h', tabH)
     }
 

@@ -102,11 +102,6 @@ export default function DiscoverPage() {
   const discoverLive = isTabActive('discover')
   const isMobileViewport = useMargoMobileViewport()
   useDiscoverTopChromeHide(discoverLive && isMobileViewport === true)
-  useEffect(() => {
-    if (!discoverLive || isMobileViewport !== true) return
-    document.documentElement.setAttribute('data-margo-chrome-search-in-pill', 'discover')
-    return () => document.documentElement.removeAttribute('data-margo-chrome-search-in-pill')
-  }, [discoverLive, isMobileViewport])
   useMargoExactScroll({
     pageKey: 'primary:discover',
     enabled: discoverLive,
@@ -447,11 +442,7 @@ export default function DiscoverPage() {
           <SongPreviewSheet song={preview} onClose={() => setPreview(null)} />
         )}
 
-        <DiscoverVibeFilterRow
-          selected={selectedVibe}
-          onSelect={setSelectedVibe}
-          mobileSearchInPill={isMobileViewport === true}
-        />
+        <DiscoverVibeFilterRow selected={selectedVibe} onSelect={setSelectedVibe} />
 
         <div className="discover-home-inner">
           <SectionBlock
