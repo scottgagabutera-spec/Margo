@@ -673,6 +673,9 @@ export function PostCard({
   const avatarUrl = rawAvatarUrl && !avatarBroken ? rawAvatarUrl : null
   const portraitFallbackSeed = (authorProfile?.username || post.username || post.id).replace(/^@/, '')
 
+  const evictFeedPost = useFeedPostEvict()
+  const cardTapRef = useRef<PreciseTapStart | null>(null)
+
   // Optimistic — the server delete already succeeded by the time this is
   // set. Other open surfaces reconcile via their own Realtime subscription
   // (usePosts/useEchoes already listen for postgres_changes on posts).
@@ -765,10 +768,6 @@ export function PostCard({
       </button>
     )
   }
-
-  const evictFeedPost = useFeedPostEvict()
-
-  const cardTapRef = useRef<PreciseTapStart | null>(null)
 
   const goToPost = (e: React.PointerEvent | React.MouseEvent) => {
     if (disableCardNav) return

@@ -80,7 +80,10 @@ export function FeedLiveUpdatePill({
         onPointerCancel={() => {
           tapStart.current = null
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          onActivate()
+        }}
         style={{
           transition: reducedMotion ? 'none' : undefined,
         }}

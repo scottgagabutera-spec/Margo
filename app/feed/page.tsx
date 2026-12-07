@@ -198,6 +198,7 @@ function FeedPageInner() {
     seeded,
     pendingCount,
     flushPending,
+    flushPendingFeedLyrics,
     applyImmediate,
   } = useNewItemsBuffer(livePosts, { settleEmpty: !loading })
   const postsRef = useRef(posts)
@@ -1349,19 +1350,16 @@ function FeedPageInner() {
   )
 
   const vibeFilterActive = selectedVibe !== 'ALL'
-  const feedTopChrome = vibeFilterActive
-    ? 'calc(var(--margo-header-h, var(--nav-height, 72px)) + var(--margo-feed-tab-bar-h, 44px) + var(--margo-feed-vibe-bar-h))'
-    : 'calc(var(--margo-header-h, var(--nav-height, 72px)) + var(--margo-feed-tab-bar-h, 44px))'
 
   if (e2eFeedReturnFixture) {
     return (
       <div
+        className="margo-feed-page-root"
         style={{
           minHeight: '100vh',
           background: 'var(--bg)',
           position: 'relative',
           overflowX: 'hidden',
-          paddingTop: feedTopChrome,
         }}
       >
         <FeedContentTabBar
@@ -1392,17 +1390,19 @@ function FeedPageInner() {
         applyImmediate(latest)
       }}
     >
-    <div style={{
-      minHeight: '100dvh',
-      background: 'var(--bg)',
-      position: 'relative',
-      overflowX: 'hidden',
-      overflowAnchor: 'none',
-      paddingTop: feedTopChrome,
-      display: 'flex',
-      flexDirection: 'column',
-      boxSizing: 'border-box',
-    }}>
+    <div
+      className="margo-feed-page-root"
+      style={{
+        minHeight: '100dvh',
+        background: 'var(--bg)',
+        position: 'relative',
+        overflowX: 'hidden',
+        overflowAnchor: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+      }}
+    >
       <FeedFilterLiveRegion message={filterAnnouncement} />
       <FeedContentTabBar
         active={uiFeedContentTab}
@@ -1426,13 +1426,10 @@ function FeedPageInner() {
           onActivate={() => {
             const kind = livePill.active?.kind
             if (kind === 'posts') {
-              flushPending()
+              resetFeedTopChromeHide()
               const root = readFeedSubTabScroller('lyrics')
-              if (root) {
-                root.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
-              } else {
-                scrollFeedSubTabTo('lyrics', 0)
-              }
+              if (root) flushPendingFeedLyrics(root, reducedMotion)
+              else flushPending()
               window.requestAnimationFrame(() => highlightNewItems('[id^="feed-post-"]', 3))
             } else if (kind === 'songs') {
               openSongs()

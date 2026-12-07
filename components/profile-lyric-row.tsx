@@ -66,46 +66,50 @@ export function ProfileLyricRow({ post, showOwnerMenu, onPrivacyChange, onDelete
   ]
 
   return (
-    <div className="margo-profile-lyric-row margo-item-action-host" style={{ position: 'relative' }} data-testid="profile-lyric-row">
-      <button
-        type="button"
-        className="margo-profile-lyric-row__main"
-        onClick={openPost}
-        aria-label="Open lyric post"
-      >
-        <p className={FEED_CARD_LYRIC_CLASS} style={{ whiteSpace: 'pre-line', margin: 0 }}>
-          {lines.length > 0
-            ? lines.map((l) => l.text.trim()).filter(Boolean).join('\n')
-            : (post.text || 'Untitled lyric')}
-        </p>
-        {(post.knowledge?.song || post.knowledge?.artist) ? (
-          <div className="margo-profile-lyric-row__meta">
-            <SongMeta
-              title={post.knowledge?.song}
-              artist={post.knowledge?.artist}
-              aiGenerated={post.isAiGenerated}
-              titleStyle={{ fontSize: `var(${FEED_TYPE.songTitle})`, fontWeight: 600 }}
-              artistStyle={{ fontSize: `var(${FEED_TYPE.artist})` }}
-            />
-            {isPrivate ? (
+    <div className="margo-profile-lyric-row margo-item-action-host" data-testid="profile-lyric-row">
+      <div className="margo-profile-lyric-row__top">
+        <button
+          type="button"
+          className="margo-profile-lyric-row__main"
+          onClick={openPost}
+          aria-label="Open lyric post"
+        >
+          <p className={FEED_CARD_LYRIC_CLASS} style={{ whiteSpace: 'pre-line', margin: 0 }}>
+            {lines.length > 0
+              ? lines.map((l) => l.text.trim()).filter(Boolean).join('\n')
+              : (post.text || 'Untitled lyric')}
+          </p>
+          {(post.knowledge?.song || post.knowledge?.artist) ? (
+            <div className="margo-profile-lyric-row__meta">
+              <SongMeta
+                title={post.knowledge?.song}
+                artist={post.knowledge?.artist}
+                aiGenerated={post.isAiGenerated}
+                titleStyle={{ fontSize: `var(${FEED_TYPE.songTitle})`, fontWeight: 600 }}
+                artistStyle={{ fontSize: `var(${FEED_TYPE.artist})` }}
+              />
+              {isPrivate ? (
+                <span className="margo-profile-lyric-row__lock" aria-label="Private lyric">
+                  <LockIcon size={16} color="var(--text-muted)" />
+                </span>
+              ) : null}
+            </div>
+          ) : isPrivate ? (
+            <div className="margo-profile-lyric-row__meta">
               <span className="margo-profile-lyric-row__lock" aria-label="Private lyric">
                 <LockIcon size={16} color="var(--text-muted)" />
               </span>
-            ) : null}
-          </div>
-        ) : isPrivate ? (
-          <div className="margo-profile-lyric-row__meta">
-            <span className="margo-profile-lyric-row__lock" aria-label="Private lyric">
-              <LockIcon size={16} color="var(--text-muted)" />
-            </span>
-          </div>
-        ) : null}
-      </button>
-      {showOwnerMenu ? (
-        <>
+            </div>
+          ) : null}
+        </button>
+        {showOwnerMenu ? (
           <div className="margo-profile-lyric-row__menu">
             <CardOverflowMenu items={menuItems} ariaLabel="Lyric options" menuKey={`profile-lyric-${post.id}`} />
           </div>
+        ) : null}
+      </div>
+      {showOwnerMenu ? (
+        <>
           <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden />
           <DeleteMomentDialog
             open={deleteOpen}

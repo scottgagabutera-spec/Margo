@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { CardOverflowMenu, type CardOverflowItem } from '@/components/card-overflow-menu'
+import { closeItemActionMenu } from '@/lib/margo-item-action-menu-bus'
 import { ReportDialog } from '@/components/report-dialog'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { margoMenuActionIcon } from '@/lib/margo-menu-action-icons'
@@ -91,7 +92,10 @@ export function PostReportMenu({
       id: 'edit',
       label: 'Edit',
       icon: margoMenuActionIcon('edit'),
-      onSelect: onOwnerEdit,
+      onSelect: () => {
+        closeItemActionMenu()
+        onOwnerEdit()
+      },
     })
   }
   if (isOwner && showOwnerDelete && onOwnerDelete) {

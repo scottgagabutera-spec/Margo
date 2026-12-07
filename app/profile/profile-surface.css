@@ -335,9 +335,16 @@
 }
 .margo-profile-lyric-row {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+}
+.margo-profile-lyric-row__top {
+  display: flex;
   align-items: stretch;
   gap: 4px;
-  border-bottom: 1px solid var(--border);
+  width: 100%;
+  min-width: 0;
 }
 .margo-profile-lyric-row__main {
   flex: 1;
