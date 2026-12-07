@@ -1,15 +1,22 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import MargoLogo from '@/components/MargoLogo'
 import { useIdentity } from '@/hooks/useIdentity'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
-import { scrollActiveTo, usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import {
+  getPrimaryTabPaneEl,
+  scrollActiveTo,
+  usePrimaryTab,
+  usePrimaryTabLinkProps,
+} from '@/components/primary-tab-shell'
 import { resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
+import { resetDiscoverTopChromeHide } from '@/hooks/useDiscoverTopChromeHide'
+import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
 import { BackButton } from '@/components/back-button'
@@ -102,7 +109,11 @@ export function MargoNav() {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
-  const feedMobileLogoBar = isMobile && isOnFeed && !navBack
+  const mobileChromeSurface = useMemo(
+    () => (isMobile ? resolveMobilePrimaryChromeSurface(pathname) : null),
+    [isMobile, pathname],
+  )
+  const mobilePrimaryLogoBar = Boolean(mobileChromeSurface) && !navBack
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -119,17 +130,21 @@ export function MargoNav() {
   return (
     <nav
       ref={navElRef}
-      className={feedMobileLogoBar ? 'margo-nav-bar margo-feed-mobile-logo-bar' : 'margo-nav-bar'}
+      className={
+        mobilePrimaryLogoBar
+          ? 'margo-nav-bar margo-mobile-logo-bar margo-mobile-chrome-hideable'
+          : 'margo-nav-bar'
+      }
       style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-      paddingTop: feedMobileLogoBar
+      paddingTop: mobilePrimaryLogoBar
         ? 'env(safe-area-inset-top, 0px)'
         : 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: feedMobileLogoBar ? '14px' : '24px',
-      paddingBottom: feedMobileLogoBar ? '0' : '14px',
-      paddingLeft: feedMobileLogoBar ? '14px' : '24px',
-      background: 'var(--bg)',
-      boxShadow: feedMobileLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
+      paddingRight: mobilePrimaryLogoBar ? '14px' : '24px',
+      paddingBottom: mobilePrimaryLogoBar ? '0' : '14px',
+      paddingLeft: mobilePrimaryLogoBar ? '14px' : '24px',
+      background: mobilePrimaryLogoBar ? 'transparent' : 'var(--bg)',
+      boxShadow: mobilePrimaryLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
     }}
     >
@@ -160,19 +175,41 @@ export function MargoNav() {
             ) : null}
           </div>
         ) : (
-          feedMobileLogoBar ? (
+          mobilePrimaryLogoBar ? (
             <Link
               href="/"
-              aria-label="Margo — scroll feed to top"
-              className="margo-feed-mobile-logo-lockup"
+              aria-label={
+                mobileChromeSurface === 'feed'
+                  ? 'Margo — scroll feed to top'
+                  : 'Margo — home'
+              }
+              className="margo-mobile-logo-lockup"
               onClick={(event) => {
                 event.preventDefault()
-                resetFeedTopChromeHide()
-                scrollActiveTo(0, 'smooth')
+                if (mobileChromeSurface === 'feed') {
+                  resetFeedTopChromeHide()
+                  scrollActiveTo(0, 'smooth')
+                  return
+                }
+                if (
+                  mobileChromeSurface === 'discover-chips'
+                  || mobileChromeSurface === 'discover-vm-chips'
+                  || mobileChromeSurface === 'discover-vm-plain'
+                ) {
+                  resetDiscoverTopChromeHide()
+                  const pane = getPrimaryTabPaneEl('discover')
+                  if (pane) pane.scrollTo({ top: 0, behavior: 'smooth' })
+                  else window.scrollTo({ top: 0, behavior: 'smooth' })
+                }
               }}
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
-              <MargoLogo tier="symbol" size={24} wordmark rings={false} />
+              <MargoLogo
+                tier="symbol"
+                size={28}
+                wordmark={mobileChromeSurface === 'feed'}
+                rings={false}
+              />
             </Link>
           ) : (
             <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
@@ -182,7 +219,7 @@ export function MargoNav() {
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', pointerEvents: 'none' }}>
-          {isLanding || hideSongSearch || feedMobileLogoBar ? null : (
+          {isLanding || hideSongSearch || (mobilePrimaryLogoBar && mobileChromeSurface === 'feed') ? null : (
             <div data-margo-nav-search style={{ pointerEvents: 'auto' }}><SearchNavLink /></div>
           )}
 

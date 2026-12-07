@@ -13,7 +13,7 @@ export function DiscoverVibeFilterRow({
   return (
     <div
       data-discover-vibe-row
-      className="margo-discover-vibe-row"
+      className="margo-discover-vibe-row margo-mobile-chrome-hideable margo-mobile-chrome-chips"
       style={{ display: 'flex', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}
     >
       {DISCOVER_VIBES.map(vibe => {

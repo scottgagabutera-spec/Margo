@@ -484,14 +484,6 @@ function FeedPageInner() {
     return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
   }, [feedLive, isMobileViewport])
   useEffect(() => {
-    const root = document.documentElement
-    if (feedLive && isMobileViewport === true) {
-      root.setAttribute('data-margo-feed-mobile-chrome', '1')
-      return () => root.removeAttribute('data-margo-feed-mobile-chrome')
-    }
-    root.removeAttribute('data-margo-feed-mobile-chrome')
-  }, [feedLive, isMobileViewport])
-  useEffect(() => {
     if (!feedLive) return
     resetFeedTopChromeHide()
     setLivePillScrollHidden(false)

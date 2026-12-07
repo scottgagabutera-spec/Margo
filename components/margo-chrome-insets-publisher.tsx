@@ -4,6 +4,11 @@ import { useLayoutEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { measureMargoHeaderBottom, resolveMargoHeaderBandElement } from '@/lib/margo-header-band'
 import { MARGO_CHROME_SELECTORS, publishRootChromePx } from '@/lib/margo-chrome-vars'
+import {
+  MOBILE_LOGO_BAR_H_PX,
+  MOBILE_SECONDARY_CHROME_H_PX,
+  type MobilePrimaryChromeSurface,
+} from '@/lib/mobile-primary-chrome-surface'
 
 function chromeBarHeight(el: HTMLElement | null): number {
   if (!el) return 0
@@ -30,10 +35,13 @@ export function MargoChromeInsetsPublisher() {
     const observed = new WeakSet<Element>()
 
     const publishHeader = () => {
-      if (root.hasAttribute('data-margo-feed-mobile-chrome')) {
-        publishRootChromePx('--margo-header-h', 32)
-        publishRootChromePx('--nav-height', 32)
-        publishRootChromePx('--margo-header-bottom', 32)
+      const surface = root.getAttribute(
+        'data-margo-mobile-chrome-surface',
+      ) as MobilePrimaryChromeSurface | null
+      if (surface) {
+        publishRootChromePx('--margo-header-h', MOBILE_LOGO_BAR_H_PX)
+        publishRootChromePx('--nav-height', MOBILE_LOGO_BAR_H_PX)
+        publishRootChromePx('--margo-header-bottom', MOBILE_LOGO_BAR_H_PX)
         return
       }
       const { bottom, height } = measureMargoHeaderBottom()
@@ -62,7 +70,11 @@ export function MargoChromeInsetsPublisher() {
 
     const publishFeedTabs = () => {
       /** Fixed layout tokens — do not measure the tab bar (breaks hide/show + scroll pad). */
-      const tabH = root.hasAttribute('data-margo-feed-mobile-chrome') ? 36 : 44
+      const surface = root.getAttribute(
+        'data-margo-mobile-chrome-surface',
+      ) as MobilePrimaryChromeSurface | null
+      const tabH =
+        surface === 'feed' ? MOBILE_SECONDARY_CHROME_H_PX : 44
       publishRootChromePx('--margo-feed-tab-bar-h', tabH)
     }
 
@@ -109,7 +121,7 @@ export function MargoChromeInsetsPublisher() {
     })
     attrMo.observe(root, {
       attributes: true,
-      attributeFilter: ['data-margo-keyboard', 'data-margo-feed-mobile-chrome'],
+      attributeFilter: ['data-margo-keyboard', 'data-margo-mobile-chrome-surface'],
     })
 
     return () => {

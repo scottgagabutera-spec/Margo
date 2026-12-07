@@ -34,6 +34,10 @@ function readDiscoverScrollY(target: DiscoverScrollTarget): number {
   return target.el.scrollTop
 }
 
+export function resetDiscoverTopChromeHide(): void {
+  applyDiscoverChromeMode('full')
+}
+
 export function useDiscoverTopChromeHide(enabled: boolean) {
   const lastY = useRef(0)
   const modeRef = useRef<FeedChromeMode | 'full'>('full')
