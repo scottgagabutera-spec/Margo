@@ -894,6 +894,8 @@ export function PostCard({
         </div>
       </div>
 
+      <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden />
+
       <div
         className="margo-post-report-inline-host"
         data-report-inline-host={post.id}

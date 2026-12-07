@@ -891,7 +891,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             <div className="margo-profile-block--signature">
             {profile.signatureLyric ? (
-              <div className="margo-in-place-menu-host" style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+              <div className="margo-item-action-host margo-item-action-host--signature" style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative', flexWrap: 'wrap' }}>
               <MargoLongPressHint
                 active={isOwnProfile ? signatureLongPress.pressing : false}
                 progress={signatureLongPress.progress}
@@ -919,6 +919,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   onOpenChange={setSignatureMenuOpen}
                 />
               ) : null}
+              <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden style={{ width: '100%', flexBasis: '100%' }} />
               </div>
             ) : isOwnProfile ? (
               <Link href="/profile/edit#signature" className="margo-profile-add-tile">

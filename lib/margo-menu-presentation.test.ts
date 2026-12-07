@@ -4,7 +4,7 @@ import test from 'node:test'
 
 test('item overflow menus use in-place overlay', () => {
   const card = fs.readFileSync('components/card-overflow-menu.tsx', 'utf8')
-  assert.match(card, /MargoInPlaceMenuOverlay/)
+  assert.match(card, /MargoItemActionStrip/)
   const account = fs.readFileSync('components/profile-account-menu.tsx', 'utf8')
   assert.match(account, /presentation="popover"/)
 })

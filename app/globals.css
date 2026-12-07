@@ -2925,10 +2925,235 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   animation: margo-menu-popover-in 160ms var(--ease-out);
   pointer-events: auto;
 }
-.margo-in-place-menu-host--active {
+/* Design A — inline item action menus (margo-item-actions-v2) */
+.margo-item-action-host--open.margo-post-card,
+.margo-item-action-host--open.margo-profile-lyric-row,
+.margo-item-action-host--open.margo-item-action-host,
+.margo-item-action-host--open.margo-in-place-menu-host {
   z-index: 2;
-  outline: 1px solid var(--gold-border);
-  outline-offset: 0;
+  border-color: var(--gold) !important;
+  box-shadow:
+    0 0 0 1px rgba(232, 197, 71, 0.45),
+    0 10px 30px rgba(232, 197, 71, 0.15);
+}
+.margo-profile-lyric-row.margo-item-action-host--open {
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(232, 197, 71, 0.12), var(--surface));
+}
+.margo-item-action-host--signature.margo-item-action-host--open {
+  border-radius: 18px;
+  padding: 4px;
+  background: linear-gradient(180deg, rgba(232, 197, 71, 0.12), var(--surface));
+}
+.margo-item-action-host--open .margo-post-card__moment-stage,
+.margo-item-action-host--open .margo-post-card__lyric-zone,
+.margo-item-action-host--open .margo-profile-lyric-row__main,
+.margo-item-action-host--open .margo-profile-signature-pill {
+  opacity: 0.58;
+  transition: opacity 200ms ease;
+}
+.margo-item-action-strip {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms ease;
+}
+.margo-item-action-strip--open {
+  grid-template-rows: 1fr;
+}
+.margo-item-action-strip__collapse {
+  overflow: hidden;
+}
+.margo-item-action-strip__inner {
+  min-height: 0;
+}
+.margo-item-action-strip__grid {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.margo-post-card .margo-item-action-strip__grid {
+  padding-top: 0;
+}
+.margo-profile-lyric-row .margo-item-action-strip__grid {
+  padding: 0 12px 14px;
+}
+.margo-item-action-host--signature .margo-item-action-strip__grid {
+  padding: 0 12px 12px;
+}
+.margo-item-action-strip__btn {
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1px solid #25252f;
+  background: #1b1b26;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.margo-item-action-strip__btn--destructive {
+  color: #ff4d4d;
+  background: rgba(255, 77, 77, 0.1);
+  border-color: rgba(255, 77, 77, 0.35);
+}
+.margo-item-action-strip__icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.margo-item-action-strip__icon svg {
+  width: 18px;
+  height: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-item-action-strip {
+    transition: none;
+  }
+  .margo-item-action-host--open .margo-post-card__moment-stage,
+  .margo-item-action-host--open .margo-post-card__lyric-zone,
+  .margo-item-action-host--open .margo-profile-lyric-row__main,
+  .margo-item-action-host--open .margo-profile-signature-pill {
+    transition: none;
+  }
+}
+/* Delete confirm (centered, max 320px) */
+.margo-delete-confirm-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-bottom: calc(24px + var(--margo-tabbar-h, 80px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.margo-delete-confirm-root__scrim {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgba(0, 0, 0, 0.6);
+  cursor: default;
+}
+.margo-delete-confirm-card {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  background: #16161d;
+  border: 1px solid #25252f;
+  border-radius: 22px;
+  padding: 22px;
+  box-sizing: border-box;
+}
+.margo-delete-confirm-card__title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+.margo-delete-confirm-card__message {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.margo-delete-confirm-card__actions {
+  display: flex;
+  gap: 8px;
+}
+.margo-delete-confirm-card__btn {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.margo-delete-confirm-card__btn--neutral {
+  border: 1px solid #25252f;
+  background: transparent;
+  color: var(--text);
+}
+.margo-delete-confirm-card__btn--delete {
+  border: 1px solid #ff4d4d;
+  background: #ff4d4d;
+  color: #fff;
+}
+/* Feed top chrome hide (N2) + live pill position */
+.margo-nav-bar,
+.margo-feed-content-tab-bar,
+.margo-feed-vibe-bar {
+  transition: transform 250ms ease;
+  will-change: transform;
+}
+html[data-margo-feed-top-chrome-hidden='1'] .margo-nav-bar {
+  transform: translateY(calc(-1 * (var(--margo-header-h, 72px) + env(safe-area-inset-top, 0px))));
+}
+html[data-margo-feed-top-chrome-hidden='1'] .margo-feed-content-tab-bar {
+  transform: translateY(
+    calc(-1 * (var(--margo-header-h, 72px) + var(--margo-feed-tab-bar-h, 40px) + env(safe-area-inset-top, 0px)))
+  );
+}
+html[data-margo-feed-top-chrome-hidden='1'] .margo-feed-vibe-bar {
+  transform: translateY(calc(-1 * (var(--margo-header-h, 72px) + var(--margo-feed-tab-bar-h, 40px) + env(safe-area-inset-top, 0px))));
+}
+.margo-feed-live-update-float {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  pointer-events: none;
+  top: var(
+    --margo-feed-pill-top,
+    calc(var(--margo-header-h, 72px) + var(--margo-feed-tab-bar-h, 40px) + env(safe-area-inset-top, 0px) + 8px)
+  );
+  transition:
+    top 250ms ease,
+    opacity 200ms ease;
+}
+html[data-margo-feed-top-chrome-hidden='1'] {
+  --margo-feed-pill-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+.margo-feed-live-update-float--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.margo-feed-live-update-pill {
+  pointer-events: auto;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  border: none;
+  background: var(--gold);
+  color: #111;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 6px 20px rgba(232, 197, 71, 0.3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-nav-bar,
+  .margo-feed-content-tab-bar,
+  .margo-feed-vibe-bar,
+  .margo-feed-live-update-float {
+    transition: none;
+  }
 }
 .margo-feed-lyrics-body-loading,
 .margo-feed-post-list {
@@ -6858,18 +7083,13 @@ html, body {
 .margo-feed-skeleton-block {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--border) 55%, transparent) 0%,
-    color-mix(in srgb, var(--border-hi) 70%, transparent) 50%,
-    color-mix(in srgb, var(--border) 55%, transparent) 100%
-  );
+  background: linear-gradient(90deg, #1b1b24 25%, #272733 50%, #1b1b24 75%);
   background-size: 200% 100%;
-  animation: margo-feed-skeleton-shimmer 1.2s ease-in-out infinite;
+  animation: margo-feed-skeleton-shimmer 1.4s ease-in-out infinite;
 }
 @keyframes margo-feed-skeleton-shimmer {
   0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
+  100% { background-position: -200% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .margo-skeleton-shimmer,

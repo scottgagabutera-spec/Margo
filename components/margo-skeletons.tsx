@@ -113,18 +113,15 @@ export function FeedPostSkeletonList({ count = 4 }: { count?: number }) {
   return (
     <div className="margo-feed-lyrics-skeleton" aria-busy>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="margo-post-card margo-feed-lyrics-skeleton__card">
-          <div className="margo-post-card__header" style={{ marginBottom: 10 }}>
-            <ShimmerBone style={{ width: 36, height: 36, borderRadius: '50%', gridRow: '1 / span 2' }} />
-            <div style={{ gridColumn: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <ShimmerBone style={{ height: 10, width: '42%', borderRadius: 4 }} />
-              <ShimmerBone style={{ height: 8, width: '28%', borderRadius: 4 }} />
-            </div>
+        <div key={i} className="margo-post-card margo-post-card--portrait-feed margo-feed-lyrics-skeleton__card" style={{ position: 'relative', marginTop: 34 }}>
+          <ShimmerBone style={{ position: 'absolute', left: 14, top: -22, width: 66, height: 82, borderRadius: 14, zIndex: 1 }} />
+          <div className="margo-post-card__header margo-post-card__header--portrait" style={{ marginBottom: 10, minHeight: 48, display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center', paddingTop: 8 }}>
+            <ShimmerBone style={{ width: 84, height: 34, borderRadius: 999 }} />
+            <ShimmerBone style={{ width: 48, height: 48, borderRadius: '50%' }} />
           </div>
           <div className="margo-post-card__lyric-zone">
-            <ShimmerBone style={{ height: 14, width: '88%', borderRadius: 4 }} />
-            <ShimmerBone style={{ height: 14, width: '72%', borderRadius: 4, marginTop: 8 }} />
-            <ShimmerBone style={{ height: 14, width: '56%', borderRadius: 4, marginTop: 8 }} />
+            <ShimmerBone style={{ height: 26, width: '85%', borderRadius: 4, margin: '40px 0 24px' }} />
+            <ShimmerBone style={{ height: 14, width: '30%', borderRadius: 4 }} />
           </div>
           <div className="margo-post-card__song-block" style={{ marginTop: 12 }}>
             <div className="margo-post-card__song-row-shell">

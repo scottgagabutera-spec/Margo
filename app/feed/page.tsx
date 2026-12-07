@@ -95,6 +95,7 @@ import {
   scrollToFeedLyricsAnchor,
 } from '@/lib/feed-lyrics-snapshot'
 import { FeedTabDebugPanel } from '@/components/feed-tab-debug-panel'
+import { useFeedTopChromeHide, resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
 import { isFeedTabDebugEnabled, readNavigationType, readWasDiscarded } from '@/lib/feed-tab-debug'
 import { useFeedWelcomeGatePending } from '@/components/post-auth-mount-gate'
 import { StoryRing } from '@/components/stories/story-ring'
@@ -233,6 +234,8 @@ function FeedPageInner() {
     },
     feedLive && !ptrBusy && !!user?.id,
   )
+  const [feedSectorScroller, setFeedSectorScroller] = useState<HTMLElement | null>(null)
+  const [livePillScrollHidden, setLivePillScrollHidden] = useState(false)
   const { refetch: refetchNotifications } = useNotifications()
   const { refetch: refetchMessages } = useMessaging()
   const [selectedSort, setSelectedSort] = useState('NEW')
@@ -464,6 +467,32 @@ function FeedPageInner() {
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
   const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
+  useFeedTopChromeHide(feedSectorScroller, feedLive)
+  useEffect(() => {
+    resetFeedTopChromeHide()
+    setLivePillScrollHidden(false)
+    const el = readFeedSubTabScroller(uiFeedContentTab)
+    setFeedSectorScroller(el)
+  }, [uiFeedContentTab, feedLive])
+  useEffect(() => {
+    if (livePill.active) setLivePillScrollHidden(false)
+  }, [livePill.active?.kind, livePill.active?.count])
+  useEffect(() => {
+    if (!feedLive || !livePill.active) return
+    const scroller = readFeedSubTabScroller('lyrics')
+    if (!scroller) return
+    let moved = false
+    const onScroll = () => {
+      const y = scroller.scrollTop
+      if (y > 40) moved = true
+      if (moved && y < 12) {
+        setLivePillScrollHidden(true)
+        livePill.dismissActive()
+      }
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => scroller.removeEventListener('scroll', onScroll)
+  }, [feedLive, livePill.active, livePill.dismissActive])
   useEffect(() => {
     if (paintedFeedContentTab === feedContentTab) setPaintedFeedContentTab(null)
   }, [feedContentTab, paintedFeedContentTab])
@@ -923,6 +952,7 @@ function FeedPageInner() {
   }
 
   const handleFeedContentTab = (tab: 'lyrics' | 'memories' | 'shorts' | 'echoes') => {
+    resetFeedTopChromeHide()
     setPaintedFeedContentTab(tab)
     ensureSectorMounted(tab)
     if (tab !== feedContentTab) {
@@ -1392,12 +1422,17 @@ function FeedPageInner() {
           kind={livePill.active.kind}
           count={livePill.active.count}
           reducedMotion={reducedMotion}
-          onDismiss={livePill.dismissActive}
+          hidden={livePillScrollHidden}
           onActivate={() => {
             const kind = livePill.active?.kind
             if (kind === 'posts') {
               flushPending()
-              scrollFeedSubTabTo('lyrics', 0)
+              const root = readFeedSubTabScroller('lyrics')
+              if (root) {
+                root.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+              } else {
+                scrollFeedSubTabTo('lyrics', 0)
+              }
               window.requestAnimationFrame(() => highlightNewItems('[id^="feed-post-"]', 3))
             } else if (kind === 'songs') {
               openSongs()
@@ -1407,6 +1442,7 @@ function FeedPageInner() {
               handleFeedContentTab('memories')
               window.requestAnimationFrame(() => highlightNewItems('[data-margo-memory-tile]', 3))
             }
+            setLivePillScrollHidden(true)
             livePill.acknowledge()
           }}
         />

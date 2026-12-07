@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { isPreciseTap, type PreciseTapStart, PRECISE_TAP_MAX_MS } from '@/lib/touch/precise-tap'
+import { isPreciseTap, type PreciseTapStart } from '@/lib/touch/precise-tap'
 import type { LiveUpdateKind } from '@/lib/live-updates/copy'
 import { liveUpdateLabel } from '@/lib/live-updates/copy'
+import { useRef } from 'react'
 
 function LiveUpdateIcon({ kind }: { kind: LiveUpdateKind }) {
   const s = 14
@@ -44,45 +44,20 @@ export function FeedLiveUpdatePill({
   kind,
   count,
   onActivate,
-  onDismiss,
+  hidden,
   reducedMotion,
 }: {
   kind: LiveUpdateKind
   count: number
   onActivate: () => void
-  onDismiss: () => void
+  hidden?: boolean
   reducedMotion: boolean
 }) {
-  const [visible, setVisible] = useState(false)
-  const [paused, setPaused] = useState(false)
   const tapStart = useRef<PreciseTapStart | null>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const clearTimer = () => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = null
-  }
-
-  const scheduleDismiss = useCallback(() => {
-    clearTimer()
-    if (paused) return
-    timerRef.current = setTimeout(() => {
-      setVisible(false)
-      window.setTimeout(onDismiss, reducedMotion ? 0 : 350)
-    }, 4000)
-  }, [onDismiss, paused, reducedMotion])
-
-  useEffect(() => {
-    setVisible(true)
-    scheduleDismiss()
-    return clearTimer
-  }, [kind, count, scheduleDismiss])
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation()
     tapStart.current = { x: e.clientX, y: e.clientY, t: Date.now() }
-    setPaused(true)
-    clearTimer()
   }
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -91,62 +66,24 @@ export function FeedLiveUpdatePill({
     tapStart.current = null
     if (isPreciseTap(start, e.clientX, e.clientY, Date.now())) {
       onActivate()
-      onDismiss()
-      return
     }
-    setPaused(false)
-    scheduleDismiss()
   }
 
   return (
-    <div
-      className="margo-feed-live-update-float"
-      style={{
-        position: 'fixed',
-        top: 'calc(var(--nav-height, 72px) + var(--margo-feed-tab-bar-h, 40px) + env(safe-area-inset-top, 0px) + 6px)',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 45,
-        pointerEvents: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '44px',
-      }}
-    >
+    <div className={`margo-feed-live-update-float${hidden ? ' margo-feed-live-update-float--hidden' : ''}`}>
       <button
         type="button"
         className="margo-feed-live-update-pill"
         aria-live="polite"
-        style={{
-          pointerEvents: 'auto',
-          minHeight: '44px',
-          height: '32px',
-          padding: '0 14px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          borderRadius: 'var(--margo-btn-radius)',
-          border: '1px solid var(--gold-border)',
-          background: 'var(--gold)',
-          color: 'var(--text-on-gold)',
-          fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          letterSpacing: '-0.01em',
-          boxShadow: '0 0 0 1px rgba(255, 240, 180, 0.35), 0 6px 20px rgba(232, 197, 71, 0.35)',
-          opacity: visible ? 1 : 0,
-          transition: reducedMotion ? 'opacity 200ms ease' : 'opacity 350ms ease',
-          cursor: 'pointer',
-          touchAction: 'manipulation',
-        }}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
-          setPaused(false)
-          scheduleDismiss()
+          tapStart.current = null
         }}
         onClick={(e) => e.stopPropagation()}
+        style={{
+          transition: reducedMotion ? 'none' : undefined,
+        }}
       >
         <LiveUpdateIcon kind={kind} />
         <span>{liveUpdateLabel(kind, count)}</span>

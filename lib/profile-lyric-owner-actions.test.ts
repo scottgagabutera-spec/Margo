@@ -11,9 +11,9 @@ test('profile lyric row supports make private, make public, delete confirm', () 
   assert.match(src, /DeleteMomentDialog/)
 })
 
-test('delete confirmation uses shared menu sheet confirm', () => {
+test('delete confirmation uses centered MargoDeleteConfirmDialog', () => {
   const del = fs.readFileSync('components/delete-moment-dialog.tsx', 'utf8')
-  assert.match(del, /MargoMenuSheet/)
-  assert.match(del, /variant="confirm"/)
-  assert.match(del, /Delete/)
+  assert.match(del, /MargoDeleteConfirmDialog/)
+  assert.match(del, /removed from your profile and the feed/)
+  assert.doesNotMatch(del, /MargoMenuSheet/)
 })
