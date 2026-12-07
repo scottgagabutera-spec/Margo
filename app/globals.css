@@ -2928,6 +2928,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 /* Design A — inline item action menus (margo-item-actions-v2) */
 .margo-item-action-host--open.margo-post-card,
 .margo-item-action-host--open.margo-profile-lyric-row,
+.margo-item-action-host--open.margo-lyric-back-row,
+.margo-item-action-host--open.margo-resonance-card,
 .margo-item-action-host--open.margo-item-action-host,
 .margo-item-action-host--open.margo-in-place-menu-host {
   z-index: 2;
@@ -2948,7 +2950,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-item-action-host--open .margo-post-card__moment-stage,
 .margo-item-action-host--open .margo-post-card__lyric-zone,
 .margo-item-action-host--open .margo-profile-lyric-row__main,
-.margo-item-action-host--open .margo-profile-signature-pill {
+.margo-item-action-host--open .margo-profile-signature-pill,
+.margo-item-action-host--open .margo-lb-thread-row__lyric {
   opacity: 0.58;
   transition: opacity 200ms ease;
 }

@@ -82,9 +82,10 @@ export function ResonanceCard({
       <PendingNavLink
         href={`/feed?highlight=${encodeURIComponent(post.id)}&openLb=1`}
         className={[
+          'margo-resonance-card',
           isDiscover ? 'discover-home-resonance-card' : '',
           isCompactCard ? 'margo-card--has-corner-menu' : '',
-        ].filter(Boolean).join(' ') || undefined}
+        ].filter(Boolean).join(' ')}
         style={{
           flexShrink: variant === 'row' || isDiscover ? 0 : undefined,
           width: variant === 'row' ? '240px' : isDiscover ? undefined : '100%',
@@ -134,6 +135,7 @@ export function ResonanceCard({
             <CardOverflowMenu items={overflowItems} />
           ) : null}
         </div>
+        <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden />
         <p style={{
           fontFamily: 'var(--font-lora), serif', fontStyle: 'normal',
           fontSize: isDiscover ? '14px' : '0.88rem',

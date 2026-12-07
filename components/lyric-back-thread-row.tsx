@@ -366,7 +366,7 @@ export function LyricBackThreadRow({
   return (
     <article
       ref={rowRef}
-      className={rowClass}
+      className={`${rowClass} margo-lyric-back-row margo-item-action-host`}
       data-echo-id={echo.id}
       data-no-card-nav
       style={vibeStyle}
@@ -424,6 +424,8 @@ export function LyricBackThreadRow({
           />
         ) : null}
       </header>
+
+      <div className="margo-item-action-strip-slot" data-margo-item-action-strip-slot aria-hidden />
 
       <button
         type="button"
