@@ -230,7 +230,7 @@ export function MobileTabBar() {
           aria-hidden
           style={tabStyle(false, false)}
         >
-          <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
+          <span className="margo-boot-slot-shimmer" style={{ width: 20, height: 20 }} />
           <span style={labelStyle}>You</span>
         </span>
       ) : isSignedIn ? (
@@ -241,7 +241,7 @@ export function MobileTabBar() {
           {...youLink}
         >
           {tabPending('you') || youAwaitingIdentity ? (
-            <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
+            <span className="margo-boot-slot-shimmer" style={{ width: 20, height: 20 }} />
           ) : identity?.username ? (
             <YouTabPortrait
               username={identity.username}
@@ -250,7 +250,7 @@ export function MobileTabBar() {
               active={isOnProfile}
             />
           ) : (
-            <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
+            <span className="margo-boot-slot-shimmer" style={{ width: 20, height: 20 }} />
           )}
           {tabIndicator((isOnProfile || tabAcked('you')) && !tabPending('you'))}
         </Link>

@@ -233,7 +233,7 @@ export function MargoNav() {
                   justifyContent: 'center',
                 }}
               >
-                <LoadingRing size={22} strokeWidth={1.5} state="spinning" />
+                <span className="margo-boot-slot-shimmer" style={{ width: 22, height: 22 }} />
               </span>
             ) : null}
 
@@ -263,7 +263,7 @@ export function MargoNav() {
                   justifyContent: 'center',
                 }}
               >
-                <LoadingRing size={22} strokeWidth={1.5} state="spinning" />
+                <span className="margo-boot-slot-shimmer" style={{ width: 22, height: 22 }} />
               </span>
             ) : null}
 

@@ -146,11 +146,70 @@ export function FeedPostSkeletonList({ count = 4 }: { count?: number }) {
   )
 }
 
-/** Discover: artwork tiles + moment-row bars. */
-export function DiscoverPageSkeleton() {
+export type AppLayoutLoadingSurface = 'feed' | 'discover' | 'auth'
+
+/** Auth handoff / callback / branded hold — layout-shaped, no gold ring. */
+export function AppLayoutLoadingSkeleton({
+  surface = 'feed',
+  label = 'Loading',
+  compact = false,
+}: {
+  surface?: AppLayoutLoadingSurface
+  label?: string
+  /** Sheet-sized (auth confirm) vs full viewport. */
+  compact?: boolean
+}) {
+  const chromeSurface = surface === 'discover' ? 'discover' : 'feed'
   return (
-    <div style={{ padding: '8px 0 40px' }}>
+    <div
+      className="margo-app-loading-shell"
+      role="status"
+      aria-live="polite"
+      style={compact ? { minHeight: '220px', borderRadius: 16 } : undefined}
+    >
+      <span className="margo-app-loading-shell__label">{label}</span>
+      {!compact ? (
+        <div className="margo-app-loading-shell__nav" aria-hidden>
+          <span className="margo-app-loading-shell__nav-mark" />
+          <span className="margo-app-loading-shell__nav-slot" />
+        </div>
+      ) : null}
+      {chromeSurface === 'feed' ? (
+        <div className="margo-app-loading-shell__feed-tabs" aria-hidden>
+          {['Lyrics', 'Memories', 'Shorts'].map((t) => (
+            <span key={t} />
+          ))}
+        </div>
+      ) : (
+        <div className="margo-app-loading-shell__discover-chips" aria-hidden>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} />
+          ))}
+        </div>
+      )}
+      <div className="margo-app-loading-shell__body" style={{ paddingTop: compact ? 12 : 8 }}>
+        {chromeSurface === 'discover' ? (
+          <DiscoverPageSkeleton includeChrome={false} />
+        ) : (
+          <FeedPostSkeletonList count={compact ? 2 : 3} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Discover: artwork tiles + moment-row bars. */
+export function DiscoverPageSkeleton({ includeChrome = true }: { includeChrome?: boolean } = {}) {
+  return (
+    <div style={{ padding: includeChrome ? '8px 0 40px' : '0 0 40px' }}>
       <PulseStyle />
+      {includeChrome ? (
+        <div className="margo-app-loading-shell__discover-chips" style={{ borderBottom: 'none', paddingLeft: 0, minHeight: 40, marginBottom: 12 }} aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <ShimmerBone key={i} style={{ width: 56, height: 32, borderRadius: 999, flexShrink: 0 }} />
+          ))}
+        </div>
+      ) : null}
       <div style={{ marginBottom: 28 }}>
         <div style={bone({ height: 10, width: 100, borderRadius: 4, border: 'none', marginBottom: 14 }, 0)} />
         <div style={{ display: 'flex', gap: 12, overflow: 'hidden' }}>
@@ -462,23 +521,14 @@ export function PrimaryTabPaneSkeleton({
 }: {
   tab: 'feed' | 'discover' | 'compose' | 'you'
 }) {
+  if (tab === 'you') {
+    return <ProfilePageSkeleton />
+  }
+  const surface = tab === 'discover' ? 'discover' : 'feed'
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      {tab === 'discover' ? (
-        <div style={{ padding: 'calc(var(--nav-height, 72px) + 12px) 16px var(--margo-page-padding-bottom)' }}>
-          <DiscoverPageSkeleton />
-        </div>
-      ) : tab === 'you' ? (
-        <ProfilePageSkeleton />
-      ) : tab === 'feed' ? (
-        <div style={{ paddingTop: 'var(--nav-height, 72px)' }}>
-          <FeedPageSkeleton count={4} />
-        </div>
-      ) : (
-        <div style={{ padding: 'calc(var(--nav-height, 72px) + 12px) 16px var(--margo-page-padding-bottom)', maxWidth: 720, margin: '0 auto' }}>
-          <FeedPostSkeletonList count={2} />
-        </div>
-      )}
-    </div>
+    <AppLayoutLoadingSkeleton
+      surface={surface}
+      label={tab === 'compose' ? 'Loading compose' : tab === 'discover' ? 'Loading discover' : 'Loading feed'}
+    />
   )
 }

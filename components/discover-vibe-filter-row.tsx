@@ -14,7 +14,7 @@ export function DiscoverVibeFilterRow({
     <div
       data-discover-vibe-row
       className="margo-discover-vibe-row"
-      style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px', scrollbarWidth: 'none' }}
+      style={{ display: 'flex', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}
     >
       {DISCOVER_VIBES.map(vibe => {
         const active = selected === vibe

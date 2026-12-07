@@ -3250,33 +3250,29 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   }
   /* Discover home — fixed vibe chips + same scroll chrome modes */
   .discover-home-page {
-    --discover-home-vibe-row-h: 44px;
-    --discover-home-below-chrome-gap: 14px;
+    --margo-discover-logo-band-h: calc(
+      var(--margo-header-h, var(--nav-height, 72px)) + env(safe-area-inset-top, 0px)
+    );
+    --discover-home-vibe-row-h: 48px;
+    --discover-home-below-chrome-gap: 12px;
   }
   .discover-home-page[data-discover-home] {
     padding-top: calc(
-      var(--margo-header-h, var(--nav-height, 72px)) + var(--discover-home-vibe-row-h) +
+      var(--margo-discover-logo-band-h) + var(--discover-home-vibe-row-h) +
         var(--discover-home-below-chrome-gap)
     ) !important;
   }
-  .discover-home-vibe-anchor {
-    height: 0;
-    margin: 0 !important;
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-  }
   .margo-discover-vibe-row {
     position: fixed;
-    visibility: visible;
-    pointer-events: auto;
-    top: var(--margo-header-h, var(--nav-height, 72px));
+    top: var(--margo-discover-logo-band-h);
     left: 0;
     right: 0;
     z-index: var(--margo-z-feed-tabs, 42);
     height: var(--discover-home-vibe-row-h);
     min-height: var(--discover-home-vibe-row-h);
     margin: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     box-sizing: border-box;
@@ -3293,11 +3289,17 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     transform: translateY(calc(-1 * (var(--margo-header-h, 72px) + env(safe-area-inset-top, 0px))));
   }
   html[data-margo-discover-chrome='tabs'] .margo-discover-vibe-row {
-    transform: translateY(calc(-1 * var(--margo-header-h, 72px)));
+    transform: translateY(calc(-1 * var(--margo-header-h, var(--nav-height, 72px))));
   }
   html[data-margo-discover-chrome='hidden'] .margo-discover-vibe-row {
     transform: translateY(
-      calc(-1 * (var(--margo-header-h, 72px) + var(--discover-home-vibe-row-h) + env(safe-area-inset-top, 0px)))
+      calc(
+        -1 *
+          (
+            var(--margo-header-h, var(--nav-height, 72px)) + var(--discover-home-vibe-row-h) +
+              env(safe-area-inset-top, 0px)
+          )
+      )
     );
   }
 }
@@ -7307,6 +7309,128 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .margo-skeleton-shimmer,
   .margo-feed-skeleton-block {
+    animation: none;
+    background: color-mix(in srgb, var(--border) 55%, transparent);
+  }
+}
+
+/* Full-surface auth / boot / tab paint — layout-matched shimmer (no logo ring) */
+.margo-app-loading-shell {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--bg);
+  overflow: hidden;
+}
+.margo-app-loading-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    transparent 42%,
+    rgba(232, 197, 71, 0.07) 50%,
+    transparent 58%,
+    transparent 100%
+  );
+  transform: translateX(-120%);
+  animation: margo-app-loading-sweep 1.35s ease-in-out infinite;
+}
+@keyframes margo-app-loading-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-app-loading-shell::after {
+    animation: none;
+    background: rgba(232, 197, 71, 0.04);
+    transform: none;
+  }
+}
+.margo-app-loading-shell__nav {
+  height: calc(var(--margo-header-h, var(--nav-height, 72px)) + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  box-sizing: border-box;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 20px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.margo-app-loading-shell__nav-mark,
+.margo-app-loading-shell__nav-slot {
+  display: block;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+}
+.margo-app-loading-shell__nav-mark {
+  width: 88px;
+  height: 28px;
+}
+.margo-app-loading-shell__nav-slot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.margo-app-loading-shell__feed-tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 16px 6px;
+  min-height: 44px;
+  align-items: flex-end;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.margo-app-loading-shell__feed-tabs span {
+  display: block;
+  height: 12px;
+  width: 52px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--border) 50%, transparent);
+}
+.margo-app-loading-shell__discover-chips {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 10px;
+  min-height: 48px;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.margo-app-loading-shell__discover-chips span {
+  flex: 0 0 auto;
+  height: 32px;
+  width: 56px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 50%, transparent);
+}
+.margo-app-loading-shell__body {
+  position: relative;
+  z-index: 1;
+}
+.margo-app-loading-shell__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.margo-boot-slot-shimmer {
+  display: inline-block;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #1b1b24 25%, #272733 50%, #1b1b24 75%);
+  background-size: 200% 100%;
+  animation: margo-feed-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-boot-slot-shimmer {
     animation: none;
     background: color-mix(in srgb, var(--border) 55%, transparent);
   }
