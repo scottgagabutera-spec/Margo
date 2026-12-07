@@ -3214,29 +3214,17 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: calc(var(--margo-feed-logo-bar-h) + env(safe-area-inset-top, 0px));
     box-sizing: border-box;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+  }
+  html[data-margo-feed-mobile-chrome='1'] .margo-feed-mobile-logo-bar > div {
+    align-items: center;
+    min-height: var(--margo-feed-logo-bar-h);
   }
   html[data-margo-feed-mobile-chrome='1'] .margo-feed-mobile-logo-lockup {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
     min-height: var(--margo-feed-logo-bar-h);
     padding: 0;
-  }
-  html[data-margo-feed-mobile-chrome='1'] .margo-feed-mobile-logo-dot {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--gold);
-    flex-shrink: 0;
-  }
-  html[data-margo-feed-mobile-chrome='1'] .margo-feed-mobile-logo-word {
-    font-family: var(--font-geist-sans), system-ui, sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    color: var(--text);
-    line-height: 1;
   }
   html[data-margo-feed-mobile-chrome='1'] .margo-feed-content-tab-bar {
     top: calc(env(safe-area-inset-top, 0px) + var(--margo-feed-logo-bar-h) + var(--margo-feed-logo-pill-gap));

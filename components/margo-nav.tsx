@@ -172,8 +172,7 @@ export function MargoNav() {
               }}
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
-              <span className="margo-feed-mobile-logo-dot" aria-hidden />
-              <span className="margo-feed-mobile-logo-word">Margo</span>
+              <MargoLogo tier="symbol" size={24} wordmark rings={false} />
             </Link>
           ) : (
             <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
