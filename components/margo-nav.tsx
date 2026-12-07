@@ -9,7 +9,6 @@ import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
-import { isDiscoverMobileLayoutPath } from '@/lib/discover-mobile-layout'
 import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
@@ -108,8 +107,6 @@ export function MargoNav() {
     [isMobile, pathname],
   )
   const mobilePrimaryLogoBar = mobileChromeSurface === 'feed' && !navBack
-  const discoverCompactChrome = isMobile && isDiscoverMobileLayoutPath(pathname)
-  const mobileTransparentChrome = mobilePrimaryLogoBar || discoverCompactChrome
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -129,21 +126,19 @@ export function MargoNav() {
       className={[
         'margo-nav-bar',
         mobilePrimaryLogoBar ? 'margo-mobile-logo-bar margo-mobile-chrome-hideable' : '',
-        discoverCompactChrome ? 'margo-discover-compact-chrome margo-discover-chrome-hideable' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-      paddingTop:
-        mobilePrimaryLogoBar || discoverCompactChrome
-          ? 'env(safe-area-inset-top, 0px)'
-          : 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: mobilePrimaryLogoBar || discoverCompactChrome ? '12px' : '24px',
-      paddingBottom: mobilePrimaryLogoBar || discoverCompactChrome ? '0' : '14px',
-      paddingLeft: mobilePrimaryLogoBar || discoverCompactChrome ? '12px' : '24px',
-      background: mobileTransparentChrome ? 'transparent' : 'var(--bg)',
-      boxShadow: mobileTransparentChrome ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
+      paddingTop: mobilePrimaryLogoBar
+        ? 'env(safe-area-inset-top, 0px)'
+        : 'calc(14px + env(safe-area-inset-top, 0px))',
+      paddingRight: mobilePrimaryLogoBar ? '12px' : '24px',
+      paddingBottom: mobilePrimaryLogoBar ? '0' : '14px',
+      paddingLeft: mobilePrimaryLogoBar ? '12px' : '24px',
+      background: mobilePrimaryLogoBar ? 'transparent' : 'var(--bg)',
+      boxShadow: mobilePrimaryLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
     }}
     >

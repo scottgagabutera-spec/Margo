@@ -3330,27 +3330,13 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   html[data-margo-mobile-chrome-surface='feed'][data-margo-feed-chrome='shorts'] {
     --margo-feed-pill-top: calc(var(--margo-mobile-secondary-h) + env(safe-area-inset-top, 0px) + 8px);
   }
-  /* Discover — main layout; compact transparent top row + unified scroll hide */
-  html[data-margo-discover-mobile-layout] .margo-discover-compact-chrome {
-    min-height: calc(44px + env(safe-area-inset-top, 0px));
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-  html[data-margo-discover-mobile-layout] .margo-discover-compact-chrome > div {
-    align-items: center;
-    min-height: 44px;
-    width: 100%;
-  }
+  /* Discover home — fixed vibe chips + same scroll chrome modes (main; smaller chips) */
   .discover-home-page {
-    --margo-discover-logo-band-h: calc(44px + env(safe-area-inset-top, 0px));
-    --discover-home-vibe-row-h: 48px;
-    --discover-home-below-chrome-gap: 12px;
-    --margo-discover-chrome-hide-y: calc(
-      var(--margo-discover-logo-band-h) + var(--discover-home-vibe-row-h)
+    --margo-discover-logo-band-h: calc(
+      var(--margo-header-h, var(--nav-height, 72px)) + env(safe-area-inset-top, 0px)
     );
+    --discover-home-vibe-row-h: 36px;
+    --discover-home-below-chrome-gap: 12px;
   }
   .discover-home-page[data-discover-home] {
     padding-top: calc(
@@ -3367,8 +3353,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: var(--discover-home-vibe-row-h);
     min-height: var(--discover-home-vibe-row-h);
     margin: 0;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     box-sizing: border-box;
@@ -3377,25 +3363,22 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
+    transition: transform 250ms ease;
+    will-change: transform;
   }
+  /* Discover “See all” — fixed vibe chips under nav */
   .discover-vm-page {
-    --margo-discover-logo-band-h: calc(44px + env(safe-area-inset-top, 0px));
-    --discover-vm-vibe-row-h: 48px;
+    --margo-discover-logo-band-h: calc(
+      var(--margo-header-h, var(--nav-height, 72px)) + env(safe-area-inset-top, 0px)
+    );
+    --discover-vm-vibe-row-h: 36px;
     --discover-vm-chip-gap: 12px;
     --discover-vm-below-chips-gap: 12px;
-    --margo-discover-chrome-hide-y: calc(
-      var(--margo-discover-logo-band-h) + var(--discover-vm-chip-gap) + var(--discover-vm-vibe-row-h)
-    );
   }
   .discover-vm-page .discover-vm-inner {
     padding-top: calc(
       var(--margo-discover-logo-band-h) + var(--discover-vm-header-gap, 20px)
     ) !important;
-  }
-  .discover-vm-page[data-discover-vm-vibes='1'] {
-    --margo-discover-chrome-hide-y: calc(
-      var(--margo-discover-logo-band-h) + var(--discover-vm-chip-gap) + var(--discover-vm-vibe-row-h)
-    );
   }
   .discover-vm-page[data-discover-vm-vibes='1'] .discover-vm-inner {
     padding-top: calc(
@@ -3418,8 +3401,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: var(--discover-vm-vibe-row-h);
     min-height: var(--discover-vm-vibe-row-h);
     margin: 0;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     box-sizing: border-box;
@@ -3428,24 +3411,52 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
+    transition: transform 250ms ease;
+    will-change: transform;
   }
-  .discover-vm-page:not([data-discover-vm-vibes='1']) {
-    --margo-discover-chrome-hide-y: var(--margo-discover-logo-band-h);
+  .margo-discover-vibe-row .margo-discover-vibe-chip {
+    height: 36px;
+    min-height: 36px;
+    --margo-btn-visible-h: 36px;
+    padding-left: 12px;
+    padding-right: 12px;
+    font-size: 14px;
+    line-height: 1;
   }
-  .margo-discover-chrome-hideable {
-    transition:
-      transform 250ms ease,
-      opacity 250ms ease;
-    will-change: transform, opacity;
+  html[data-margo-discover-chrome='tabs'] .discover-vm-page .margo-discover-vibe-row {
+    transform: translateY(calc(-1 * var(--margo-header-h, var(--nav-height, 72px))));
   }
-  html[data-margo-discover-chrome='hidden'] .margo-discover-chrome-hideable {
-    transform: translateY(calc(-1 * var(--margo-discover-chrome-hide-y, 140px)));
-    opacity: 0;
-    pointer-events: none;
+  html[data-margo-discover-chrome='hidden'] .discover-vm-page .margo-discover-vibe-row {
+    transform: translateY(
+      calc(
+        -1 *
+          (
+            var(--margo-header-h, var(--nav-height, 72px)) + var(--discover-vm-chip-gap) +
+              var(--discover-vm-vibe-row-h) + env(safe-area-inset-top, 0px)
+          )
+      )
+    );
+  }
+  html[data-margo-discover-chrome='tabs'] .margo-nav-bar,
+  html[data-margo-discover-chrome='hidden'] .margo-nav-bar {
+    transform: translateY(calc(-1 * (var(--margo-header-h, 72px) + env(safe-area-inset-top, 0px))));
+  }
+  html[data-margo-discover-chrome='tabs'] .discover-home-page .margo-discover-vibe-row {
+    transform: translateY(calc(-1 * var(--margo-header-h, var(--nav-height, 72px))));
+  }
+  html[data-margo-discover-chrome='hidden'] .discover-home-page .margo-discover-vibe-row {
+    transform: translateY(
+      calc(
+        -1 *
+          (
+            var(--margo-header-h, var(--nav-height, 72px)) + var(--discover-home-vibe-row-h) +
+              env(safe-area-inset-top, 0px)
+          )
+      )
+    );
   }
   @media (prefers-reduced-motion: reduce) {
-    html[data-margo-feed-chrome='hidden'] .margo-mobile-chrome-hideable,
-    html[data-margo-discover-chrome='hidden'] .margo-discover-chrome-hideable {
+    html[data-margo-feed-chrome='hidden'] .margo-mobile-chrome-hideable {
       transition: none;
     }
   }
