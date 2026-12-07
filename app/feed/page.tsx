@@ -1450,7 +1450,10 @@ function FeedPageInner() {
           onClear={clearVibeFilter}
         />
       )}
-      {!ptrBusy && feedLive && livePill.active ? (
+      {!ptrBusy &&
+      feedLive &&
+      uiFeedContentTab === 'lyrics' &&
+      livePill.active?.kind === 'posts' ? (
         <FeedLiveUpdatePill
           kind={livePill.active.kind}
           count={livePill.active.count}
@@ -1486,7 +1489,11 @@ function FeedPageInner() {
       {sectorShown('memories') ? (
         <main
           {...feedSubTabPaneProps('memories', 'margo-feed-column margo-feed-column--memories-grid')}
-          style={{ padding: '12px 14px var(--margo-page-padding-bottom)' }}
+          style={{
+            paddingLeft: 14,
+            paddingRight: 14,
+            paddingBottom: 'var(--margo-page-padding-bottom)',
+          }}
         >
           {searchParams.get('filter') === 'listening' ? (
             <div className="margo-feed-memories-filter" style={{ marginBottom: 12 }}>
@@ -1568,7 +1575,11 @@ function FeedPageInner() {
 
       <main
         {...feedSubTabPaneProps('lyrics', 'margo-feed-column')}
-        style={{ padding: '16px 16px var(--margo-page-padding-bottom)' }}
+        style={{
+          paddingLeft: 16,
+          paddingRight: 16,
+          paddingBottom: 'var(--margo-page-padding-bottom)',
+        }}
       >
         {feedLive && isMobileViewport !== true && (
           <div className="margo-story-ring-tray">

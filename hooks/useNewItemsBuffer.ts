@@ -9,6 +9,7 @@ import {
   captureFeedLyricsScrollAnchor,
   type FeedScrollAnchorCapture,
 } from '@/lib/feed-new-posts-scroll'
+import { shouldTreatBrandNewAsCatalogCatchUp } from '@/lib/feed-snapshot-buffer-sync'
 
 export interface UseNewItemsBufferResult<T extends { id: string }> {
   /** Stable list shown in the UI (may lag live while scrolled). */
@@ -51,7 +52,7 @@ function dedupeLiveById<T extends { id: string }>(items: T[]): T[] {
   return out
 }
 
-export function useNewItemsBuffer<T extends { id: string }>(
+export function useNewItemsBuffer<T extends { id: string; timestamp?: number }>(
   liveItems: T[],
   options?: { settleEmpty?: boolean }
 ): UseNewItemsBufferResult<T> {
@@ -114,6 +115,14 @@ export function useNewItemsBuffer<T extends { id: string }>(
       displayedRef.current = refreshed
       setDisplayed(refreshed)
       setPendingIds((ids) => ids.filter((id) => liveById.has(id)))
+      return
+    }
+
+    if (shouldTreatBrandNewAsCatalogCatchUp(prev, brandNew)) {
+      const next = dedupeLiveById(live)
+      displayedRef.current = next
+      setDisplayed(next)
+      setPendingIds([])
       return
     }
 
