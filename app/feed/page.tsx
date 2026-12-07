@@ -475,7 +475,12 @@ function FeedPageInner() {
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
   const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
-  useFeedTopChromeHide(feedSectorScroller, feedLive)
+  useFeedTopChromeHide(feedSectorScroller, feedLive && isMobileViewport === true)
+  useEffect(() => {
+    if (!feedLive || isMobileViewport !== true) return
+    document.documentElement.setAttribute('data-margo-feed-tab-search', '1')
+    return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
+  }, [feedLive, isMobileViewport])
   useEffect(() => {
     resetFeedTopChromeHide()
     setLivePillScrollHidden(false)

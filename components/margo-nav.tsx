@@ -7,7 +7,7 @@ import { useIdentity } from '@/hooks/useIdentity'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
-import { LoadingRing } from '@/components/loading-ring'
+import { MargoLogoLoader } from '@/components/margo-logo-loader'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
@@ -182,7 +182,7 @@ export function MargoNav() {
                 whiteSpace: 'nowrap',
                 WebkitTapHighlightColor: 'transparent',
               }}>
-                {pending ? <LoadingRing size={14} strokeWidth={1.5} state="spinning" /> : null}
+                {pending ? <MargoLogoLoader size={14} inline /> : null}
                 {label}
                 {(active || acked) && !pending && (
                   <span
@@ -211,7 +211,7 @@ export function MargoNav() {
               opacity: isTabPending('compose') || isTabAcked('compose') ? 0.9 : isOnCompose ? 0.75 : 1,
               WebkitTapHighlightColor: 'transparent',
             }}>
-              {isTabPending('compose') ? <LoadingRing size={14} strokeWidth={1.5} state="spinning" color="var(--bg)" /> : null}
+              {isTabPending('compose') ? <MargoLogoLoader size={14} inline /> : null}
               Post
             </Link>
 
@@ -233,7 +233,7 @@ export function MargoNav() {
                   justifyContent: 'center',
                 }}
               >
-                <LoadingRing size={22} strokeWidth={1.5} state="spinning" />
+                <MargoLogoLoader size={22} inline />
               </span>
             ) : null}
 
@@ -263,7 +263,7 @@ export function MargoNav() {
                   justifyContent: 'center',
                 }}
               >
-                <LoadingRing size={22} strokeWidth={1.5} state="spinning" />
+                <MargoLogoLoader size={22} inline />
               </span>
             ) : null}
 

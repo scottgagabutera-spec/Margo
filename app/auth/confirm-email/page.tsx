@@ -30,7 +30,7 @@ import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
 import { setBrowserAccessToken } from '@/lib/supabase/client'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import { AuthBrandedLoading } from '@/components/auth-branded-loading'
-import { LoadingRing } from '@/components/loading-ring'
+import { MargoLogoLoader } from '@/components/margo-logo-loader'
 import '../../signin/auth-layout.css'
 
 const ui = UI_FONT
@@ -232,7 +232,7 @@ function ConfirmEmailSuspenseFallback() {
             background: 'var(--bg)',
           }}
         >
-          <LoadingRing size={40} strokeWidth={2} state="spinning" color="var(--gold)" />
+          <MargoLogoLoader size={40} />
         </div>
       </div>
     </div>

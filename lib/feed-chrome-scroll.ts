@@ -1,0 +1,22 @@
+export type FeedChromeMode = 'full' | 'tabs' | 'hidden'
+
+const SCROLL_DELTA_MIN = 6
+const HIDE_AFTER_TOP = 90
+const TOP_SNAP_PX = 12
+
+/** Mobile feed sector scroll → which top chrome slices stay visible. */
+export function resolveFeedChromeMode(
+  scrollTopPx: number,
+  deltaY: number,
+  prevMode: FeedChromeMode,
+): FeedChromeMode {
+  if (scrollTopPx < TOP_SNAP_PX) return 'full'
+  if (Math.abs(deltaY) <= SCROLL_DELTA_MIN) return prevMode
+  if (deltaY > 0 && scrollTopPx > HIDE_AFTER_TOP) return 'hidden'
+  if (deltaY < 0) {
+    if (prevMode === 'hidden') return 'tabs'
+    if (scrollTopPx > TOP_SNAP_PX) return 'tabs'
+    return 'full'
+  }
+  return prevMode
+}
