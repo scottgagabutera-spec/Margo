@@ -53,7 +53,7 @@ function dedupeLiveById<T extends { id: string }>(items: T[]): T[] {
 
 export function useNewItemsBuffer<T extends { id: string }>(
   liveItems: T[],
-  options?: { scrollThresholdPx?: number; settleEmpty?: boolean }
+  options?: { settleEmpty?: boolean }
 ): UseNewItemsBufferResult<T> {
   const settleEmpty = options?.settleEmpty === true
   const liveRef = useRef(liveItems)
