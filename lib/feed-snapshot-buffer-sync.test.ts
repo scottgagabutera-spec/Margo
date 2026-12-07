@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   shouldApplySnapshotFeedCatchUp,
   shouldSyncBufferAfterSnapshotBoot,
+  shouldTreatBrandNewAsCatalogCatchUp,
 } from './feed-snapshot-buffer-sync.ts'
 
 test('pending pill count comes from useNewItemsBuffer not snapshot module', () => {
@@ -71,5 +72,24 @@ test('shouldApplySnapshotFeedCatchUp merges full feed after trimmed snapshot see
       livePostIds: ['a', 'b', 'x'],
     }),
     false,
+  )
+})
+
+test('shouldTreatBrandNewAsCatalogCatchUp ignores snapshot expansion, keeps head arrivals pending', () => {
+  const displayed = [
+    { id: 'p1', timestamp: 100 },
+    { id: 'p2', timestamp: 90 },
+  ]
+  assert.equal(
+    shouldTreatBrandNewAsCatalogCatchUp(displayed, [{ id: 'old', timestamp: 50 }]),
+    true,
+  )
+  assert.equal(
+    shouldTreatBrandNewAsCatalogCatchUp(displayed, [{ id: 'new', timestamp: 110 }]),
+    false,
+  )
+  assert.equal(
+    shouldTreatBrandNewAsCatalogCatchUp(displayed, [{ id: 'mid', timestamp: 100 }]),
+    true,
   )
 })

@@ -31,3 +31,15 @@ export function shouldApplySnapshotFeedCatchUp(input: {
   const live = new Set(input.livePostIds)
   return input.snapshotPostIds.every((id) => live.has(id))
 }
+
+type CatchUpRow = { id: string; timestamp?: number }
+
+/** Head arrivals newer than the visible list become pending; older ids are catalog catch-up. */
+export function shouldTreatBrandNewAsCatalogCatchUp(
+  displayed: CatchUpRow[],
+  brandNew: CatchUpRow[],
+): boolean {
+  if (displayed.length === 0 || brandNew.length === 0) return false
+  const prevMax = Math.max(0, ...displayed.map((p) => p.timestamp ?? 0))
+  return brandNew.every((p) => (p.timestamp ?? 0) <= prevMax)
+}
