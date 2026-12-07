@@ -5,8 +5,14 @@ export function shouldShowFeedSkeleton(input: {
   postsLength: number
   seeded: boolean
   hasCachedFeedPosts: boolean
+  hasSnapshotPosts?: boolean
 }): boolean {
-  if (input.postsLength > 0 || input.seeded || input.hasCachedFeedPosts) return false
+  if (
+    input.postsLength > 0
+    || input.seeded
+    || input.hasCachedFeedPosts
+    || input.hasSnapshotPosts
+  ) return false
   return input.loading
 }
 

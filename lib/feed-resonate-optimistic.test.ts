@@ -5,6 +5,8 @@ import {
   resonateCountAfterDelta,
   resonateDeltaForToggle,
   resolveResonateAfterWrite,
+  RESONATE_SETTLE_MS,
+  shouldIgnoreResonateRealtime,
 } from './feed-resonate-optimistic.ts'
 
 describe('feed-resonate-optimistic', () => {
@@ -34,14 +36,59 @@ describe('feed-resonate-optimistic', () => {
       priorResonateCount: 4,
       serverResonateCount: 5,
       writeInflight: true,
+      optimisticTarget: 5,
     })
     assert.equal(out.resonateCount, 4)
     assert.equal(out.pendingServer, 5)
   })
 
-  it('resolveResonateAfterWrite prefers pending server count', () => {
-    assert.equal(resolveResonateAfterWrite(4, 5), 5)
-    assert.equal(resolveResonateAfterWrite(4, undefined), 4)
+  it('resolveResonateAfterWrite keeps optimistic when stale pending during settle', () => {
+    const wroteAt = 1_000_000
+    const now = wroteAt + 500
+    assert.equal(
+      resolveResonateAfterWrite({
+        optimistic: 2,
+        pendingServer: 1,
+        optimisticTarget: 2,
+        wroteAt,
+        now,
+      }),
+      2,
+    )
+    assert.equal(
+      resolveResonateAfterWrite({
+        optimistic: 2,
+        pendingServer: 2,
+        optimisticTarget: 2,
+        wroteAt,
+        now: wroteAt + RESONATE_SETTLE_MS + 1,
+      }),
+      2,
+    )
+  })
+
+  it('heart sequence: optimistic 1→2 never dips on stale pending', () => {
+    let ui = 1
+    ui = resonateCountAfterDelta(ui, resonateDeltaForToggle(false))
+    assert.equal(ui, 2)
+    const wroteAt = Date.now()
+    const pendingStale = 1
+    const afterWrite = resolveResonateAfterWrite({
+      optimistic: ui,
+      pendingServer: pendingStale,
+      optimisticTarget: 2,
+      wroteAt,
+    })
+    assert.equal(afterWrite, 2)
+    assert.equal(
+      shouldIgnoreResonateRealtime({
+        serverCount: 1,
+        optimisticTarget: 2,
+        writeInflight: true,
+        wroteAt,
+      }),
+      true,
+    )
   })
 
   it('rapid toggle sequence keeps final count via deltas', () => {

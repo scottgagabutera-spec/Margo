@@ -49,31 +49,20 @@ function feedTabBones() {
   )
 }
 
-/** Feed route / primary tab — tab bar + post cards (matches /feed layout). */
+/** @deprecated Prefer FeedPostSkeletonList in pane body — chrome is never skeletonized. */
 export function FeedPageSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div
       style={{
-        minHeight: '100vh',
-        background: 'var(--bg)',
-        position: 'relative',
-        overflowX: 'hidden',
+        maxWidth: 'var(--margo-feed-max-width, 720px)',
+        margin: '0 auto',
+        paddingTop: 12,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingBottom: 'var(--margo-page-padding-bottom)',
       }}
     >
-      <PulseStyle />
-      {feedTabBones()}
-      <div
-        style={{
-          maxWidth: 'var(--margo-feed-max-width, 720px)',
-          margin: '0 auto',
-          paddingTop: 12,
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingBottom: 'var(--margo-page-padding-bottom)',
-        }}
-      >
-        <FeedPostSkeletonList count={count} />
-      </div>
+      <FeedPostSkeletonList count={count} />
     </div>
   )
 }

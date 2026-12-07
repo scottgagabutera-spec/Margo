@@ -1,9 +1,10 @@
-import { FeedPageSkeleton } from '@/components/margo-skeletons'
+import { FeedPostSkeletonList } from '@/components/margo-skeletons'
 
+/** Body-only silhouette — real tab bar / header come from the primary shell. */
 export default function FeedLoading() {
   return (
-    <main style={{ minHeight: '100vh', background: 'var(--bg)', paddingTop: 'var(--nav-height, 72px)' }}>
-      <FeedPageSkeleton count={3} />
-    </main>
+    <div className="margo-feed-lyrics-body-loading" style={{ padding: '12px 16px 40px' }}>
+      <FeedPostSkeletonList count={3} />
+    </div>
   )
 }

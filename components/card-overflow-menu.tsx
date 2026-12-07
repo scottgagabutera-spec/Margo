@@ -1,9 +1,9 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { LibraryIcon, MoreIcon } from '@/components/icons'
-import { MargoMenuSheet } from '@/components/margo-menu-sheet'
-import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
+import { MargoInPlaceMenuOverlay, type MargoInPlaceMenuRow } from '@/components/margo-in-place-menu'
 import { UI_FONT } from '@/lib/fonts'
 
 export type CardOverflowItem = {
@@ -16,6 +16,8 @@ export type CardOverflowItem = {
   icon?: React.ReactNode
 }
 
+const HOST_SELECTORS = '.margo-post-card, .margo-profile-lyric-row, .margo-in-place-menu-host, .margo-resonance-card, .margo-song-tile, .margo-library-row'
+
 export function CardOverflowMenu({
   items,
   ariaLabel = 'More actions',
@@ -23,9 +25,8 @@ export function CardOverflowMenu({
   label,
   compact = false,
   corner = false,
-  popoverAnchorStart = false,
-  popoverLbOwner = false,
-  menuZIndex = 280,
+  open: openProp,
+  onOpenChange,
 }: {
   items: CardOverflowItem[]
   ariaLabel?: string
@@ -34,16 +35,34 @@ export function CardOverflowMenu({
   label?: string
   compact?: boolean
   corner?: boolean
-  popoverAnchorStart?: boolean
-  /** @deprecated unused — unified compact popover tokens in globals.css */
-  popoverLbOwner?: boolean
-  menuZIndex?: number
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const [openUncontrolled, setOpenUncontrolled] = useState(false)
+  const open = openProp ?? openUncontrolled
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next)
+    else setOpenUncontrolled(next)
+  }
+  const [hostEl, setHostEl] = useState<HTMLElement | null>(null)
   void compact
   void corner
-  void popoverLbOwner
+
+  useEffect(() => {
+    if (!open) {
+      setHostEl(null)
+      return
+    }
+    const host = triggerRef.current?.closest(HOST_SELECTORS)
+    if (host instanceof HTMLElement) {
+      host.classList.add('margo-in-place-menu-host--active')
+      setHostEl(host)
+    }
+    return () => {
+      if (host instanceof HTMLElement) host.classList.remove('margo-in-place-menu-host--active')
+    }
+  }, [open])
 
   if (items.length === 0) return null
 
@@ -51,7 +70,7 @@ export function CardOverflowMenu({
   const isPill = !!label
   const touchSize = corner ? 'var(--margo-touch-min)' : 'var(--margo-btn-touch)'
 
-  const rows: MargoMenuSheetRow[] = items.map((item) => ({
+  const rows: MargoInPlaceMenuRow[] = items.map((item) => ({
     id: item.id,
     label: item.label,
     disabled: item.disabled,
@@ -61,63 +80,67 @@ export function CardOverflowMenu({
     onSelect: item.onSelect,
   }))
 
+  const overlay = open && hostEl
+    ? createPortal(
+        <MargoInPlaceMenuOverlay
+          rows={rows}
+          open={open}
+          onOpenChange={setOpen}
+          ariaLabel={ariaLabel}
+        />,
+        hostEl,
+      )
+    : null
+
   return (
-    <div
-      style={{ position: 'relative', flexShrink: 0 }}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation() }}
-    >
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        onClick={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          setOpen(true)
-        }}
-        className={
-          isPill
-            ? undefined
-            : corner
-              ? 'margo-card-corner-menu__btn'
-              : 'margo-btn margo-btn--icon'
-        }
-        style={{
-          width: isPill ? 'auto' : touchSize,
-          height: touchSize,
-          minWidth: isPill ? undefined : touchSize,
-          minHeight: touchSize,
-          padding: isPill ? '0 14px' : corner ? undefined : 0,
-          borderRadius: isPill ? '50px' : '50%',
-          border: '1px solid var(--border-hi)',
-          background: 'var(--margo-bar)',
-          color: 'var(--text-secondary)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: isPill ? '5px' : 0,
-          boxSizing: 'border-box',
-          fontFamily: UI_FONT,
-          fontSize: isPill ? '0.75rem' : undefined,
-          fontWeight: isPill ? 500 : undefined,
-        }}
+    <>
+      <div
+        style={{ position: 'relative', flexShrink: 0, zIndex: open ? 13 : undefined }}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation() }}
       >
-        <TriggerIcon size={16} color="var(--text-secondary)" />
-        {label ? <span>{label}</span> : null}
-      </button>
-      <MargoMenuSheet
-        variant="menu"
-        presentation="popover"
-        open={open}
-        onOpenChange={setOpen}
-        rows={rows}
-        anchorRef={triggerRef}
-        returnFocusRef={triggerRef}
-        zIndex={menuZIndex}
-        popoverAnchorStart={popoverAnchorStart}
-      />
-    </div>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={ariaLabel}
+          aria-expanded={open}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setOpen(!open)
+          }}
+          className={
+            isPill
+              ? undefined
+              : corner
+                ? 'margo-card-corner-menu__btn'
+                : 'margo-btn margo-btn--icon'
+          }
+          style={{
+            width: isPill ? 'auto' : touchSize,
+            height: touchSize,
+            minWidth: isPill ? undefined : touchSize,
+            minHeight: touchSize,
+            padding: isPill ? '0 14px' : corner ? undefined : 0,
+            borderRadius: isPill ? '50px' : '50%',
+            border: '1px solid var(--border-hi)',
+            background: open ? 'var(--gold-faint)' : 'var(--margo-bar)',
+            color: open ? 'var(--gold)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: isPill ? '5px' : 0,
+            boxSizing: 'border-box',
+            fontFamily: UI_FONT,
+            fontSize: isPill ? '0.75rem' : undefined,
+            fontWeight: isPill ? 500 : undefined,
+          }}
+        >
+          <TriggerIcon size={16} color="currentColor" />
+          {label ? <span>{label}</span> : null}
+        </button>
+      </div>
+      {overlay}
+    </>
   )
 }

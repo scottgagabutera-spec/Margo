@@ -2,26 +2,36 @@
 
 import { useEffect, useState } from 'react'
 
-const DEFAULT_DELAY_MS = 200
+export const DEFAULT_SKELETON_DELAY_MS = 300
 
 /**
- * Returns true only after `active` stays true for `delayMs` (avoids flash on fast loads).
+ * Skeleton shows only after `active` for delayMs; once visible, stays until `active` clears.
+ * Caller must set active false when content is already on screen (never overlay content).
  */
-export function useDeferredSkeleton(active: boolean, delayMs: number = DEFAULT_DELAY_MS): boolean {
-  const [show, setShow] = useState(false)
+export function useDeferredSkeleton(
+  active: boolean,
+  delayMs: number = DEFAULT_SKELETON_DELAY_MS,
+): boolean {
+  const [pastDelay, setPastDelay] = useState(false)
+  const [latched, setLatched] = useState(false)
 
   useEffect(() => {
     if (!active) {
-      setShow(false)
+      setPastDelay(false)
+      setLatched(false)
       return
     }
     if (delayMs <= 0) {
-      setShow(true)
+      setPastDelay(true)
       return
     }
-    const t = window.setTimeout(() => setShow(true), delayMs)
+    const t = window.setTimeout(() => setPastDelay(true), delayMs)
     return () => window.clearTimeout(t)
   }, [active, delayMs])
 
-  return show
+  useEffect(() => {
+    if (pastDelay && active) setLatched(true)
+  }, [pastDelay, active])
+
+  return latched
 }

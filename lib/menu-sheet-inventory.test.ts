@@ -7,7 +7,7 @@ test('lyric owner menu uses anchored popover not MargoActionSheet', () => {
   assert.match(lyric, /CardOverflowMenu/)
   assert.doesNotMatch(lyric, /MargoActionSheet/)
   const overflow = fs.readFileSync('components/card-overflow-menu.tsx', 'utf8')
-  assert.match(overflow, /presentation="popover"/)
+  assert.match(overflow, /MargoInPlaceMenuOverlay/)
 })
 
 test('remaining MargoActionSheet call sites are sheet category only', () => {

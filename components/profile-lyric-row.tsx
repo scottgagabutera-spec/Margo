@@ -66,7 +66,7 @@ export function ProfileLyricRow({ post, showOwnerMenu, onPrivacyChange, onDelete
   ]
 
   return (
-    <div className="margo-profile-lyric-row" data-testid="profile-lyric-row">
+    <div className="margo-profile-lyric-row margo-in-place-menu-host" style={{ position: 'relative' }} data-testid="profile-lyric-row">
       <button
         type="button"
         className="margo-profile-lyric-row__main"
@@ -104,12 +104,7 @@ export function ProfileLyricRow({ post, showOwnerMenu, onPrivacyChange, onDelete
       {showOwnerMenu ? (
         <>
           <div className="margo-profile-lyric-row__menu">
-            <CardOverflowMenu
-              items={menuItems}
-              ariaLabel="Lyric options"
-              menuZIndex={280}
-              popoverAnchorStart
-            />
+            <CardOverflowMenu items={menuItems} ariaLabel="Lyric options" />
           </div>
           <DeleteMomentDialog
             open={deleteOpen}

@@ -109,13 +109,7 @@ export function PostReportMenu({
 
   return (
     <PostReportMenuShell className={className}>
-      <CardOverflowMenu
-        items={items}
-        ariaLabel="More actions"
-        corner
-        popoverAnchorStart={ownerMenuAnchor === 'lyric-back-thread'}
-        menuZIndex={280}
-      />
+      <CardOverflowMenu items={items} ariaLabel="More actions" corner />
       <ReportDialog
         open={reportOpen}
         onOpenChange={setReportOpen}

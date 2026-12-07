@@ -9,8 +9,12 @@ import {
 
 test('shouldShowFeedSkeleton — cold load only', () => {
   assert.equal(
-    shouldShowFeedSkeleton({ loading: true, postsLength: 0, seeded: false, hasCachedFeedPosts: false }),
+    shouldShowFeedSkeleton({ loading: true, postsLength: 0, seeded: false, hasCachedFeedPosts: false, hasSnapshotPosts: false }),
     true,
+  )
+  assert.equal(
+    shouldShowFeedSkeleton({ loading: true, postsLength: 0, seeded: false, hasCachedFeedPosts: false, hasSnapshotPosts: true }),
+    false,
   )
   assert.equal(
     shouldShowFeedSkeleton({ loading: true, postsLength: 3, seeded: true, hasCachedFeedPosts: false }),

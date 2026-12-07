@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -12,17 +12,22 @@ import {
 import { loadWelcomeOnboardingContext } from '@/lib/resolve-post-auth-destination'
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
 import { createClient } from '@/lib/supabase/client'
-import { FeedPageSkeleton } from '@/components/margo-skeletons'
-import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
 
 const supabase = createClient()
+
+const FeedWelcomeGateCtx = createContext(false)
+
+/** True while /feed is blocked on welcome onboarding check (body may show skeleton; chrome stays). */
+export function useFeedWelcomeGatePending(): boolean {
+  return useContext(FeedWelcomeGateCtx)
+}
 
 function feedPath(pathname: string | null): boolean {
   return (pathname || '').split('?')[0] === '/feed'
 }
 
 /**
- * Hold /feed paint until welcome requirement is ruled out (prevents flash before redirect).
+ * Hold /feed welcome redirect decision without replacing global chrome with a route skeleton.
  */
 export function PostAuthMountGate({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -84,12 +89,11 @@ export function PostAuthMountGate({ children }: { children: ReactNode }) {
     }
   }, [authLoading, identityLoading, user, identity, pathname, router, onFeed])
 
-  const gateSkeleton = onFeed && user && !feedReady && !authLoading && !identityLoading
-  const showGateSkeleton = useDeferredSkeleton(!!gateSkeleton)
+  const welcomePending = onFeed && user && !feedReady && !authLoading && !identityLoading
 
-  if (showGateSkeleton) {
-    return <FeedPageSkeleton />
-  }
-
-  return <>{children}</>
+  return (
+    <FeedWelcomeGateCtx.Provider value={!!welcomePending}>
+      {children}
+    </FeedWelcomeGateCtx.Provider>
+  )
 }

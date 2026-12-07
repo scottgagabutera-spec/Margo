@@ -2925,14 +2925,24 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   animation: margo-menu-popover-in 160ms var(--ease-out);
   pointer-events: auto;
 }
-.margo-menu-sheet-root--popover-lb-owner .margo-menu-sheet__panel {
-  min-width: 168px;
-  max-width: 200px;
+.margo-in-place-menu-host--active {
+  z-index: 2;
+  outline: 1px solid var(--gold-border);
+  outline-offset: 0;
 }
-.margo-menu-sheet-root--popover-lb-owner .margo-menu-sheet__row {
-  min-height: 40px;
-  font-weight: 600;
-  font-size: 0.9375rem;
+.margo-feed-lyrics-body-loading,
+.margo-feed-post-list {
+  animation: margo-feed-content-in 220ms var(--ease-out);
+}
+@keyframes margo-feed-content-in {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .margo-feed-lyrics-body-loading,
+  .margo-feed-post-list {
+    animation: none;
+  }
 }
 .margo-menu-sheet-root--popover-compact .margo-menu-sheet__panel {
   min-width: 0;

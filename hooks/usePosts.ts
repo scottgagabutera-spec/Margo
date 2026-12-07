@@ -15,6 +15,11 @@ import {
 import type { PostLine } from '@/lib/post-lines'
 import type { AtmosphereId } from '@/lib/atmosphere'
 import { FEED_REALTIME_REFETCH_DEBOUNCE_MS } from '@/lib/feed-realtime-refetch'
+import {
+  clearFeedLyricsSnapshot,
+  loadFeedLyricsSnapshot,
+  mergeFeedPostsPreservingViewport,
+} from '@/lib/feed-lyrics-snapshot'
 
 const supabase = createClient()
 
@@ -71,16 +76,20 @@ export function usePosts(options: UsePostsOptions = {}) {
   const viewerId =
     !authLoading && authUser && !authUser.is_anonymous ? authUser.id : null
   const cached = peekFeedPostsCache()
-  const [posts, setPosts] = useState<Post[]>(cached?.data ?? [])
-  const [loading, setLoading] = useState(!cached)
+  const snapshotBoot = typeof window !== 'undefined' ? loadFeedLyricsSnapshot() : null
+  const [posts, setPosts] = useState<Post[]>(() => {
+    if (snapshotBoot?.posts?.length) return snapshotBoot.posts as Post[]
+    return cached?.data ?? []
+  })
+  const [loading, setLoading] = useState(!cached && !(snapshotBoot?.posts?.length))
   const lastLoadedAtRef = useRef(cached?.loadedAt ?? 0)
   const prevAuthLoadingRef = useRef<boolean | null>(null)
 
   const load = useCallback(async (force = false): Promise<Post[]> => {
     const mapped = await warmFeedPosts({ force })
-    setPosts(prev => {
+    setPosts((prev) => {
       if (mapped.length === 0 && prev.length > 0) return prev
-      return mapped
+      return mergeFeedPostsPreservingViewport(prev, mapped)
     })
     setLoading(false)
     lastLoadedAtRef.current = Date.now()
@@ -165,9 +174,14 @@ export function usePosts(options: UsePostsOptions = {}) {
 
   const lastVisibleRef = useRef<Post[]>([])
 
+  useEffect(() => {
+    if (!viewerId) clearFeedLyricsSnapshot()
+  }, [viewerId])
+
   const visiblePosts = useMemo(() => {
     if (!visibilityReady) {
       if (lastVisibleRef.current.length > 0) return lastVisibleRef.current
+      if (posts.length > 0) return posts
       return []
     }
     const next = posts.filter(p => !p.authorUid || visibleAuthorIds.has(p.authorUid))
