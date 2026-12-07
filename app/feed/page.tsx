@@ -480,8 +480,8 @@ function FeedPageInner() {
   )
   useEffect(() => {
     if (!feedLive || isMobileViewport !== true) return
-    document.documentElement.setAttribute('data-margo-feed-tab-search', '1')
-    return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
+    document.documentElement.setAttribute('data-margo-chrome-search-in-pill', 'feed')
+    return () => document.documentElement.removeAttribute('data-margo-chrome-search-in-pill')
   }, [feedLive, isMobileViewport])
   useEffect(() => {
     if (!feedLive) return

@@ -364,6 +364,10 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+  html[data-margo-mobile-chrome-surface] .margo-nav-bar {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
 }
 
 .margo-nav-overlay {
@@ -2041,12 +2045,21 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   .margo-feed-content-tab-bar {
     background: color-mix(in srgb, var(--bg) 88%, transparent);
   }
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-content-tab-bar {
+    background: transparent;
+    border-bottom: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .margo-feed-content-tab-bar {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--bg);
+  }
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-content-tab-bar {
+    background: var(--margo-mobile-pill-fill);
   }
 }
 .margo-feed-content-tab-bar__scroll {
@@ -2086,7 +2099,7 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   }
 }
 @media (max-width: 639px) {
-  html[data-margo-feed-tab-search='1'] [data-margo-nav-search] {
+  html[data-margo-chrome-search-in-pill] [data-margo-nav-search] {
     display: none !important;
   }
 }
@@ -3202,14 +3215,21 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     --margo-mobile-chrome-gap: 2px;
     --margo-mobile-chrome-below-gap: 12px;
     --margo-mobile-chrome-hide-y: 90px;
+    --margo-mobile-pill-border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+    --margo-mobile-pill-fill: color-mix(in srgb, var(--surface) 85%, transparent);
     --margo-mobile-chrome-pad: calc(
       env(safe-area-inset-top, 0px) + var(--margo-mobile-logo-bar-h) + var(--margo-mobile-chrome-gap) +
         var(--margo-mobile-secondary-h) + var(--margo-mobile-chrome-below-gap)
     );
   }
+  html[data-margo-mobile-chrome-surface='discover-vm-chips'] {
+    --margo-mobile-chrome-pad: calc(
+      env(safe-area-inset-top, 0px) + var(--margo-mobile-secondary-h) + var(--margo-mobile-chrome-below-gap)
+    );
+  }
   html[data-margo-mobile-chrome-surface='discover-vm-plain'] {
     --margo-mobile-chrome-pad: calc(
-      env(safe-area-inset-top, 0px) + var(--margo-mobile-logo-bar-h) + var(--margo-mobile-chrome-below-gap)
+      env(safe-area-inset-top, 0px) + var(--margo-mobile-chrome-below-gap)
     );
   }
   html[data-margo-mobile-chrome-surface='primary-plain'] {
@@ -3224,21 +3244,65 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     align-items: center;
     position: fixed;
   }
-  html[data-margo-mobile-chrome-surface] .margo-mobile-logo-bar::before {
+  html[data-margo-mobile-chrome-surface] .margo-mobile-logo-bar::before,
+  html[data-margo-mobile-chrome-surface] .margo-mobile-float-chrome::before {
     content: '';
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: calc(var(--margo-mobile-logo-bar-h) + env(safe-area-inset-top, 0px) + 28px);
-    background: linear-gradient(
-      180deg,
-      var(--bg) 0%,
-      color-mix(in srgb, var(--bg) 78%, transparent) 62%,
-      transparent 100%
-    );
+    height: calc(env(safe-area-inset-top, 0px) + 28px);
+    background: linear-gradient(180deg, var(--bg) 0%, transparent 100%);
     pointer-events: none;
     z-index: -1;
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-float-chrome {
+    height: calc(var(--margo-mobile-logo-bar-h) + env(safe-area-inset-top, 0px));
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    position: fixed;
+    padding-bottom: 0;
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-float-chrome__row {
+    position: relative;
+    width: 100%;
+    height: var(--margo-mobile-logo-bar-h);
+    min-height: var(--margo-mobile-logo-bar-h);
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-chrome-orb {
+    width: var(--margo-mobile-logo-bar-h);
+    height: var(--margo-mobile-logo-bar-h);
+    border-radius: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--margo-mobile-pill-fill);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+    box-sizing: border-box;
+    pointer-events: auto;
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-float-chrome__back {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-float-chrome__search {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  html[data-margo-mobile-chrome-surface] .margo-mobile-chrome-orb > a {
+    min-width: 100% !important;
+    min-height: 100% !important;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 22px;
+    background: transparent !important;
+    border: none !important;
   }
   html[data-margo-mobile-chrome-surface] .margo-mobile-logo-bar > div {
     align-items: center;
@@ -3267,16 +3331,16 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: var(--margo-mobile-secondary-h);
     min-height: var(--margo-mobile-secondary-h);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
-    background: color-mix(
-      in srgb,
-      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
-      transparent
-    );
+    border: var(--margo-mobile-pill-border);
+    background: var(--margo-mobile-pill-fill);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: none;
     border-bottom: none;
+  }
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-content-tab-bar.margo-mobile-chrome-secondary {
+    background: var(--margo-mobile-pill-fill);
+    border: var(--margo-mobile-pill-border);
   }
   html[data-margo-mobile-chrome-surface] .margo-feed-content-tab-bar__scroll {
     gap: clamp(16px, 4vw, 24px);
@@ -3348,35 +3412,54 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: var(--margo-mobile-secondary-h);
     min-height: var(--margo-mobile-secondary-h);
     margin: 0;
-    padding: 0 10px;
+    padding: 0;
     box-sizing: border-box;
-    align-items: center;
+    align-items: stretch;
     z-index: var(--margo-z-feed-tabs, 42);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
-    background: color-mix(
-      in srgb,
-      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
-      transparent
-    );
+    border: var(--margo-mobile-pill-border);
+    background: var(--margo-mobile-pill-fill);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
+    overflow: hidden;
+  }
+  html[data-margo-mobile-chrome-surface='discover-chips'] .margo-discover-vibe-row__scroll {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    align-items: center;
+    padding: 0 10px;
     mask-image: linear-gradient(
       90deg,
       transparent 0,
       #000 12px,
-      #000 calc(100% - 12px),
+      #000 calc(100% - 14px),
       transparent 100%
     );
+  }
+  html[data-margo-mobile-chrome-surface='discover-chips'] .margo-discover-vibe-row__search {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-left: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    box-sizing: border-box;
+  }
+  html[data-margo-mobile-chrome-surface='discover-chips'] .margo-discover-vibe-row__search a {
+    width: 44px;
+    height: 44px;
   }
   html[data-margo-mobile-chrome-surface='discover-vm-chips'] .discover-vm-page[data-discover-vm-vibes='1'] .discover-vm-inner {
     padding-top: var(--margo-mobile-chrome-pad) !important;
   }
   html[data-margo-mobile-chrome-surface='discover-vm-chips'] .discover-vm-page[data-discover-vm-vibes='1'] .margo-discover-vibe-row {
     position: fixed;
-    top: calc(
-      env(safe-area-inset-top, 0px) + var(--margo-mobile-logo-bar-h) + var(--margo-mobile-chrome-gap)
-    );
+    top: env(safe-area-inset-top, 0px);
     left: 12px;
     right: 12px;
     width: auto;
@@ -3388,12 +3471,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     align-items: center;
     z-index: var(--margo-z-feed-tabs, 42);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
-    background: color-mix(
-      in srgb,
-      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
-      transparent
-    );
+    border: var(--margo-mobile-pill-border);
+    background: var(--margo-mobile-pill-fill);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     mask-image: linear-gradient(
