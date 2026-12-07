@@ -206,7 +206,8 @@
   z-index: 1;
 }
 
-html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim {
+html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim,
+html[data-margo-auth-handoff='1'] .margo-auth-sheet-page {
   opacity: 0;
   transition: opacity 420ms ease;
   pointer-events: none;
@@ -228,7 +229,8 @@ html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim {
     background: rgba(232, 197, 71, 0.12);
     transform: none;
   }
-  html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim {
+  html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim,
+  html[data-margo-auth-handoff='1'] .margo-auth-sheet-page {
     transition: none;
     opacity: 0.72;
   }

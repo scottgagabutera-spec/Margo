@@ -30,7 +30,7 @@ import { completeAuthNavigation } from '@/lib/auth-complete-navigation'
 import { setBrowserAccessToken } from '@/lib/supabase/client'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import { AuthBrandedLoading } from '@/components/auth-branded-loading'
-import { LoadingRing } from '@/components/loading-ring'
+import { AppLayoutLoadingSkeleton } from '@/components/margo-skeletons'
 import '../../signin/auth-layout.css'
 
 const ui = UI_FONT
@@ -222,17 +222,8 @@ function ConfirmEmailSuspenseFallback() {
   return (
     <div className="margo-auth-sheet-page">
       <div className="margo-auth-sheet-page__scrim">
-        <div
-          className="margo-auth-sheet-card"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '220px',
-            background: 'var(--bg)',
-          }}
-        >
-          <LoadingRing size={40} strokeWidth={2} state="spinning" color="var(--gold)" />
+        <div className="margo-auth-sheet-card" style={{ background: 'var(--bg)', overflow: 'hidden' }}>
+          <AppLayoutLoadingSkeleton surface="auth" label="Loading" compact />
         </div>
       </div>
     </div>

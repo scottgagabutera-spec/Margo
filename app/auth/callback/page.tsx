@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { LoadingRing } from '@/components/loading-ring'
+import { AppLayoutLoadingSkeleton } from '@/components/margo-skeletons'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useIdentity } from '@/hooks/useIdentity'
 import { completeAuthAfterProfileReady } from '@/lib/auth-welcome-redirect'
@@ -93,11 +93,7 @@ function OAuthCallbackInner() {
       padding: '24px',
       boxSizing: 'border-box',
     }}>
-      {error ? null : (
-        <div role="status" aria-label="Loading">
-          <LoadingRing size={36} strokeWidth={2} state="spinning" />
-        </div>
-      )}
+      {error ? null : <AppLayoutLoadingSkeleton surface="feed" label="Signing you in" />}
       {error ? (
         <div style={{ textAlign: 'center', maxWidth: '320px' }}>
           <p role="alert" style={{

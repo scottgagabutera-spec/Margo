@@ -18,6 +18,29 @@ function sectorVerticalScroll(el: HTMLElement, tab: FeedContentTab): number {
   return el.scrollTop
 }
 
+/** Scroll element for feed top-chrome hide (pane only; Shorts pager is excluded). */
+export function feedTopChromeScrollListenerTarget(tab: FeedContentTab): HTMLElement | null {
+  if (tab === 'shorts') return null
+  return readFeedSubTabScroller(tab)
+}
+
+export function readFeedSectorScrollTop(tab: FeedContentTab): number {
+  const pane = readFeedSubTabScroller(tab)
+  if (!pane) return 0
+  return sectorVerticalScroll(pane, tab)
+}
+
+/** Pane or Shorts pager — for scroll persistence / restore only. */
+export function resolveFeedSectorScrollSurface(tab: FeedContentTab): HTMLElement | null {
+  const pane = readFeedSubTabScroller(tab)
+  if (!pane) return null
+  if (tab === 'shorts') {
+    const pager = pane.querySelector('.margo-feed-shorts-pager')
+    return pager instanceof HTMLElement ? pager : pane
+  }
+  return pane
+}
+
 export function readFeedSubTabScrollY(tab: FeedContentTab): number {
   const live = readFeedSubTabScroller(tab)
   if (live) return sectorVerticalScroll(live, tab)
