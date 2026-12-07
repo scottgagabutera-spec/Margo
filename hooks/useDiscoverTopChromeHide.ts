@@ -15,6 +15,25 @@ function applyDiscoverChromeMode(mode: FeedChromeMode | 'full') {
   document.documentElement.setAttribute(CHROME_ATTR, mode)
 }
 
+type DiscoverScrollTarget =
+  | { kind: 'pane'; el: HTMLElement }
+  | { kind: 'window' }
+
+function resolveDiscoverScrollTarget(): DiscoverScrollTarget | null {
+  if (typeof document === 'undefined') return null
+  if (document.querySelector('.discover-vm-page')) return { kind: 'window' }
+  const pane = getPrimaryTabPaneEl('discover')
+  if (pane) return { kind: 'pane', el: pane }
+  return { kind: 'window' }
+}
+
+function readDiscoverScrollY(target: DiscoverScrollTarget): number {
+  if (target.kind === 'window') {
+    return window.scrollY || document.documentElement.scrollTop || 0
+  }
+  return target.el.scrollTop
+}
+
 export function useDiscoverTopChromeHide(enabled: boolean) {
   const lastY = useRef(0)
   const modeRef = useRef<FeedChromeMode | 'full'>('full')
@@ -25,12 +44,12 @@ export function useDiscoverTopChromeHide(enabled: boolean) {
       return
     }
 
-    let scroller: HTMLElement | null = null
+    let target: DiscoverScrollTarget | null = null
     let raf = 0
 
     const onScroll = () => {
-      if (!scroller) return
-      const y = scroller.scrollTop
+      if (!target) return
+      const y = readDiscoverScrollY(target)
       const d = y - lastY.current
       const prev = modeRef.current === 'full' ? 'full' : modeRef.current
       const next = resolveFeedChromeMode(y, d, prev)
@@ -41,21 +60,34 @@ export function useDiscoverTopChromeHide(enabled: boolean) {
       lastY.current = y
     }
 
+    const cleanupListeners = () => {
+      if (!target) return
+      if (target.kind === 'window') {
+        window.removeEventListener('scroll', onScroll)
+      } else {
+        target.el.removeEventListener('scroll', onScroll)
+      }
+    }
+
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf)
-      if (scroller) scroller.removeEventListener('scroll', onScroll)
-      scroller = null
+      cleanupListeners()
+      target = null
       modeRef.current = 'full'
       applyDiscoverChromeMode('full')
     }
 
     const attach = () => {
-      scroller = getPrimaryTabPaneEl('discover')
-      if (!scroller) return false
-      lastY.current = scroller.scrollTop
+      target = resolveDiscoverScrollTarget()
+      if (!target) return false
+      lastY.current = readDiscoverScrollY(target)
       modeRef.current = 'full'
       applyDiscoverChromeMode('full')
-      scroller.addEventListener('scroll', onScroll, { passive: true })
+      if (target.kind === 'window') {
+        window.addEventListener('scroll', onScroll, { passive: true })
+      } else {
+        target.el.addEventListener('scroll', onScroll, { passive: true })
+      }
       return true
     }
 

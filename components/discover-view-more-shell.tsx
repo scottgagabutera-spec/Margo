@@ -3,6 +3,8 @@
 import type { ReactNode } from 'react'
 import { UI_FONT } from '@/lib/fonts'
 import type { DiscoverVmGridKind } from '@/lib/discover-view-more-layout'
+import { useDiscoverTopChromeHide } from '@/hooks/useDiscoverTopChromeHide'
+import { useMargoMobileViewport } from '@/components/stories/stories-dock'
 
 export function DiscoverViewMoreShell({
   title,
@@ -17,10 +19,16 @@ export function DiscoverViewMoreShell({
   titleRowEnd?: ReactNode
   children: ReactNode
 }) {
+  const isMobileViewport = useMargoMobileViewport()
+  useDiscoverTopChromeHide(isMobileViewport === true)
+
+  const hasVibes = Boolean(vibeFilters)
+
   return (
     <div
       className="discover-vm-page"
       data-discover-vm-grid={gridKind}
+      data-discover-vm-vibes={hasVibes ? '1' : '0'}
       style={{ minHeight: '100vh', background: 'var(--bg)', overflowX: 'hidden', maxWidth: '100vw' }}
     >
       <style>{`
@@ -50,7 +58,6 @@ export function DiscoverViewMoreShell({
           margin: 0 auto;
           padding-left: var(--discover-vm-pad-x);
           padding-right: var(--discover-vm-pad-x);
-          padding-top: calc(var(--nav-height, 72px) + var(--discover-vm-header-gap));
           padding-bottom: calc(var(--margo-page-padding-bottom, 96px) + 16px);
           box-sizing: border-box;
         }
@@ -79,14 +86,6 @@ export function DiscoverViewMoreShell({
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-        }
-        .discover-vm-sticky {
-          position: sticky;
-          top: var(--nav-height, 72px);
-          z-index: 25;
-          background: var(--bg);
-          padding-bottom: 12px;
-          margin-bottom: 4px;
         }
         .discover-vm-grid {
           display: grid;
@@ -179,7 +178,7 @@ export function DiscoverViewMoreShell({
           {titleRowEnd ? <div style={{ flexShrink: 0 }}>{titleRowEnd}</div> : null}
         </div>
         {vibeFilters ? (
-          <div className="discover-vm-sticky" data-discover-vm-sticky>
+          <div className="discover-vm-vibe-anchor" data-discover-vm-vibe-anchor>
             {vibeFilters}
           </div>
         ) : null}
