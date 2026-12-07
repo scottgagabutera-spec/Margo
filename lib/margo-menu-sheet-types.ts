@@ -47,6 +47,10 @@ export type MargoMenuSheetMenuProps = {
   anchorRef?: React.RefObject<HTMLElement | null>
   /** Studio ⋯ — narrow menu aligned to trigger left edge. */
   popoverCompact?: boolean
+  /** Popover below trigger, left edge aligned (Lyric Back owner row). */
+  popoverAnchorStart?: boolean
+  /** Extra root class for scoped menu styling. */
+  popoverRootClass?: string
 }
 
 export type MargoMenuSheetProps = MargoMenuSheetMenuProps | MargoMenuSheetConfirmProps

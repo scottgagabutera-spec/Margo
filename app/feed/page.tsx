@@ -79,6 +79,11 @@ import { feedShortsStripTilesFromClips } from '@/lib/feed-shorts-strip-tiles'
 import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { FeedOceanFooter } from '@/components/feed-ocean-footer'
 import { feedRankIds, feedSortScore } from '@/lib/feed-rank'
+import {
+  mergeResonateRealtimeUpdate,
+  resonateCountAfterDelta,
+  resonateDeltaForToggle,
+} from '@/lib/feed-resonate-optimistic'
 import { StoryRing } from '@/components/stories/story-ring'
 import { StoriesPortalDock } from '@/components/stories/stories-portal-dock'
 import { useMargoMobileViewport } from '@/components/stories/stories-dock'
@@ -223,7 +228,6 @@ function FeedPageInner() {
     } catch { return new Set() }
   })
   useEffect(() => { resonatedRef.current = resonated }, [resonated])
-  const [resonateCounts, setResonateCounts] = useState<Record<string, number>>({})
   const {
     replayed,
     repost,
@@ -240,6 +244,9 @@ function FeedPageInner() {
   const postStatsLoadedAtRef = useRef(0)
   const resonatesLoadedAtRef = useRef(0)
   const resonateWriteInflightRef = useRef(new Set<string>())
+  const resonatePendingServerRef = useRef<Record<string, number>>({})
+  const resonateDesiredRef = useRef(new Map<string, boolean>())
+  const resonateProcessingRef = useRef(new Set<string>())
   const highlightHandledRef = useRef<string | null>(null)
   const [sharedLabel, setSharedLabel] = useState(false)
   const [highlightPostId, setHighlightPostId] = useState<string | null>(null)
@@ -311,12 +318,18 @@ function FeedPageInner() {
           if (!postId) return
           setPostStats((prev) => {
             const prior = prev[postId]
-            const skipResonate = resonateWriteInflightRef.current.has(postId)
+            const inflight = resonateWriteInflightRef.current.has(postId)
+            const merged = mergeResonateRealtimeUpdate({
+              priorResonateCount: prior?.resonateCount,
+              serverResonateCount: row?.resonate_count,
+              writeInflight: inflight,
+            })
+            if (merged.pendingServer != null) {
+              resonatePendingServerRef.current[postId] = merged.pendingServer
+            }
             const nextStats = {
               views: row?.views ?? prior?.views,
-              resonateCount: skipResonate
-                ? prior?.resonateCount
-                : (row?.resonate_count ?? prior?.resonateCount),
+              resonateCount: merged.resonateCount,
               echoCount: row?.echo_count ?? prior?.echoCount,
               replayCount: row?.replay_count ?? prior?.replayCount,
             }
@@ -744,48 +757,123 @@ function FeedPageInner() {
     }
   }, [user?.id])
 
-  const toggleResonate = useCallback(async (postId: string) => {
+  const applyPendingServerResonate = useCallback((postId: string) => {
+    const pending = resonatePendingServerRef.current[postId]
+    if (pending === undefined) return
+    delete resonatePendingServerRef.current[postId]
+    setPostStats((prev) => ({
+      ...prev,
+      [postId]: {
+        ...prev[postId],
+        resonateCount: pending,
+      },
+    }))
+  }, [])
+
+  const ensureResonateSynced = useCallback(async (postId: string) => {
+    if (!user?.id) return
+    if (resonateProcessingRef.current.has(postId)) return
+    resonateProcessingRef.current.add(postId)
+    const myId = user.id
+    try {
+      for (;;) {
+        const desired = resonateDesiredRef.current.get(postId)
+        if (desired === undefined) break
+        const has = resonatedRef.current.has(postId)
+        if (has === desired) {
+          resonateDesiredRef.current.delete(postId)
+          break
+        }
+        resonateWriteInflightRef.current.add(postId)
+        try {
+          if (desired) {
+            const { error } = await supabase.from('post_resonates').insert({ post_id: postId, actor_id: myId })
+            if (error) throw error
+            const post = postsRef.current.find((p) => p.id === postId)
+            if (post) void notifyResonate(post)
+            trackEvent('resonate', {
+              target_type: 'post',
+              post_id: postId,
+              source: 'feed_lyrics',
+            })
+          } else {
+            const { error } = await supabase
+              .from('post_resonates')
+              .delete()
+              .eq('post_id', postId)
+              .eq('actor_id', myId)
+            if (error) throw error
+          }
+          setResonated((prev) => {
+            const next = new Set(prev)
+            if (desired) next.add(postId)
+            else next.delete(postId)
+            try { localStorage.setItem('margoResonated', JSON.stringify([...next])) } catch {}
+            return next
+          })
+        } catch {
+          const revertDelta = desired ? -1 : 1
+          setResonated((prev) => {
+            const next = new Set(prev)
+            if (desired) next.delete(postId)
+            else next.add(postId)
+            try { localStorage.setItem('margoResonated', JSON.stringify([...next])) } catch {}
+            return next
+          })
+          setPostStats((prev) => {
+            const cur = prev[postId]?.resonateCount ?? postsRef.current.find((p) => p.id === postId)?.resonates ?? 0
+            return {
+              ...prev,
+              [postId]: {
+                ...prev[postId],
+                resonateCount: resonateCountAfterDelta(cur, revertDelta),
+              },
+            }
+          })
+          resonateDesiredRef.current.delete(postId)
+          toast.error('Couldn’t update resonate. Try again.')
+          break
+        } finally {
+          resonateWriteInflightRef.current.delete(postId)
+          applyPendingServerResonate(postId)
+        }
+      }
+    } finally {
+      resonateProcessingRef.current.delete(postId)
+      if (resonateDesiredRef.current.has(postId)) {
+        void ensureResonateSynced(postId)
+      }
+    }
+  }, [applyPendingServerResonate, notifyResonate, user?.id])
+
+  const toggleResonate = useCallback((postId: string) => {
     if (!requireAuth()) return
     if (!user?.id) return
     const already = resonatedRef.current.has(postId)
-    const myId = user.id
-    resonateWriteInflightRef.current.add(postId)
-    setResonated(prev => {
+    const want = !already
+    const delta = resonateDeltaForToggle(already)
+    resonateDesiredRef.current.set(postId, want)
+    setResonated((prev) => {
       const next = new Set(prev)
-      already ? next.delete(postId) : next.add(postId)
+      if (want) next.add(postId)
+      else next.delete(postId)
       try { localStorage.setItem('margoResonated', JSON.stringify([...next])) } catch {}
       return next
     })
-    setResonateCounts(prev => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (already ? -1 : 1)) }))
-
-    try {
-      if (already) {
-        const { error } = await supabase.from('post_resonates').delete().eq('post_id', postId).eq('actor_id', myId)
-        if (error) throw error
-      } else {
-        const { error } = await supabase.from('post_resonates').insert({ post_id: postId, actor_id: myId })
-        if (error) throw error
+    setPostStats((prev) => {
+      const base = prev[postId]?.resonateCount
+        ?? postsRef.current.find((p) => p.id === postId)?.resonates
+        ?? 0
+      return {
+        ...prev,
+        [postId]: {
+          ...prev[postId],
+          resonateCount: resonateCountAfterDelta(base, delta),
+        },
       }
-      if (!already) {
-        const post = postsRef.current.find(p => p.id === postId)
-        if (post) void notifyResonate(post)
-        trackEvent('resonate', {
-          target_type: 'post',
-          post_id: postId,
-          source: 'feed_lyrics',
-        })
-      }
-    } catch {
-      setResonated(prev => {
-        const next = new Set(prev)
-        already ? next.add(postId) : next.delete(postId)
-        return next
-      })
-      setResonateCounts(prev => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 0) + (already ? 1 : -1)) }))
-    } finally {
-      resonateWriteInflightRef.current.delete(postId)
-    }
-  }, [notifyResonate, requireAuth, user?.id])
+    })
+    void ensureResonateSynced(postId)
+  }, [ensureResonateSynced, requireAuth, user?.id])
 
   const replayBase = (id: string, fallback = 0) =>
     countFor(id, postStats[id]?.replayCount, fallback)
@@ -1373,7 +1461,7 @@ function FeedPageInner() {
             const cardProps = {
               post,
               resonated: resonated.has(post.id),
-              resonateCount: postStats[post.id]?.resonateCount ?? resonateCounts[post.id] ?? post.resonates ?? 0,
+              resonateCount: postStats[post.id]?.resonateCount ?? post.resonates ?? 0,
               echoCount: postStats[post.id]?.echoCount ?? post.replies ?? 0,
               onResonate: toggleResonate,
               replayed: replayed.has(post.id),

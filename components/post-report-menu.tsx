@@ -19,6 +19,8 @@ export type PostReportMenuProps = {
   inactive?: boolean
   /** @deprecated Report always uses shared ReportDialog modal. */
   reportPresentation?: 'modal' | 'inline'
+  /** Lyric Back owner ⋯ — compact below-trigger menu (Studio-like rows). */
+  ownerMenuAnchor?: 'default' | 'lyric-back-thread'
 }
 
 function EditRowIcon() {
@@ -72,6 +74,7 @@ export function PostReportMenu({
   onOwnerEdit,
   className = '',
   inactive = false,
+  ownerMenuAnchor = 'default',
 }: PostReportMenuProps) {
   const { requireAuth } = useAuthGate()
   const [reportOpen, setReportOpen] = useState(false)
@@ -133,7 +136,14 @@ export function PostReportMenu({
 
   return (
     <PostReportMenuShell className={className}>
-      <CardOverflowMenu items={items} ariaLabel="More actions" corner />
+      <CardOverflowMenu
+        items={items}
+        ariaLabel="More actions"
+        corner
+        popoverAnchorStart={ownerMenuAnchor === 'lyric-back-thread'}
+        popoverLbOwner={ownerMenuAnchor === 'lyric-back-thread'}
+        menuZIndex={ownerMenuAnchor === 'lyric-back-thread' ? 280 : undefined}
+      />
       <ReportDialog
         open={reportOpen}
         onOpenChange={setReportOpen}

@@ -23,6 +23,9 @@ export function CardOverflowMenu({
   label,
   compact = false,
   corner = false,
+  popoverAnchorStart = false,
+  popoverLbOwner = false,
+  menuZIndex,
 }: {
   items: CardOverflowItem[]
   ariaLabel?: string
@@ -31,6 +34,9 @@ export function CardOverflowMenu({
   label?: string
   compact?: boolean
   corner?: boolean
+  popoverAnchorStart?: boolean
+  popoverLbOwner?: boolean
+  menuZIndex?: number
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -108,6 +114,9 @@ export function CardOverflowMenu({
         rows={rows}
         anchorRef={triggerRef}
         returnFocusRef={triggerRef}
+        zIndex={menuZIndex}
+        popoverAnchorStart={popoverAnchorStart}
+        popoverRootClass={popoverLbOwner ? 'margo-menu-sheet-root--popover-lb-owner' : undefined}
       />
     </div>
   )

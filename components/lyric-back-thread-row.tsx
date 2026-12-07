@@ -21,7 +21,7 @@ import {
 } from '@/components/lyric-back-panel-compose'
 import type { LyricBackEditSavedPatch } from '@/lib/lyric-back-edit-saved'
 import { emotionToVibeLabel, vibeLabelToEmotion } from '@/lib/moment/vibe'
-import { MargoDeleteConfirm } from '@/components/margo-delete-confirm'
+import { DeleteMomentDialog } from '@/components/delete-moment-dialog'
 import { echoToPost } from '@/lib/echo-to-post'
 import { getVibeTheme, vibeThemeStyleVars } from '@/lib/vibe-theme'
 
@@ -364,7 +364,14 @@ export function LyricBackThreadRow({
   }
 
   return (
-    <article ref={rowRef} className={rowClass} data-echo-id={echo.id} style={vibeStyle}>
+    <article
+      ref={rowRef}
+      className={rowClass}
+      data-echo-id={echo.id}
+      data-no-card-nav
+      style={vibeStyle}
+      onClick={(e) => { e.stopPropagation() }}
+    >
       {isAnchor ? (
         <p className="margo-lb-thread-row__badge">This Lyric Back</p>
       ) : null}
@@ -413,6 +420,7 @@ export function LyricBackThreadRow({
             className="margo-lb-thread-row__more"
             iconSize={18}
             reportPresentation="inline"
+            ownerMenuAnchor="lyric-back-thread"
           />
         ) : null}
       </header>
@@ -510,18 +518,13 @@ export function LyricBackThreadRow({
           onUndo={(id) => onUndoReplay?.(id)}
         />
       ) : null}
-      <div
-        className="margo-post-delete-inline-host"
-        data-delete-inline-host={echo.id}
-        data-no-card-nav
-      />
       {showOwnerMenu ? (
-        <MargoDeleteConfirm
-          anchorRef={rowRef}
+        <DeleteMomentDialog
           open={deleteSheetOpen}
           onOpenChange={setDeleteSheetOpen}
           postId={echo.id}
           target="lyric-back"
+          zIndex={320}
           onDeleted={(outcome) => onOwnerDeleted?.(echo.id, outcome ?? 'deleted')}
         />
       ) : null}
