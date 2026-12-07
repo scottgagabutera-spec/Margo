@@ -3267,8 +3267,12 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     height: var(--margo-mobile-secondary-h);
     min-height: var(--margo-mobile-secondary-h);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--border) 88%, transparent);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
+    background: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
+      transparent
+    );
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: none;
@@ -3349,8 +3353,12 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     align-items: center;
     z-index: var(--margo-z-feed-tabs, 42);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--border) 88%, transparent);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
+    background: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
+      transparent
+    );
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     mask-image: linear-gradient(
@@ -3380,8 +3388,12 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     align-items: center;
     z-index: var(--margo-z-feed-tabs, 42);
     border-radius: 22px;
-    border: 0.5px solid color-mix(in srgb, var(--border) 88%, transparent);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 0.5px solid color-mix(in srgb, var(--gold) 30%, transparent);
+    background: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--surface) 92%, var(--gold) 8%) 85%,
+      transparent
+    );
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     mask-image: linear-gradient(

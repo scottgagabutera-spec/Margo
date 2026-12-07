@@ -4,7 +4,7 @@ import { resolveFeedChromeMode } from './feed-chrome-scroll.ts'
 
 test('resolveFeedChromeMode: full at top', () => {
   assert.equal(resolveFeedChromeMode(0, 0, 'hidden'), 'full')
-  assert.equal(resolveFeedChromeMode(8, 20, 'tabs'), 'full')
+  assert.equal(resolveFeedChromeMode(8, 20, 'hidden'), 'full')
 })
 
 test('resolveFeedChromeMode: hide after threshold on scroll down', () => {

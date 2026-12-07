@@ -32,14 +32,3 @@ export function resolveMobilePrimaryChromeSurface(
   if (p === '/you') return 'primary-plain'
   return null
 }
-
-export function mobileChromeHasSecondaryRow(
-  surface: MobilePrimaryChromeSurface | null,
-): boolean {
-  if (!surface) return false
-  return (
-    surface === 'feed'
-    || surface === 'discover-chips'
-    || surface === 'discover-vm-chips'
-  )
-}

@@ -8,14 +8,7 @@ import { useAuthGate } from '@/components/supabase-auth-provider'
 import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
-import {
-  getPrimaryTabPaneEl,
-  scrollActiveTo,
-  usePrimaryTab,
-  usePrimaryTabLinkProps,
-} from '@/components/primary-tab-shell'
-import { resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
-import { resetDiscoverTopChromeHide } from '@/hooks/useDiscoverTopChromeHide'
+import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
 import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
@@ -178,30 +171,8 @@ export function MargoNav() {
           mobilePrimaryLogoBar ? (
             <Link
               href="/"
-              aria-label={
-                mobileChromeSurface === 'feed'
-                  ? 'Margo — scroll feed to top'
-                  : 'Margo — home'
-              }
+              aria-label="Margo — expression home"
               className="margo-mobile-logo-lockup"
-              onClick={(event) => {
-                event.preventDefault()
-                if (mobileChromeSurface === 'feed') {
-                  resetFeedTopChromeHide()
-                  scrollActiveTo(0, 'smooth')
-                  return
-                }
-                if (
-                  mobileChromeSurface === 'discover-chips'
-                  || mobileChromeSurface === 'discover-vm-chips'
-                  || mobileChromeSurface === 'discover-vm-plain'
-                ) {
-                  resetDiscoverTopChromeHide()
-                  const pane = getPrimaryTabPaneEl('discover')
-                  if (pane) pane.scrollTo({ top: 0, behavior: 'smooth' })
-                  else window.scrollTo({ top: 0, behavior: 'smooth' })
-                }
-              }}
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
               <MargoLogo

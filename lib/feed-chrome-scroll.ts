@@ -1,4 +1,4 @@
-export type FeedChromeMode = 'full' | 'tabs' | 'hidden' | 'shorts'
+export type FeedChromeMode = 'full' | 'hidden' | 'shorts'
 
 export const FEED_CHROME_SCROLL_DELTA_MIN = 10
 const SCROLL_DELTA_MIN = FEED_CHROME_SCROLL_DELTA_MIN
@@ -16,7 +16,7 @@ export function resolveFeedChromeMode(
   if (deltaY > 0 && scrollTopPx > HIDE_AFTER_TOP) return 'hidden'
   if (deltaY < 0) {
     if (scrollTopPx < TOP_SNAP_PX) return 'full'
-    if (prevMode === 'hidden' || prevMode === 'tabs') return 'full'
+    if (prevMode === 'hidden') return 'full'
     return prevMode
   }
   return prevMode
