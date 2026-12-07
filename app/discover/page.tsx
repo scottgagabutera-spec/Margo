@@ -37,6 +37,8 @@ import { NewItemsPill } from '@/components/new-items-pill'
 import { useNewItemsBuffer } from '@/hooks/useNewItemsBuffer'
 import { getPrimaryTabPaneEl, usePrimaryTab } from '@/components/primary-tab-shell'
 import { useMargoExactScroll } from '@/hooks/useMargoExactScroll'
+import { useDiscoverTopChromeHide } from '@/hooks/useDiscoverTopChromeHide'
+import { useMargoMobileViewport } from '@/components/stories/stories-dock'
 import { subscribeAudioEngine, togglePlayPause } from '@/lib/audio-engine'
 import {
   fetchDiscoverArtistsPage,
@@ -98,6 +100,8 @@ function TileRowSkeleton({ count = 4 }: { count?: number }) {
 export default function DiscoverPage() {
   const { isTabActive } = usePrimaryTab()
   const discoverLive = isTabActive('discover')
+  const isMobileViewport = useMargoMobileViewport()
+  useDiscoverTopChromeHide(discoverLive && isMobileViewport === true)
   useMargoExactScroll({
     pageKey: 'primary:discover',
     enabled: discoverLive,
@@ -438,11 +442,9 @@ export default function DiscoverPage() {
           <SongPreviewSheet song={preview} onClose={() => setPreview(null)} />
         )}
 
-        <div className="discover-home-inner">
-          <div style={{ marginBottom: '12px' }}>
-            <DiscoverVibeFilterRow selected={selectedVibe} onSelect={setSelectedVibe} />
-          </div>
+        <DiscoverVibeFilterRow selected={selectedVibe} onSelect={setSelectedVibe} />
 
+        <div className="discover-home-inner">
           <SectionBlock
             reserveHeight={220}
             loading={momentsLoading && allMoments.length === 0}

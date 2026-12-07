@@ -1,14 +1,20 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import type { FeedContentTab } from '@/lib/feed-content-tab'
 import {
   resolveFeedChromeMode,
   type FeedChromeMode,
 } from '@/lib/feed-chrome-scroll'
+import {
+  feedTopChromeScrollListenerTarget,
+  readFeedSectorScrollTop,
+} from '@/lib/feed-subtab-scroll'
 
 const CHROME_ATTR = 'data-margo-feed-chrome'
+const FEED_TAB_ATTR = 'data-margo-feed-content-tab'
 
-function applyFeedChromeMode(mode: FeedChromeMode) {
+function applyFeedChromeMode(mode: FeedChromeMode | 'full') {
   if (typeof document === 'undefined') return
   if (mode === 'full') {
     document.documentElement.removeAttribute(CHROME_ATTR)
@@ -18,19 +24,50 @@ function applyFeedChromeMode(mode: FeedChromeMode) {
 }
 
 export function useFeedTopChromeHide(
-  scroller: HTMLElement | null,
+  activeTab: FeedContentTab | null,
   enabled: boolean,
 ) {
   const lastY = useRef(0)
-  const modeRef = useRef<FeedChromeMode>('full')
+  const modeRef = useRef<FeedChromeMode | 'full'>('full')
 
   useEffect(() => {
-    if (!enabled || !scroller) return
+    const root = document.documentElement
+    if (!enabled || !activeTab) {
+      applyFeedChromeMode('full')
+      root.removeAttribute(FEED_TAB_ATTR)
+      return
+    }
+
+    root.setAttribute(FEED_TAB_ATTR, activeTab)
+
+    if (activeTab === 'shorts') {
+      modeRef.current = 'shorts'
+      applyFeedChromeMode('shorts')
+      return () => {
+        modeRef.current = 'full'
+        applyFeedChromeMode('full')
+        root.removeAttribute(FEED_TAB_ATTR)
+      }
+    }
+
+    let scroller: HTMLElement | null = null
+    let raf = 0
+
+    const attach = () => {
+      scroller = feedTopChromeScrollListenerTarget(activeTab)
+      if (!scroller) return false
+      lastY.current = readFeedSectorScrollTop(activeTab)
+      modeRef.current = 'full'
+      applyFeedChromeMode('full')
+      scroller.addEventListener('scroll', onScroll, { passive: true })
+      return true
+    }
 
     const onScroll = () => {
-      const y = scroller.scrollTop
+      if (!scroller) return
+      const y = readFeedSectorScrollTop(activeTab)
       const d = y - lastY.current
-      const next = resolveFeedChromeMode(y, d, modeRef.current)
+      const next = resolveFeedChromeMode(y, d, modeRef.current === 'full' ? 'full' : modeRef.current)
       if (next !== modeRef.current) {
         modeRef.current = next
         applyFeedChromeMode(next)
@@ -38,16 +75,24 @@ export function useFeedTopChromeHide(
       lastY.current = y
     }
 
-    lastY.current = scroller.scrollTop
-    modeRef.current = 'full'
-    applyFeedChromeMode('full')
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      scroller.removeEventListener('scroll', onScroll)
+    const cleanup = () => {
+      if (raf) cancelAnimationFrame(raf)
+      if (scroller) scroller.removeEventListener('scroll', onScroll)
+      scroller = null
       modeRef.current = 'full'
       applyFeedChromeMode('full')
+      root.removeAttribute(FEED_TAB_ATTR)
     }
-  }, [scroller, enabled])
+
+    if (!attach()) {
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        if (!attach()) cleanup()
+      })
+    }
+
+    return cleanup
+  }, [activeTab, enabled])
 
   useEffect(() => {
     if (!enabled) applyFeedChromeMode('full')

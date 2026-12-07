@@ -239,7 +239,6 @@ function FeedPageInner() {
     },
     feedLive && !ptrBusy && !!user?.id,
   )
-  const [feedSectorScroller, setFeedSectorScroller] = useState<HTMLElement | null>(null)
   const [livePillScrollHidden, setLivePillScrollHidden] = useState(false)
   const hadSnapshotBootRef = useRef(
     typeof window !== 'undefined' && !!(loadFeedLyricsSnapshot()?.posts?.length),
@@ -475,17 +474,19 @@ function FeedPageInner() {
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
   const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
-  useFeedTopChromeHide(feedSectorScroller, feedLive && isMobileViewport === true)
+  useFeedTopChromeHide(
+    feedLive ? uiFeedContentTab : null,
+    feedLive && isMobileViewport === true,
+  )
   useEffect(() => {
     if (!feedLive || isMobileViewport !== true) return
     document.documentElement.setAttribute('data-margo-feed-tab-search', '1')
     return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
   }, [feedLive, isMobileViewport])
   useEffect(() => {
+    if (!feedLive) return
     resetFeedTopChromeHide()
     setLivePillScrollHidden(false)
-    const el = readFeedSubTabScroller(uiFeedContentTab)
-    setFeedSectorScroller(el)
   }, [uiFeedContentTab, feedLive])
   useEffect(() => {
     if (livePill.active) setLivePillScrollHidden(false)

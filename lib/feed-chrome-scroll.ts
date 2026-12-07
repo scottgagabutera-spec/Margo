@@ -1,4 +1,4 @@
-export type FeedChromeMode = 'full' | 'tabs' | 'hidden'
+export type FeedChromeMode = 'full' | 'tabs' | 'hidden' | 'shorts'
 
 export const FEED_CHROME_SCROLL_DELTA_MIN = 10
 const SCROLL_DELTA_MIN = FEED_CHROME_SCROLL_DELTA_MIN
@@ -9,7 +9,7 @@ const TOP_SNAP_PX = 12
 export function resolveFeedChromeMode(
   scrollTopPx: number,
   deltaY: number,
-  prevMode: FeedChromeMode,
+  prevMode: FeedChromeMode | 'full',
 ): FeedChromeMode {
   if (scrollTopPx < TOP_SNAP_PX) return 'full'
   if (Math.abs(deltaY) < SCROLL_DELTA_MIN) return prevMode
