@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { shouldSyncBufferAfterSnapshotBoot } from './feed-snapshot-buffer-sync.ts'
+import {
+  shouldApplySnapshotFeedCatchUp,
+  shouldSyncBufferAfterSnapshotBoot,
+} from './feed-snapshot-buffer-sync.ts'
 
 test('pending pill count comes from useNewItemsBuffer not snapshot module', () => {
   const buf = fs.readFileSync('hooks/useNewItemsBuffer.ts', 'utf8')
@@ -34,6 +37,38 @@ test('shouldSyncBufferAfterSnapshotBoot clears false pending after load at top',
       hadSnapshotPosts: false,
       loading: false,
       scrollTopPx: 0,
+    }),
+    false,
+  )
+})
+
+test('shouldApplySnapshotFeedCatchUp merges full feed after trimmed snapshot seed', () => {
+  const snap = ['a', 'b', 'c']
+  assert.equal(
+    shouldApplySnapshotFeedCatchUp({
+      snapshotPostIds: snap,
+      livePostIds: ['a', 'b', 'c', 'd', 'e'],
+    }),
+    true,
+  )
+  assert.equal(
+    shouldApplySnapshotFeedCatchUp({
+      snapshotPostIds: snap,
+      livePostIds: ['a', 'b'],
+    }),
+    false,
+  )
+  assert.equal(
+    shouldApplySnapshotFeedCatchUp({
+      snapshotPostIds: [],
+      livePostIds: ['a', 'b', 'c'],
+    }),
+    false,
+  )
+  assert.equal(
+    shouldApplySnapshotFeedCatchUp({
+      snapshotPostIds: snap,
+      livePostIds: ['a', 'b', 'x'],
     }),
     false,
   )

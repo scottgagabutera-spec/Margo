@@ -14,3 +14,20 @@ export function shouldSyncBufferAfterSnapshotBoot(input: {
   const threshold = input.scrollTopThresholdPx ?? 40
   return input.scrollTopPx < threshold
 }
+
+/**
+ * After tab return, the visible list is seeded from a ~20-post snapshot while
+ * usePosts eventually holds the full feed page. useNewItemsBuffer treats every
+ * id outside the seed as "pending head" — correct for live arrivals, wrong for
+ * catalog catch-up. When the live list is a strict superset of the snapshot
+ * ids, merge the full live list regardless of scroll position.
+ */
+export function shouldApplySnapshotFeedCatchUp(input: {
+  snapshotPostIds: string[]
+  livePostIds: string[]
+}): boolean {
+  if (input.snapshotPostIds.length === 0) return false
+  if (input.livePostIds.length <= input.snapshotPostIds.length) return false
+  const live = new Set(input.livePostIds)
+  return input.snapshotPostIds.every((id) => live.has(id))
+}

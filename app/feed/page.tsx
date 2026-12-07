@@ -94,7 +94,10 @@ import {
   saveFeedLyricsSnapshot,
   scrollToFeedLyricsAnchor,
 } from '@/lib/feed-lyrics-snapshot'
-import { shouldSyncBufferAfterSnapshotBoot } from '@/lib/feed-snapshot-buffer-sync'
+import {
+  shouldApplySnapshotFeedCatchUp,
+  shouldSyncBufferAfterSnapshotBoot,
+} from '@/lib/feed-snapshot-buffer-sync'
 import { FeedTabDebugPanel } from '@/components/feed-tab-debug-panel'
 import { useFeedTopChromeHide, resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
 import { isFeedTabDebugEnabled, readNavigationType, readWasDiscarded } from '@/lib/feed-tab-debug'
@@ -483,7 +486,19 @@ function FeedPageInner() {
     if (livePill.active) setLivePillScrollHidden(false)
   }, [livePill.active?.kind, livePill.active?.count])
   useEffect(() => {
-    if (!hadSnapshotBootRef.current) return
+    if (!hadSnapshotBootRef.current || loading) return
+    const snap = loadFeedLyricsSnapshot()
+    const snapIds = snap?.posts?.map((p) => p.id) ?? []
+    if (
+      shouldApplySnapshotFeedCatchUp({
+        snapshotPostIds: snapIds,
+        livePostIds: livePosts.map((p) => p.id),
+      })
+    ) {
+      hadSnapshotBootRef.current = false
+      applyImmediate(livePosts)
+      return
+    }
     const root = readFeedSubTabScroller('lyrics')
     const scrollTopPx = root?.scrollTop ?? 0
     if (!shouldSyncBufferAfterSnapshotBoot({
