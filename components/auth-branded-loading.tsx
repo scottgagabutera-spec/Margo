@@ -1,6 +1,6 @@
 'use client'
 
-import { MargoLogoLoader } from '@/components/margo-logo-loader'
+import { LoadingRing } from '@/components/loading-ring'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 
 const ui = UI_FONT
@@ -23,7 +23,7 @@ export function AuthBrandedLoading({ label = 'Setting up your account' }: { labe
         background: 'var(--bg)',
       }}
     >
-      <MargoLogoLoader size={44} />
+      <LoadingRing size={44} strokeWidth={2} state="spinning" color="var(--gold)" />
       <p style={{
         fontFamily: ui,
         fontSize: TYPE.secondary,

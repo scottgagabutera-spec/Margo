@@ -55,12 +55,8 @@ export function MargoChromeInsetsPublisher() {
     }
 
     const publishFeedTabs = () => {
-      const el = document.querySelector(MARGO_CHROME_SELECTORS.feedTabBar)
-      bind(el, () => {
-        const node = document.querySelector(MARGO_CHROME_SELECTORS.feedTabBar)
-        const h = node instanceof HTMLElement && !node.closest('[hidden]') ? chromeBarHeight(node) : 0
-        publishRootChromePx('--margo-feed-tab-bar-h', h)
-      })
+      /** Fixed layout token — do not measure the tab bar (breaks hide/show + scroll pad). */
+      publishRootChromePx('--margo-feed-tab-bar-h', 44)
     }
 
     const publishTabBar = () => {

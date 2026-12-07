@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { MargoLogoLoader } from '@/components/margo-logo-loader'
+import { LoadingRing } from '@/components/loading-ring'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useIdentity } from '@/hooks/useIdentity'
 import { completeAuthAfterProfileReady } from '@/lib/auth-welcome-redirect'
@@ -95,7 +95,7 @@ function OAuthCallbackInner() {
     }}>
       {error ? null : (
         <div role="status" aria-label="Loading">
-          <MargoLogoLoader size={36} />
+          <LoadingRing size={36} strokeWidth={2} state="spinning" />
         </div>
       )}
       {error ? (

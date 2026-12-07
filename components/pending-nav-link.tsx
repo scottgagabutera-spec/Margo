@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { MargoLogoLoader } from '@/components/margo-logo-loader'
+import { LoadingRing } from '@/components/loading-ring'
 import { signalNavStart } from '@/lib/margo-nav-intent'
 
 type PendingNavLinkProps = ComponentProps<typeof Link> & {
@@ -88,7 +88,7 @@ export function PendingNavLink({
             zIndex: 3,
           }}
         >
-          <MargoLogoLoader size={ringSize} inline />
+          <LoadingRing size={ringSize} strokeWidth={2} state="spinning" />
         </span>
       ) : null}
     </Link>

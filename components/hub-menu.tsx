@@ -734,6 +734,7 @@ export function SearchNavLink() {
   return (
     <PendingNavLink
       href={href}
+      indicator="subtle"
       onClick={() => {
         persistActivePrimaryScroll()
         freezeSearchUnderlay(from ?? pathname)

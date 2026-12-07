@@ -9,7 +9,7 @@ import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { useAudioEngine } from '@/hooks/useAudioEngine'
 import { CompassIcon, FeedIcon, PenLineIcon } from '@/components/icons'
 import { HubTabButton, useHub } from '@/components/hub-menu'
-import { MargoLogoLoader } from '@/components/margo-logo-loader'
+import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
 import { hidesTabBar } from '@/lib/chrome-mode'
 import { useStageChromeHidden } from '@/lib/stage-chrome'
@@ -173,7 +173,7 @@ export function MobileTabBar() {
     }}>
       <Link href="/feed" style={tabStyle(isOnFeed, tabLive('feed'))} {...feedLink}>
         {tabPending('feed') ? (
-          <MargoLogoLoader size={20} inline />
+          <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
         ) : (
           <FeedIcon size={20} color="currentColor" />
         )}
@@ -183,7 +183,7 @@ export function MobileTabBar() {
 
       <Link href="/discover" style={tabStyle(isOnDiscover, tabLive('discover'))} {...discoverLink}>
         {tabPending('discover') ? (
-          <MargoLogoLoader size={20} inline />
+          <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
         ) : (
           <CompassIcon size={20} color="currentColor" />
         )}
@@ -217,7 +217,7 @@ export function MobileTabBar() {
         }}
       >
           {tabPending('compose') ? (
-          <MargoLogoLoader size={22} inline />
+          <LoadingRing size={22} strokeWidth={1.5} state="spinning" color="var(--bg)" />
         ) : (
           <PenLineIcon size={18} color="var(--bg)" />
         )}
@@ -230,7 +230,7 @@ export function MobileTabBar() {
           aria-hidden
           style={tabStyle(false, false)}
         >
-          <MargoLogoLoader size={20} inline />
+          <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
           <span style={labelStyle}>You</span>
         </span>
       ) : isSignedIn ? (
@@ -241,7 +241,7 @@ export function MobileTabBar() {
           {...youLink}
         >
           {tabPending('you') || youAwaitingIdentity ? (
-            <MargoLogoLoader size={20} inline />
+            <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
           ) : identity?.username ? (
             <YouTabPortrait
               username={identity.username}
@@ -250,7 +250,7 @@ export function MobileTabBar() {
               active={isOnProfile}
             />
           ) : (
-            <MargoLogoLoader size={20} inline />
+            <LoadingRing size={20} strokeWidth={1.5} state="spinning" />
           )}
           {tabIndicator((isOnProfile || tabAcked('you')) && !tabPending('you'))}
         </Link>

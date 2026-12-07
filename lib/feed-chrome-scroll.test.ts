@@ -9,6 +9,7 @@ test('resolveFeedChromeMode: full at top', () => {
 
 test('resolveFeedChromeMode: hide after threshold on scroll down', () => {
   assert.equal(resolveFeedChromeMode(120, 12, 'full'), 'hidden')
+  assert.equal(resolveFeedChromeMode(120, 8, 'full'), 'full')
 })
 
 test('resolveFeedChromeMode: scroll up reveals tabs only until top', () => {

@@ -172,6 +172,68 @@
   border: 1px solid rgba(88, 101, 242, 0.55);
 }
 
+.margo-auth-oauth-btn,
+.margo-auth-primary-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.margo-auth-oauth-btn--busy,
+.margo-auth-primary-btn--busy {
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.margo-auth-oauth-btn--busy::after,
+.margo-auth-primary-btn--busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    transparent 40%,
+    rgba(232, 197, 71, 0.35) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  transform: translateX(-120%);
+  animation: margo-auth-shimmer 1.1s ease-in-out infinite;
+}
+
+.margo-auth-primary-btn__label {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim {
+  opacity: 0;
+  transition: opacity 420ms ease;
+  pointer-events: none;
+}
+
+@keyframes margo-auth-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .margo-auth-oauth-btn--busy::after,
+  .margo-auth-primary-btn--busy::after {
+    animation: none;
+    background: rgba(232, 197, 71, 0.12);
+    transform: none;
+  }
+  html[data-margo-auth-handoff='1'] .margo-auth-sheet-scrim {
+    transition: none;
+    opacity: 0.72;
+  }
+}
+
 .margo-auth-maybe-later {
   display: block;
   width: 100%;
