@@ -70,6 +70,8 @@ type BlockCtx = {
   peopleUsed: Set<string>
   shortsStripAvailable: boolean
   echoesBlock: EchoFeedBlockSnapshot | null
+  /** When false, skip pictures/story/memory promo cards until count is known. */
+  memoryPromoBlocks: boolean
 }
 
 function cycleFor(signedIn: boolean): FeedBlockKind[] {
@@ -81,7 +83,7 @@ function canMaterialize(kind: FeedBlockKind, ctx: BlockCtx): boolean {
     case 'pictures':
     case 'story':
     case 'memory':
-      return true
+      return ctx.memoryPromoBlocks
     case 'memories-row':
       return ctx.memories.length > ctx.memIdx
     case 'people':
@@ -160,6 +162,7 @@ export function buildFeedLyricsRows(input: {
   shortsStripAvailable?: boolean
   echoesBlock?: EchoFeedBlockSnapshot | null
   memoryCursorStart?: number
+  memoryPromoBlocks?: boolean
 }): FeedLyricsRow[] {
   const { lyricPosts, memories, peoplePool, signedIn, promoAnchor } = input
   const shortsStripAvailable = input.shortsStripAvailable !== false
@@ -173,6 +176,8 @@ export function buildFeedLyricsRows(input: {
   const blockPlan = planFeedBlocks({ nonReplayTotal, signedIn, promoAnchor })
   const { start: startBlocks, after: afterBlocks } = promoInsertsByPlacement(blockPlan)
 
+  const memoryPromoBlocks = input.memoryPromoBlocks !== false
+
   const ctxBase = (): BlockCtx => ({
     signedIn,
     memories,
@@ -181,6 +186,7 @@ export function buildFeedLyricsRows(input: {
     peopleUsed,
     shortsStripAvailable,
     echoesBlock,
+    memoryPromoBlocks,
   })
 
   const emitPlanned = (planned: FeedPlannedBlock) => {

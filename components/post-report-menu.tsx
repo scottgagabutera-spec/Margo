@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CardOverflowMenu, type CardOverflowItem } from '@/components/card-overflow-menu'
 import { ReportDialog } from '@/components/report-dialog'
 import { useAuthGate } from '@/components/supabase-auth-provider'
+import { margoMenuActionIcon } from '@/lib/margo-menu-action-icons'
 
 export { POST_REPORT_REASONS } from '@/lib/post-report'
 
@@ -21,34 +22,6 @@ export type PostReportMenuProps = {
   reportPresentation?: 'modal' | 'inline'
   /** Lyric Back owner ⋯ — compact below-trigger menu (Studio-like rows). */
   ownerMenuAnchor?: 'default' | 'lyric-back-thread'
-}
-
-function EditRowIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM14 6l3 3"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function DeleteRowIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 7h16M9 7V5h6v2M8 11v7M12 11v7M16 11v7M6 7l1 13h10l1-13"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
 }
 
 function ReportRowIcon() {
@@ -117,7 +90,7 @@ export function PostReportMenu({
     items.push({
       id: 'edit',
       label: 'Edit',
-      icon: <EditRowIcon />,
+      icon: margoMenuActionIcon('edit'),
       onSelect: onOwnerEdit,
     })
   }
@@ -127,7 +100,7 @@ export function PostReportMenu({
       label: 'Delete',
       tone: 'destructive',
       separatorBefore: items.length > 0,
-      icon: <DeleteRowIcon />,
+      icon: margoMenuActionIcon('delete'),
       onSelect: onOwnerDelete,
     })
   }
@@ -141,8 +114,7 @@ export function PostReportMenu({
         ariaLabel="More actions"
         corner
         popoverAnchorStart={ownerMenuAnchor === 'lyric-back-thread'}
-        popoverLbOwner={ownerMenuAnchor === 'lyric-back-thread'}
-        menuZIndex={ownerMenuAnchor === 'lyric-back-thread' ? 280 : undefined}
+        menuZIndex={280}
       />
       <ReportDialog
         open={reportOpen}

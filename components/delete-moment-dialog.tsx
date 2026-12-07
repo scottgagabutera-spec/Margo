@@ -83,7 +83,7 @@ export function DeleteMomentDialog({
       title={title}
       message={body}
       primaryLabel="Delete"
-      secondaryLabel={isLyricBack ? 'Cancel' : 'Not now'}
+      secondaryLabel="Cancel"
       primaryBusy={deleting}
       onPrimary={handleDelete}
       zIndex={zIndex}

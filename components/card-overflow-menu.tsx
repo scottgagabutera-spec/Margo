@@ -25,7 +25,7 @@ export function CardOverflowMenu({
   corner = false,
   popoverAnchorStart = false,
   popoverLbOwner = false,
-  menuZIndex,
+  menuZIndex = 280,
 }: {
   items: CardOverflowItem[]
   ariaLabel?: string
@@ -35,14 +35,15 @@ export function CardOverflowMenu({
   compact?: boolean
   corner?: boolean
   popoverAnchorStart?: boolean
+  /** @deprecated unused — unified compact popover tokens in globals.css */
   popoverLbOwner?: boolean
   menuZIndex?: number
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  // fix missing useState import
   void compact
   void corner
+  void popoverLbOwner
 
   if (items.length === 0) return null
 
@@ -116,7 +117,6 @@ export function CardOverflowMenu({
         returnFocusRef={triggerRef}
         zIndex={menuZIndex}
         popoverAnchorStart={popoverAnchorStart}
-        popoverRootClass={popoverLbOwner ? 'margo-menu-sheet-root--popover-lb-owner' : undefined}
       />
     </div>
   )

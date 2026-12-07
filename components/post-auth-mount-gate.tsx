@@ -13,6 +13,7 @@ import { loadWelcomeOnboardingContext } from '@/lib/resolve-post-auth-destinatio
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
 import { createClient } from '@/lib/supabase/client'
 import { FeedPageSkeleton } from '@/components/margo-skeletons'
+import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
 
 const supabase = createClient()
 
@@ -83,7 +84,10 @@ export function PostAuthMountGate({ children }: { children: ReactNode }) {
     }
   }, [authLoading, identityLoading, user, identity, pathname, router, onFeed])
 
-  if (onFeed && user && !feedReady && !authLoading && !identityLoading) {
+  const gateSkeleton = onFeed && user && !feedReady && !authLoading && !identityLoading
+  const showGateSkeleton = useDeferredSkeleton(!!gateSkeleton)
+
+  if (showGateSkeleton) {
     return <FeedPageSkeleton />
   }
 

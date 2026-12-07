@@ -37,6 +37,7 @@ import { useRecentReplays } from '@/hooks/useRecentReplays'
 import { usePostReplays } from '@/hooks/usePostReplays'
 import { usePrimaryTab, restoreActivePrimaryScroll } from '@/components/primary-tab-shell'
 import { FeedPostSkeletonList } from '@/components/margo-skeletons'
+import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
 import { useFeedMemories, useFeedMemoriesGrid } from '@/hooks/useFeedMemories'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
@@ -96,6 +97,11 @@ import { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from '@/lib/feed-content-tab'
 import { feedListReady } from '@/lib/feed-list-ready'
+import {
+  shouldDeferMemoryPromoInsert,
+  shouldIncludeMemoryPromoBlocks,
+  shouldShowFeedSkeleton,
+} from '@/lib/feed-lyrics-display-gate'
 import { peekFeedPostsCache } from '@/lib/primary-tab-prefetch'
 import { useFeedShortsClips } from '@/hooks/useFeedShortsClips'
 import {
@@ -677,7 +683,6 @@ function FeedPageInner() {
       return
     }
     let active = true
-    setOwnMemoryCount(null)
     void supabase
       .from('memories')
       .select('id', { count: 'exact', head: true })
@@ -941,16 +946,41 @@ function FeedPageInner() {
   }
 
   const listReady = feedListReady(seeded, posts.length, loading)
-  const lyricsMixGateReady = listReady && (!user?.id || ownMemoryCount !== null)
-  const lyricsMixReady = lyricsMixGateReady
+  const lyricsMixReady = listReady
   const cachedFeedPosts = peekFeedPostsCache()
   const hasCachedFeedPosts = (cachedFeedPosts?.data?.length ?? 0) > 0
-  const showFeedSkeleton =
-    ((loading && posts.length === 0 && !seeded && !hasCachedFeedPosts)
-      || (listReady && !!user?.id && ownMemoryCount === null))
+  const coldFeedSkeleton = shouldShowFeedSkeleton({
+    loading,
+    postsLength: posts.length,
+    seeded,
+    hasCachedFeedPosts,
+  })
+  const showFeedSkeleton = useDeferredSkeleton(coldFeedSkeleton)
+
+  const [deferPromoInsert, setDeferPromoInsert] = useState(false)
+  useEffect(() => {
+    if (!feedLive) setDeferPromoInsert(false)
+  }, [feedLive])
+  useEffect(() => {
+    if (
+      shouldDeferMemoryPromoInsert({
+        listReady,
+        lyricPostCount: lyricPostRows.length,
+        signedIn: !!user?.id,
+        ownMemoryCount,
+      })
+    ) {
+      setDeferPromoInsert(true)
+    }
+  }, [listReady, lyricPostRows.length, user?.id, ownMemoryCount])
+  const includeMemoryPromoBlocks = shouldIncludeMemoryPromoBlocks({
+    signedIn: !!user?.id,
+    ownMemoryCount,
+    deferPromoInsert,
+  })
 
   const mixedLyricRows = useMemo((): FeedLyricsRow[] => {
-    if (!lyricsMixGateReady) return []
+    if (!listReady) return []
     return buildFeedLyricsRows({
       lyricPosts: lyricPostRows,
       memories: feedMemories,
@@ -960,13 +990,15 @@ function FeedPageInner() {
       shortsStripAvailable:
         !isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
       echoesBlock,
+      memoryPromoBlocks: includeMemoryPromoBlocks,
     })
   }, [
     lyricPostRows,
     feedMemories,
     peoplePool,
     promoAnchor,
-    lyricsMixGateReady,
+    listReady,
+    includeMemoryPromoBlocks,
     user?.id,
     resolvedShortsMeetsMinimum,
     shortsStripTiles.length,
@@ -1391,7 +1423,7 @@ function FeedPageInner() {
             Moment shared
           </p>
         )}
-        {showFeedSkeleton && <FeedPostSkeletonList count={4} />}
+        {showFeedSkeleton && mixedLyricRows.length === 0 && <FeedPostSkeletonList count={4} />}
 
         {lyricsMixReady && lyricPostRows.length === 0 && !mixedLyricRows.some((r) => r.kind !== 'post') && (
           <div style={{ textAlign: 'center', padding: '64px 0' }}>

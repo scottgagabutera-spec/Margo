@@ -7,4 +7,5 @@ test('signature owner menu uses popover not MargoActionSheet', () => {
   assert.match(page, /presentation="popover"/)
   assert.match(page, /signatureRemoveConfirmOpen/)
   assert.doesNotMatch(page, /MargoActionSheet/)
+  assert.match(page, /margoMenuActionIcon/)
 })

@@ -19,7 +19,7 @@ import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
-const POPOVER_WIDTH_DEFAULT = 240
+const POPOVER_WIDTH_DEFAULT = 220
 const POPOVER_WIDTH_COMPACT = 172
 const POPOVER_ROW_H = 40
 const POPOVER_ROW_H_COMPACT = 34

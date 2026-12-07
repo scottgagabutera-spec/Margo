@@ -62,7 +62,7 @@
   --margo-frame-fill: rgba(255, 255, 255, 0.06);
   --margo-menu-scrim: rgba(7, 6, 10, 0.45);
   --margo-menu-radius: 20px;
-  --margo-menu-row-h: 48px;
+  --margo-menu-row-h: 44px;
   --margo-menu-label: 0.875rem;
   --margo-bar: rgba(10, 9, 13, 0.98);
   --margo-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -2917,8 +2917,9 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 }
 .margo-menu-sheet-root--popover .margo-menu-sheet__panel {
   border-radius: 16px;
-  max-width: 260px;
-  min-width: 220px;
+  max-width: 220px;
+  min-width: 0;
+  width: max-content;
   border: var(--margo-frame-border);
   background: var(--surface);
   animation: margo-menu-popover-in 160ms var(--ease-out);
@@ -3182,6 +3183,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   margin-top: 12px;
 }
 .margo-menu-sheet-root--popover .margo-menu-sheet__row {
+  font-weight: 600;
+  font-size: 0.9375rem;
   min-height: 44px;
   height: 44px;
 }
@@ -6841,6 +6844,7 @@ html, body {
   pointer-events: none;
   z-index: 5;
 }
+.margo-skeleton-shimmer,
 .margo-feed-skeleton-block {
   display: block;
   border-radius: 8px;
@@ -6858,10 +6862,23 @@ html, body {
   100% { background-position: -100% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .margo-skeleton-shimmer,
   .margo-feed-skeleton-block {
     animation: none;
     background: color-mix(in srgb, var(--border) 55%, transparent);
   }
+}
+
+.margo-feed-lyrics-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px;
+}
+.margo-feed-lyrics-skeleton__card {
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
 }
 .margo-feed-shorts-skeleton {
   display: flex;

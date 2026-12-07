@@ -38,6 +38,7 @@ import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { PenLineIcon, PlusIcon } from '@/components/icons'
+import { margoMenuActionIcon } from '@/lib/margo-menu-action-icons'
 import { FeedIconMore } from '@/components/feed-card-icons'
 import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
 import { MargoLongPressHint } from '@/components/margo-long-press-hint'
@@ -1350,13 +1351,13 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
           {
             id: 'edit',
             label: 'Edit',
-            icon: <PenLineIcon size={20} />,
+            icon: margoMenuActionIcon('edit'),
             onSelect: () => { router.push('/profile/edit') },
           },
           {
             id: 'replace',
             label: 'Replace',
-            icon: <PlusIcon size={20} />,
+            icon: margoMenuActionIcon('plus'),
             onSelect: () => { router.push('/profile/edit#signature') },
           },
           {
@@ -1364,11 +1365,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
             label: 'Remove',
             tone: 'destructive',
             separatorBefore: true,
-            icon: (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M4 6h16M9 6V4h6v2m-1 0v14H10V6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            ),
+            icon: margoMenuActionIcon('delete'),
             onSelect: () => setSignatureRemoveConfirmOpen(true),
           },
         ] satisfies MargoMenuSheetRow[]}

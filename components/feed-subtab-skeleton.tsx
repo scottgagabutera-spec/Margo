@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react'
 import type { FeedContentTab } from '@/lib/feed-content-tab'
 import { computeShortsCardDimensions } from '@/lib/shorts-frame-layout'
+import { FeedPostSkeletonList } from '@/components/margo-skeletons'
 
 type Props = {
   tab: FeedContentTab
@@ -49,15 +50,5 @@ export function FeedSubtabSkeleton({ tab, viewportWidth = 390, scrollAreaHeight 
     )
   }
 
-  return (
-    <div className="margo-feed-lyrics-skeleton" aria-busy>
-      {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="margo-feed-lyrics-skeleton__card">
-          <ShimmerBlock style={{ width: '88%', height: 18, marginBottom: 12 }} />
-          <ShimmerBlock style={{ width: '100%', height: 72 }} />
-          <ShimmerBlock style={{ width: '40%', height: 12, marginTop: 14 }} />
-        </div>
-      ))}
-    </div>
-  )
+  return <FeedPostSkeletonList count={3} />
 }

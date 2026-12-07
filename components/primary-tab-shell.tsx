@@ -126,6 +126,27 @@ function feedSectorScrollEl(pane: HTMLElement): HTMLElement {
   return active
 }
 
+/** Feed Lyrics/Memories/Shorts scrollers — attach persist listeners here, not the outer pane. */
+function feedScrollSurfaces(pane: HTMLElement): HTMLElement[] {
+  const sectors = pane.querySelectorAll<HTMLElement>('[data-margo-feed-subtab]')
+  if (sectors.length === 0) return [feedSectorScrollEl(pane)]
+  const out: HTMLElement[] = []
+  sectors.forEach((sector) => {
+    if (sector.getAttribute('data-margo-feed-subtab') === 'shorts') {
+      const pager = sector.querySelector<HTMLElement>('.margo-feed-shorts-pager')
+      out.push(pager ?? sector)
+    } else {
+      out.push(sector)
+    }
+  })
+  return out
+}
+
+function paneScrollSurfaces(tabId: PrimaryTabId, pane: HTMLElement): HTMLElement[] {
+  if (tabId === 'feed') return feedScrollSurfaces(pane)
+  return [pane]
+}
+
 /** Read scroll position from the active pane, else the window. */
 export function readActiveScrollTop(): number {
   const el = getActivePrimaryScrollEl()
@@ -1216,11 +1237,17 @@ export function PrimaryTabShell({
     const el = paneElsRef.current.get(activeTab)
     if (!el) return
     let raf = 0
-    const onScroll = () => {
+    const onScroll = (ev: Event) => {
       if (raf) return
       raf = window.requestAnimationFrame(() => {
         raf = 0
-        const surface = activeTab === 'feed' ? feedSectorScrollEl(el) : el
+        const target = ev.target
+        const surface =
+          target instanceof HTMLElement && el.contains(target)
+            ? target
+            : activeTab === 'feed'
+              ? feedSectorScrollEl(el)
+              : el
         const y = surface.scrollTop
         frozenScrollRef.current[activeTab] = y
         writeScrollLive(`primary:${activeTab}`, { y })
@@ -1232,8 +1259,15 @@ export function PrimaryTabShell({
         )
       })
     }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
+    const surfaces = paneScrollSurfaces(activeTab, el)
+    for (const surface of surfaces) {
+      surface.addEventListener('scroll', onScroll, { passive: true })
+    }
+    return () => {
+      for (const surface of surfaces) {
+        surface.removeEventListener('scroll', onScroll)
+      }
+    }
   }, [activeTab, onPrimarySurface])
 
   useLayoutEffect(() => {
@@ -1251,11 +1285,30 @@ export function PrimaryTabShell({
     if (!el) return
     const tabId = activeTab
 
-    const onScroll = () => {
+    const onScroll = (ev: Event) => {
       if (el.getAttribute('data-margo-primary-tab-active') !== '1') return
       const cs = getComputedStyle(el)
       if (cs.display === 'none' || Number(cs.opacity) === 0) return
       if (el.scrollLeft !== 0) el.scrollLeft = 0
+      const target = ev.target
+      const scrollSurface =
+        target instanceof HTMLElement && el.contains(target)
+          ? target
+          : tabId === 'feed'
+            ? feedSectorScrollEl(el)
+            : el
+      persistScroll(
+        frozenScrollRef.current,
+        tabId,
+        scrollSurface.scrollTop,
+        tabId === 'feed' ? feedAnchorFromPane(el) : undefined,
+      )
+    }
+    const surfaces = paneScrollSurfaces(tabId, el)
+    for (const surface of surfaces) {
+      surface.addEventListener('scroll', onScroll, { passive: true })
+    }
+    if (el.getAttribute('data-margo-primary-tab-active') === '1') {
       const scrollSurface = tabId === 'feed' ? feedSectorScrollEl(el) : el
       persistScroll(
         frozenScrollRef.current,
@@ -1264,9 +1317,11 @@ export function PrimaryTabShell({
         tabId === 'feed' ? feedAnchorFromPane(el) : undefined,
       )
     }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    onScroll()
-    return () => el.removeEventListener('scroll', onScroll)
+    return () => {
+      for (const surface of surfaces) {
+        surface.removeEventListener('scroll', onScroll)
+      }
+    }
   }, [activeTab, pathname])
 
   useEffect(() => {
