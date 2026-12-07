@@ -3336,6 +3336,8 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     box-sizing: border-box;
     display: flex;
     align-items: center;
+    background: transparent !important;
+    box-shadow: none !important;
   }
   html[data-margo-discover-mobile-layout] .margo-discover-compact-chrome > div {
     align-items: center;
