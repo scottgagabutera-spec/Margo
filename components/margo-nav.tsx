@@ -8,7 +8,8 @@ import { useAuthGate } from '@/components/supabase-auth-provider'
 import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
-import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import { scrollActiveTo, usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import { resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
 import { BackButton } from '@/components/back-button'
@@ -101,6 +102,7 @@ export function MargoNav() {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
+  const feedMobileLogoBar = isMobile && isOnFeed && !navBack
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -115,16 +117,22 @@ export function MargoNav() {
   if (shellHidden) return null
 
   return (
-    <nav ref={navElRef} className="margo-nav-bar" style={{
+    <nav
+      ref={navElRef}
+      className={feedMobileLogoBar ? 'margo-nav-bar margo-feed-mobile-logo-bar' : 'margo-nav-bar'}
+      style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-      paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: '24px',
-      paddingBottom: '14px',
-      paddingLeft: '24px',
+      paddingTop: feedMobileLogoBar
+        ? 'env(safe-area-inset-top, 0px)'
+        : 'calc(14px + env(safe-area-inset-top, 0px))',
+      paddingRight: feedMobileLogoBar ? '14px' : '24px',
+      paddingBottom: feedMobileLogoBar ? '0' : '14px',
+      paddingLeft: feedMobileLogoBar ? '14px' : '24px',
       background: 'var(--bg)',
-      boxShadow: '0 1px 24px rgba(0,0,0,0.35)',
+      boxShadow: feedMobileLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
-    }}>
+    }}
+    >
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: 'space-between',
@@ -152,13 +160,30 @@ export function MargoNav() {
             ) : null}
           </div>
         ) : (
-          <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
-            <MargoLogo tier="symbol" size={28} wordmark={showWordmark} rings />
-          </Link>
+          feedMobileLogoBar ? (
+            <Link
+              href="/"
+              aria-label="Margo — scroll feed to top"
+              className="margo-feed-mobile-logo-lockup"
+              onClick={(event) => {
+                event.preventDefault()
+                resetFeedTopChromeHide()
+                scrollActiveTo(0, 'smooth')
+              }}
+              style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
+            >
+              <span className="margo-feed-mobile-logo-dot" aria-hidden />
+              <span className="margo-feed-mobile-logo-word">Margo</span>
+            </Link>
+          ) : (
+            <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
+              <MargoLogo tier="symbol" size={28} wordmark={showWordmark} rings />
+            </Link>
+          )
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', pointerEvents: 'none' }}>
-          {isLanding || hideSongSearch ? null : (
+          {isLanding || hideSongSearch || feedMobileLogoBar ? null : (
             <div data-margo-nav-search style={{ pointerEvents: 'auto' }}><SearchNavLink /></div>
           )}
 

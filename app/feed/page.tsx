@@ -484,6 +484,14 @@ function FeedPageInner() {
     return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
   }, [feedLive, isMobileViewport])
   useEffect(() => {
+    const root = document.documentElement
+    if (feedLive && isMobileViewport === true) {
+      root.setAttribute('data-margo-feed-mobile-chrome', '1')
+      return () => root.removeAttribute('data-margo-feed-mobile-chrome')
+    }
+    root.removeAttribute('data-margo-feed-mobile-chrome')
+  }, [feedLive, isMobileViewport])
+  useEffect(() => {
     if (!feedLive) return
     resetFeedTopChromeHide()
     setLivePillScrollHidden(false)
@@ -1249,6 +1257,7 @@ function FeedPageInner() {
     const onReselect = (event: Event) => {
       const id = (event as CustomEvent<{ id?: string }>).detail?.id
       if (id !== 'feed') return
+      resetFeedTopChromeHide()
       paintFeedSubTab('lyrics')
       const params = applyFeedContentTab(new URLSearchParams(searchParams.toString()), 'lyrics')
       const qs = params.toString()

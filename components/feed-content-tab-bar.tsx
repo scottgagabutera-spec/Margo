@@ -90,7 +90,7 @@ export function FeedContentTabBar({ active, onChange, onPaintTab, shortsAvailabl
         ) : null}
       </div>
       <div className="margo-feed-content-tab-bar__search">
-        <SearchNavLink />
+        <SearchNavLink compact />
       </div>
     </div>
   )

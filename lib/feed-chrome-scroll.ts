@@ -16,7 +16,7 @@ export function resolveFeedChromeMode(
   if (deltaY > 0 && scrollTopPx > HIDE_AFTER_TOP) return 'hidden'
   if (deltaY < 0) {
     if (scrollTopPx < TOP_SNAP_PX) return 'full'
-    if (prevMode === 'hidden' || prevMode === 'tabs') return 'tabs'
+    if (prevMode === 'hidden' || prevMode === 'tabs') return 'full'
     return prevMode
   }
   return prevMode

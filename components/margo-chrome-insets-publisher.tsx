@@ -30,6 +30,12 @@ export function MargoChromeInsetsPublisher() {
     const observed = new WeakSet<Element>()
 
     const publishHeader = () => {
+      if (root.hasAttribute('data-margo-feed-mobile-chrome')) {
+        publishRootChromePx('--margo-header-h', 32)
+        publishRootChromePx('--nav-height', 32)
+        publishRootChromePx('--margo-header-bottom', 32)
+        return
+      }
       const { bottom, height } = measureMargoHeaderBottom()
       publishRootChromePx('--margo-header-h', height)
       publishRootChromePx('--nav-height', height)
@@ -55,8 +61,9 @@ export function MargoChromeInsetsPublisher() {
     }
 
     const publishFeedTabs = () => {
-      /** Fixed layout token — do not measure the tab bar (breaks hide/show + scroll pad). */
-      publishRootChromePx('--margo-feed-tab-bar-h', 44)
+      /** Fixed layout tokens — do not measure the tab bar (breaks hide/show + scroll pad). */
+      const tabH = root.hasAttribute('data-margo-feed-mobile-chrome') ? 36 : 44
+      publishRootChromePx('--margo-feed-tab-bar-h', tabH)
     }
 
     const publishTabBar = () => {
@@ -95,8 +102,15 @@ export function MargoChromeInsetsPublisher() {
     const domMo = new MutationObserver(scheduleDom)
     domMo.observe(document.body, { childList: true, subtree: true })
 
-    const attrMo = new MutationObserver(() => publishTabBar())
-    attrMo.observe(root, { attributes: true, attributeFilter: ['data-margo-keyboard'] })
+    const attrMo = new MutationObserver(() => {
+      publishHeader()
+      publishFeedTabs()
+      publishTabBar()
+    })
+    attrMo.observe(root, {
+      attributes: true,
+      attributeFilter: ['data-margo-keyboard', 'data-margo-feed-mobile-chrome'],
+    })
 
     return () => {
       observers.forEach((ro) => ro.disconnect())
