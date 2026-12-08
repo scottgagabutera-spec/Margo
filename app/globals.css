@@ -2326,7 +2326,12 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   padding-top: 10px;
 }
 .margo-feed-post-list > .margo-post-card--portrait-feed:first-child {
-  margin-top: 26px;
+  margin-top: 10px;
+}
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-post-list > .margo-post-card--portrait-feed:first-child {
+    margin-top: 26px;
+  }
 }
 .margo-post-card__portrait-slot {
   position: absolute;
@@ -7704,8 +7709,10 @@ html, body {
   opacity: 0.22;
   pointer-events: none;
 }
-.margo-feed-post-list > .margo-feed-lyrics-skeleton__card--portrait:first-child {
-  margin-top: 26px;
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-post-list > .margo-feed-lyrics-skeleton__card--portrait:first-child {
+    margin-top: 26px;
+  }
 }
 .margo-feed-shorts-skeleton {
   display: flex;
