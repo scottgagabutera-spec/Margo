@@ -7,6 +7,7 @@ import {
   resolveDiscoverChromeMode,
   type DiscoverChromeMode,
 } from '@/lib/discover-chrome-scroll'
+import { resolveFeedChromeModeFromScrollTop } from '@/lib/feed-chrome-scroll'
 
 const CHROME_ATTR = 'data-margo-discover-chrome'
 
@@ -90,8 +91,10 @@ export function useDiscoverTopChromeHide(enabled: boolean) {
       target = resolveDiscoverScrollTarget()
       if (!target) return false
       lastY.current = readDiscoverScrollY(target)
-      modeRef.current = 'full'
-      applyDiscoverChromeMode('full')
+      const feedMode = resolveFeedChromeModeFromScrollTop(lastY.current)
+      const initial: DiscoverChromeMode = feedMode === 'hidden' ? 'hidden' : 'full'
+      modeRef.current = initial
+      applyDiscoverChromeMode(initial)
       if (target.kind === 'window') {
         window.addEventListener('scroll', onScroll, { passive: true })
       } else {

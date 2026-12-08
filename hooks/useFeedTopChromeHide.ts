@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { FeedContentTab } from '@/lib/feed-content-tab'
 import {
   resolveFeedChromeMode,
+  resolveFeedChromeModeFromScrollTop,
   type FeedChromeMode,
 } from '@/lib/feed-chrome-scroll'
 import {
@@ -57,8 +58,9 @@ export function useFeedTopChromeHide(
       scroller = feedTopChromeScrollListenerTarget(activeTab)
       if (!scroller) return false
       lastY.current = readFeedSectorScrollTop(activeTab)
-      modeRef.current = 'full'
-      applyFeedChromeMode('full')
+      const initial = resolveFeedChromeModeFromScrollTop(lastY.current)
+      modeRef.current = initial
+      applyFeedChromeMode(initial)
       scroller.addEventListener('scroll', onScroll, { passive: true })
       return true
     }

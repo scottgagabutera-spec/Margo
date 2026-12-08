@@ -31,6 +31,7 @@ import { PostHogProvider } from '@/components/analytics/posthog-provider'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { margoSchemaSameAs } from '@/lib/social-links'
+import { MOBILE_CHROME_BOOT_SCRIPT } from '@/lib/mobile-chrome-boot-script'
 
 const lora = Lora({
   subsets: ['latin'],
@@ -174,6 +175,9 @@ export default function RootLayout({
               },
             }),
           }}
+        />
+        <script
+          dangerouslySetInnerHTML={{ __html: MOBILE_CHROME_BOOT_SCRIPT }}
         />
       </head>
       <body

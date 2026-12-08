@@ -142,10 +142,10 @@ export function MargoNav() {
         mobileWordmarkLockup || discoverScrollChrome
           ? 'env(safe-area-inset-top, 0px)'
           : 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: mobileWordmarkLockup || discoverScrollChrome ? '12px' : '24px',
+      paddingRight: mobileWordmarkLockup || discoverScrollChrome ? '16px' : '24px',
       paddingBottom:
         mobilePrimaryLogoBar || discoverScrollChrome ? '0' : '14px',
-      paddingLeft: mobileWordmarkLockup || discoverScrollChrome ? '12px' : '24px',
+      paddingLeft: mobileWordmarkLockup || discoverScrollChrome ? '16px' : '24px',
       background: mobilePrimaryLogoBar ? 'transparent' : 'var(--bg)',
       boxShadow: mobilePrimaryLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
@@ -185,7 +185,7 @@ export function MargoNav() {
               className="margo-mobile-logo-lockup"
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
-              <MargoLogo tier="symbol" size={24} wordmark rings={false} />
+              <MargoLogo tier="symbol" size={28} wordmark wordmarkSizePx={15} rings={false} />
             </Link>
           ) : (
             <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>

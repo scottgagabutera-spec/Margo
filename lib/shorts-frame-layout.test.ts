@@ -4,6 +4,8 @@ import {
   computeShortsCardDimensions,
   computeShortsFrameLayoutForViewport,
   SHORTS_DESKTOP_MIN_WIDTH,
+  SHORTS_VERTICAL_GAP_TOTAL_PX,
+  SHORTS_WIDTH_RATIO,
 } from './shorts-frame-layout.ts'
 
 const CHROME = { navPx: 72, feedTabBarPx: 40, vibeBarPx: 0, mobileTabBarPx: 80 }
@@ -14,13 +16,20 @@ function layout(w: number, h: number) {
 
 function scrollAreaHeight(h: number, desktop: boolean) {
   const top = CHROME.navPx + CHROME.feedTabBarPx
-  return desktop ? Math.max(200, h - top) : Math.max(200, h - top - CHROME.mobileTabBarPx)
+  return desktop ? Math.max(200, h - top) : Math.max(120, h - top - CHROME.mobileTabBarPx)
 }
 
 function expectedCard(w: number, h: number, desktop: boolean) {
   const scroll = scrollAreaHeight(h, desktop)
   const availW = desktop ? w - 2 * (52 + 24) : w
-  return computeShortsCardDimensions(availW, scroll)
+  if (desktop) {
+    return computeShortsCardDimensions(availW, scroll, { desktop: true })
+  }
+  const byWidth = SHORTS_WIDTH_RATIO * w
+  const byHeight = Math.max(0, scroll - SHORTS_VERTICAL_GAP_TOTAL_PX) * (9 / 16)
+  const frameWidthPx = Math.min(byWidth, byHeight)
+  const frameHeightPx = frameWidthPx * (16 / 9)
+  return { frameWidthPx, frameHeightPx }
 }
 
 describe('computeShortsFrameLayoutForViewport', () => {

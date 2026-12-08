@@ -36,8 +36,9 @@ The Symbol IS the Margo logo. The dash below the M is what makes it distinctly M
 | Context | Tier | Props |
 |---------|------|-------|
 | Browser favicon | Mark (1) | size={16} |
-| **Feed** app nav (`/feed`) | Lockup (3) | size={28} **wordmark** rings |
-| **Other primary tabs** (Discover, Compose, Alerts, You) | Symbol (2) | size={28} rings — **no wordmark** (tab owns the label) |
+| **Feed** app nav (`/feed`) | Lockup (3) | mark **28px**, wordmark **15px** Sora 700 / **2px** tracking, **no rings**, tap → `/` |
+| **Discover home** (`/discover`) | Lockup (3) | same mobile lockup as Feed; **no wordmark** on Compose / You / Hub |
+| **Other primary tabs** (Compose, Alerts, You) | Symbol (2) | size={28} rings — **no wordmark** (tab owns the label) |
 | **Detail** (profile, post, search, settings, studio, …) | Symbol (2) | size={28} rings — **no wordmark**; Back + content title own the header |
 | Landing page nav (`/`) | Lockup (3) | size={36} wordmark rings |
 | Karaoke `/song/[id]` | — | **Neither** — immersive; no app nav |

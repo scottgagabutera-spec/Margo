@@ -23,7 +23,10 @@ import { PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE } from '@/lib/promote-shorts-card'
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons'
 import { FeedSubtabSkeleton } from '@/components/feed-subtab-skeleton'
 import {
+  computeShortsCardDimensions,
   computeShortsFrameLayoutForViewport,
+  readMobileViewportHeight,
+  shortsMobileFeedChromeInput,
   SHORTS_DESKTOP_MIN_WIDTH,
   type ShortsFrameLayout,
 } from '@/lib/shorts-frame-layout'
@@ -321,43 +324,55 @@ export function FeedShortsPager({
     const rootEl = document.documentElement
     const styles = getComputedStyle(rootEl)
     const shortsChrome = rootEl.getAttribute('data-margo-feed-chrome') === 'shorts'
-    const nav = shortsChrome
-      ? 0
-      : parseFloat(styles.getPropertyValue('--nav-height')) || 72
-    const tabBar = shortsChrome
-      ? parseFloat(styles.getPropertyValue('--margo-mobile-secondary-h')) || 36
-      : parseFloat(styles.getPropertyValue('--margo-feed-tab-bar-h')) || 40
-    const vibeBar =
-      shortsChrome || !vibeFilterActive
-        ? 0
-        : parseFloat(styles.getPropertyValue('--margo-feed-vibe-bar-h')) || 0
-    const mobileTabBar = parseFloat(styles.getPropertyValue('--margo-tabbar-h')) || 80
-    const belowPill = shortsChrome
-      ? parseFloat(styles.getPropertyValue('--margo-shorts-below-pill')) || 12
-      : 0
-    const aboveTabBar = shortsChrome
-      ? parseFloat(styles.getPropertyValue('--margo-shorts-above-tabbar')) || 12
-      : 0
+    const shell = root.parentElement
+    const shellH =
+      shell instanceof HTMLElement
+        ? Math.round(shell.getBoundingClientRect().height)
+        : 0
+    const viewportW = window.innerWidth
+    const viewportH = readMobileViewportHeight()
+    const stridePx = Math.max(1, shellH || root.clientHeight || 1)
 
-    const layout = computeShortsFrameLayoutForViewport(
-      window.innerWidth,
-      window.innerHeight,
-      {
+    let layout: ShortsFrameLayout
+    if (shortsChrome && viewportW < SHORTS_DESKTOP_MIN_WIDTH) {
+      const chrome = shortsMobileFeedChromeInput()
+      const scrollAreaHeightPx = Math.max(120, stridePx)
+      const { frameWidthPx, frameHeightPx } = computeShortsCardDimensions(
+        viewportW,
+        scrollAreaHeightPx,
+      )
+      layout = {
+        frameWidthPx,
+        frameHeightPx,
+        columns: 1,
+        slideStridePx: stridePx,
+        scrollAreaHeightPx,
+      }
+    } else {
+      const nav = shortsChrome
+        ? 0
+        : parseFloat(styles.getPropertyValue('--nav-height')) || 72
+      const tabBar = shortsChrome
+        ? shortsMobileFeedChromeInput().feedTabBarPx
+        : parseFloat(styles.getPropertyValue('--margo-feed-tab-bar-h')) || 40
+      const vibeBar =
+        shortsChrome || !vibeFilterActive
+          ? 0
+          : parseFloat(styles.getPropertyValue('--margo-feed-vibe-bar-h')) || 0
+      const mobileTabBar = shortsMobileFeedChromeInput().mobileTabBarPx
+      const belowPill = shortsChrome ? shortsMobileFeedChromeInput().belowPillPx ?? 0 : 0
+      const aboveTabBar = shortsChrome ? shortsMobileFeedChromeInput().aboveTabBarPx ?? 0 : 0
+      layout = computeShortsFrameLayoutForViewport(viewportW, viewportH, {
         navPx: nav,
         feedTabBarPx: tabBar,
         vibeBarPx: vibeBar,
         mobileTabBarPx: mobileTabBar,
         belowPillPx: belowPill,
         aboveTabBarPx: aboveTabBar,
-      },
-    )
-    const shell = root.parentElement
-    const viewportH =
-      shell instanceof HTMLElement
-        ? Math.round(shell.getBoundingClientRect().height)
-        : Math.max(1, root.clientHeight || layout.slideStridePx)
-    const stridePx = Math.max(1, viewportH)
-    layoutRef.current = { ...layout, slideStridePx: stridePx }
+      })
+      layout = { ...layout, slideStridePx: stridePx }
+    }
+    layoutRef.current = layout
     root.style.setProperty('--margo-shorts-frame-w', `${layout.frameWidthPx}px`)
     root.style.setProperty('--margo-shorts-frame-h', `${layout.frameHeightPx}px`)
     root.style.setProperty('--margo-shorts-slide-h', `${stridePx}px`)

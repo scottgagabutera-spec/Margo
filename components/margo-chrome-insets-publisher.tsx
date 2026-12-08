@@ -42,6 +42,13 @@ export function MargoChromeInsetsPublisher() {
         'data-margo-mobile-chrome-surface',
       ) as MobilePrimaryChromeSurface | null
       if (surface) {
+        const shorts = root.getAttribute('data-margo-feed-chrome') === 'shorts'
+        if (shorts) {
+          publishRootChromePx('--margo-header-h', 0, { allowZero: true })
+          publishRootChromePx('--nav-height', 0, { allowZero: true })
+          publishRootChromePx('--margo-header-bottom', 0, { allowZero: true })
+          return
+        }
         publishRootChromePx('--margo-header-h', MOBILE_LOGO_BAR_H_PX)
         publishRootChromePx('--nav-height', MOBILE_LOGO_BAR_H_PX)
         publishRootChromePx('--margo-header-bottom', MOBILE_LOGO_BAR_H_PX)
