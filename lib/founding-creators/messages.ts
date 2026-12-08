@@ -7,6 +7,7 @@ export const FOUNDING_CREATOR_MESSAGES: Record<string, string> = {
   milestone_75: 'Three quarters done. You are so close to sealing your founder chapter.',
   sealed:
     'You sealed your Founding Creator term. Thank you for showing up — your badge stays with you.',
+  /** Separate from welcome; key monthly_YYYY-MM fires at most once per UTC month. */
   monthly: 'New month, fresh week — drop a lyric when inspiration hits.',
   nudge: 'We miss your lyrics. Even one line this week keeps your founder momentum alive.',
 }

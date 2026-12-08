@@ -39,6 +39,7 @@ function milestoneKey(percent: number): string | null {
   return null
 }
 
+/** Insert event row first (unique profile_id + event_key); notify only if insert wins. */
 async function recordEventAndNotify(
   admin: SupabaseClient,
   profileId: string,
@@ -119,6 +120,7 @@ export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
 
     const events: Array<{ key: string; body: string }> = []
 
+    // One-time keys: welcome, milestone_*, sealed. Per-month: monthly_YYYY-MM (not a repeat welcome).
     events.push({
       key: 'welcome',
       body: FOUNDING_CREATOR_MESSAGES.welcome,
