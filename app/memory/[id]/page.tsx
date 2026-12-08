@@ -11,6 +11,7 @@ import { MARGO_SITE_ORIGIN } from '@/lib/moment/site-origin'
 import { toast } from 'sonner'
 import type { MemoryReplyRow } from '@/app/api/memories/[id]/replies/route'
 import { readStashedMemory, clearStashedMemory } from '@/lib/memory/detail-stash'
+import { claimMemoryViewPost } from '@/lib/memory/view-post-once'
 import { feedReturnFallbackHref } from '@/lib/feed-exit-nav'
 
 type MemoryWithViews = MemoryPublic & { viewCount?: number }
@@ -62,7 +63,7 @@ export default function MemoryDetailPage() {
   useRegisterNavBack({ preferHistory: true, fallbackHref: feedReturnFallbackHref() })
 
   const recordView = useCallback(() => {
-    if (!id) return
+    if (!id || !claimMemoryViewPost(id)) return
     void (async () => {
       try {
         const { getMargoSessionId } = await import('@/lib/engagement/session')
