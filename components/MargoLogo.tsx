@@ -12,6 +12,8 @@ interface MargoLogoProps {
   /** Gold drop-shadow on the mark SVG. */
   glow?: boolean
   wordmark?: boolean
+  /** Override scaled wordmark size (px); default is 0.5 × mark size. */
+  wordmarkSizePx?: number
   /** Wordmark only — no circular M mark (hero / search lockup). */
   wordmarkOnly?: boolean
 }
@@ -22,10 +24,14 @@ export default function MargoLogo({
   rings = false,
   glow = true,
   wordmark = false,
+  wordmarkSizePx,
   wordmarkOnly = false,
 }: MargoLogoProps) {
   // Scale wordmark with symbol: 28px → 14px, 36px → 18px (0.5 × mark)
-  const wordmarkPx = Math.max(11, Math.round(size * 0.5))
+  const wordmarkPx =
+    wordmarkSizePx != null
+      ? wordmarkSizePx
+      : Math.max(11, Math.round(size * 0.5))
 
   if (wordmarkOnly) {
     return (

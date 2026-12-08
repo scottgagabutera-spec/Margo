@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import MargoLogo from '@/components/MargoLogo'
 import { useIdentity } from '@/hooks/useIdentity'
 import { useAuthGate } from '@/components/supabase-auth-provider'
@@ -9,6 +9,8 @@ import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import { isDiscoverScrollChromePath } from '@/lib/discover-chrome-tokens'
+import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
 import { BackButton } from '@/components/back-button'
@@ -101,6 +103,15 @@ export function MargoNav() {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
+  const mobileChromeSurface = useMemo(
+    () => (isMobile ? resolveMobilePrimaryChromeSurface(pathname) : null),
+    [isMobile, pathname],
+  )
+  const mobilePrimaryLogoBar = mobileChromeSurface === 'feed' && !navBack
+  const discoverPrimaryLogoBar = isMobile && pathname === '/discover'
+  const discoverScrollChrome =
+    isMobile && isDiscoverScrollChromePath(pathname)
+  const mobileWordmarkLockup = mobilePrimaryLogoBar || discoverPrimaryLogoBar
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -115,16 +126,31 @@ export function MargoNav() {
   if (shellHidden) return null
 
   return (
-    <nav ref={navElRef} className="margo-nav-bar" style={{
+    <nav
+      ref={navElRef}
+      className={[
+        'margo-nav-bar',
+        mobilePrimaryLogoBar ? 'margo-mobile-logo-bar margo-mobile-chrome-hideable' : '',
+        discoverScrollChrome ? 'margo-discover-chrome-hideable' : '',
+        discoverScrollChrome ? 'margo-discover-top-nav' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-      paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: '24px',
-      paddingBottom: '14px',
-      paddingLeft: '24px',
-      background: 'var(--bg)',
-      boxShadow: '0 1px 24px rgba(0,0,0,0.35)',
+      paddingTop:
+        mobileWordmarkLockup || discoverScrollChrome
+          ? 'env(safe-area-inset-top, 0px)'
+          : 'calc(14px + env(safe-area-inset-top, 0px))',
+      paddingRight: mobileWordmarkLockup || discoverScrollChrome ? '16px' : '24px',
+      paddingBottom:
+        mobilePrimaryLogoBar || discoverScrollChrome ? '0' : '14px',
+      paddingLeft: mobileWordmarkLockup || discoverScrollChrome ? '16px' : '24px',
+      background: mobilePrimaryLogoBar ? 'transparent' : 'var(--bg)',
+      boxShadow: mobilePrimaryLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
-    }}>
+    }}
+    >
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: 'space-between',
@@ -152,13 +178,24 @@ export function MargoNav() {
             ) : null}
           </div>
         ) : (
-          <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
-            <MargoLogo tier="symbol" size={28} wordmark={showWordmark} rings />
-          </Link>
+          mobileWordmarkLockup ? (
+            <Link
+              href="/"
+              aria-label="Margo — expression home"
+              className="margo-mobile-logo-lockup"
+              style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
+            >
+              <MargoLogo tier="symbol" size={28} wordmark wordmarkSizePx={15} rings={false} />
+            </Link>
+          ) : (
+            <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>
+              <MargoLogo tier="symbol" size={28} wordmark={showWordmark} rings />
+            </Link>
+          )
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', pointerEvents: 'none' }}>
-          {isLanding || hideSongSearch ? null : (
+          {isLanding || hideSongSearch || (mobilePrimaryLogoBar && mobileChromeSurface === 'feed') ? null : (
             <div data-margo-nav-search style={{ pointerEvents: 'auto' }}><SearchNavLink /></div>
           )}
 

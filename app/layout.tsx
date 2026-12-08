@@ -13,6 +13,7 @@ import { HubProvider } from '@/components/hub-menu'
 import { NavBackProvider } from '@/components/nav-back'
 import { ChromeModePublisher } from '@/components/chrome-mode'
 import { MargoChromeInsetsPublisher } from '@/components/margo-chrome-insets-publisher'
+import { MargoMobileChromeSurface } from '@/components/margo-mobile-chrome-surface'
 import { MargoNavTiming } from '@/components/margo-nav-timing'
 import { AuthReturnRestorer } from '@/components/auth-return-restorer'
 import { AuthGateHost } from '@/components/auth-gate-host'
@@ -30,6 +31,7 @@ import { PostHogProvider } from '@/components/analytics/posthog-provider'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { margoSchemaSameAs } from '@/lib/social-links'
+import { MOBILE_CHROME_BOOT_SCRIPT } from '@/lib/mobile-chrome-boot-script'
 
 const lora = Lora({
   subsets: ['latin'],
@@ -174,6 +176,9 @@ export default function RootLayout({
             }),
           }}
         />
+        <script
+          dangerouslySetInnerHTML={{ __html: MOBILE_CHROME_BOOT_SCRIPT }}
+        />
       </head>
       <body
         className="antialiased min-h-screen"
@@ -199,6 +204,7 @@ export default function RootLayout({
                   <HubProvider>
                   <NavBackProvider>
                   <ChromeModePublisher />
+                  <MargoMobileChromeSurface />
                   <MargoChromeInsetsPublisher />
                   <MargoNavTiming />
                   <Suspense fallback={null}>

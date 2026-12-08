@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { FeedContentTab } from '@/lib/feed-content-tab'
+import { FEED_CONTENT_TAB_DEFS } from '@/lib/feed-content-tab-defs'
 import { useTapAck } from '@/hooks/use-tap-ack'
 import { SearchNavLink } from '@/components/hub-menu'
 
@@ -12,13 +13,6 @@ type Props = {
   /** When false, Shorts tab is visible but shows empty state when selected. */
   shortsAvailable?: boolean
 }
-
-const TABS: { id: FeedContentTab; label: string }[] = [
-  { id: 'lyrics', label: 'Lyrics' },
-  { id: 'memories', label: 'Memories' },
-  { id: 'shorts', label: 'Shorts' },
-  { id: 'echoes', label: 'Echoes' },
-]
 
 export function FeedContentTabBar({ active, onChange, onPaintTab, shortsAvailable = true }: Props) {
   const { ack, isAcked } = useTapAck()
@@ -57,14 +51,17 @@ export function FeedContentTabBar({ active, onChange, onPaintTab, shortsAvailabl
   })
 
   return (
-    <div className="margo-feed-content-tab-bar" role="presentation">
+    <div
+      className="margo-feed-content-tab-bar margo-mobile-chrome-hideable margo-mobile-chrome-secondary"
+      role="presentation"
+    >
       <div
         ref={scrollRef}
         className="margo-feed-content-tab-bar__scroll"
         role="tablist"
         aria-label="Feed content"
       >
-        {TABS.map(({ id, label }) => (
+        {FEED_CONTENT_TAB_DEFS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -90,7 +87,7 @@ export function FeedContentTabBar({ active, onChange, onPaintTab, shortsAvailabl
         ) : null}
       </div>
       <div className="margo-feed-content-tab-bar__search">
-        <SearchNavLink />
+        <SearchNavLink compact />
       </div>
     </div>
   )

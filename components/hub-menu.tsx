@@ -721,7 +721,7 @@ export function HubTabButton({
   )
 }
 
-export function SearchNavLink() {
+export function SearchNavLink({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname()
   const { open } = useHub()
   const href = searchHrefForPath(pathname, open ? '/hub' : null)
@@ -731,6 +731,8 @@ export function SearchNavLink() {
     typeof href === 'string' && href.includes('from=')
       ? new URLSearchParams(href.split('?')[1] || '').get('from')
       : scope.backHref
+  const hit = compact ? 36 : TOUCH
+  const icon = compact ? 16 : 20
   return (
     <PendingNavLink
       href={href}
@@ -740,21 +742,21 @@ export function SearchNavLink() {
         freezeSearchUnderlay(from ?? pathname)
       }}
       aria-label={scope.placeholder}
-      ringSize={18}
+      ringSize={compact ? 16 : 18}
       style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        width: TOUCH,
-        height: TOUCH,
+        width: hit,
+        height: hit,
         position: 'relative',
         boxSizing: 'border-box',
         flexShrink: 0,
-        borderRadius: '8px',
+        borderRadius: compact ? '999px' : '8px',
       }}
     >
       <SearchIcon
-        size={20}
+        size={icon}
         color={active ? 'var(--gold)' : 'rgba(255,255,255,0.5)'}
       />
     </PendingNavLink>

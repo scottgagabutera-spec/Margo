@@ -480,8 +480,8 @@ function FeedPageInner() {
   )
   useEffect(() => {
     if (!feedLive || isMobileViewport !== true) return
-    document.documentElement.setAttribute('data-margo-feed-tab-search', '1')
-    return () => document.documentElement.removeAttribute('data-margo-feed-tab-search')
+    document.documentElement.setAttribute('data-margo-chrome-search-in-pill', 'feed')
+    return () => document.documentElement.removeAttribute('data-margo-chrome-search-in-pill')
   }, [feedLive, isMobileViewport])
   useEffect(() => {
     if (!feedLive) return
@@ -1249,6 +1249,7 @@ function FeedPageInner() {
     const onReselect = (event: Event) => {
       const id = (event as CustomEvent<{ id?: string }>).detail?.id
       if (id !== 'feed') return
+      resetFeedTopChromeHide()
       paintFeedSubTab('lyrics')
       const params = applyFeedContentTab(new URLSearchParams(searchParams.toString()), 'lyrics')
       const qs = params.toString()

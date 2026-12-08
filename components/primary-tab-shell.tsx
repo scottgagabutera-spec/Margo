@@ -164,6 +164,12 @@ export function readActiveScrollTop(): number {
 export function scrollActiveTo(top: number, behavior: ScrollBehavior = 'auto') {
   const el = getActivePrimaryScrollEl()
   if (el) {
+    if (el.getAttribute('data-margo-primary-tab') === 'feed') {
+      const sector = feedSectorScrollEl(el)
+      sector.scrollTo({ top, behavior })
+      if (top === 0) alignFeedPrimaryFrozenScroll(0)
+      return
+    }
     el.scrollTo({ top, behavior })
     return
   }
