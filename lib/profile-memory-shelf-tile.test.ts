@@ -7,5 +7,7 @@ test('profile shelf tile uses carousel meta without username row', () => {
   const css = readFileSync(new URL('../app/profile/profile-surface.css', import.meta.url), 'utf8')
   assert.match(tile, /MemoryShelfTileMeta variant="carousel"/)
   assert.doesNotMatch(tile, /below-user/)
-  assert.match(css, /margo-profile-memory-tile__below-title[\s\S]*-webkit-line-clamp:\s*1/)
+  assert.match(tile, /margo-shelf-carousel-tile__title/)
+  const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+  assert.match(globals, /margo-shelf-carousel-tile__title[\s\S]*-webkit-line-clamp:\s*2/)
 })

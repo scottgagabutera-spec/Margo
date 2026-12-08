@@ -47,6 +47,8 @@ import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
 import { ProfileSurfaceActionBar } from '@/components/profile-surface-action-bar'
 import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-identity-header'
+import { MargoFollowButton } from '@/components/margo-follow-button'
+import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FoundingCreatorProgressCard } from '@/components/founding-creator-progress-card'
 import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
@@ -847,6 +849,20 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   artistStatus={profile.artistStatus}
                   isFoundingCreator={profile.isFoundingCreator}
                   onAvatarClick={() => setAvatarLightboxOpen(true)}
+                  followSlot={
+                    !isOwnProfile ? (
+                      <MargoFollowButton
+                        profileId={profile.id}
+                        signInReturnTo={`/profile/${profile.username}`}
+                        onToggle={handleVisitorFollowClick}
+                        following={!!user && followStatus === 'accepted'}
+                        label={!user ? 'Follow' : followLabel}
+                        busy={followBusy}
+                        disabled={!socialActionsReady || followBusy || followLabel === 'Requested'}
+                        className="margo-profile-identity-follow"
+                      />
+                    ) : null
+                  }
                 />
               )}
             </div>
@@ -894,6 +910,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                 messageUnreadCount={isOwnProfile ? inboxUnread : partnerUnread}
                 onShare={() => { void handleShareProfile() }}
                 shareBusy={shareBusy}
+                hideFollow={!isOwnProfile}
               />
             </div>
 
@@ -1194,7 +1211,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     {memoryLayout === 'grid' ? (
                       <div className="margo-profile-memories-tab__grid">
                         {profileMemories.map((m) => (
-                          <MemoryCard key={m.id} memory={m} variant="profileGrid" />
+                          <MemoryFeedGridTile key={m.id} memory={m} videoPreview={false} />
                         ))}
                       </div>
                     ) : (

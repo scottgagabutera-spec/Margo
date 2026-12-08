@@ -44,6 +44,9 @@ import {
 } from '@/hooks/useFeedMemories'
 import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
+import { FeedMemoriesAuthorFilter } from '@/components/feed-memories-author-filter'
+import { fetchMemoriesByUsername } from '@/lib/feed-memories-by-author'
+import type { MemoryPublic } from '@/lib/memory/types'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
 import { buildFeedPeoplePool } from '@/lib/feed-people-pool'
@@ -823,9 +826,32 @@ function FeedPageInner() {
   )
 
   const [memoryKindFilter, setMemoryKindFilter] = useState<MemoryFilterKind>('all')
+  const memoriesByAuthor = (searchParams.get('by') || '').trim().toLowerCase()
+  const [authorMemories, setAuthorMemories] = useState<MemoryPublic[]>([])
+  const [authorMemoriesLoading, setAuthorMemoriesLoading] = useState(false)
+
+  useEffect(() => {
+    if (!memoriesByAuthor) {
+      setAuthorMemories([])
+      setAuthorMemoriesLoading(false)
+      return
+    }
+    let cancelled = false
+    setAuthorMemoriesLoading(true)
+    void fetchMemoriesByUsername(memoriesByAuthor).then((list) => {
+      if (cancelled) return
+      setAuthorMemories(list)
+      setAuthorMemoriesLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [memoriesByAuthor])
+
+  const memoriesForGrid = memoriesByAuthor ? authorMemories : feedGridMemories
   const feedGridMemoriesByKind = useMemo(
-    () => feedGridMemories.filter((m) => memoryMatchesFilter(m, memoryKindFilter)),
-    [feedGridMemories, memoryKindFilter],
+    () => memoriesForGrid.filter((m) => memoryMatchesFilter(m, memoryKindFilter)),
+    [memoriesForGrid, memoryKindFilter],
   )
 
   const openMemoryId = searchParams.get('openMemory')?.trim() || ''
@@ -1541,9 +1567,12 @@ function FeedPageInner() {
               </button>
             ))}
           </div>
-          {feedGridShowSkeleton ? (
+          {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
+          {memoriesByAuthor && authorMemoriesLoading ? (
+            <FeedMemoriesGridSkeleton count={4} />
+          ) : feedGridShowSkeleton && !memoriesByAuthor ? (
             <FeedMemoriesGridSkeleton count={6} />
-          ) : feedGridError ? (
+          ) : feedGridError && !memoriesByAuthor ? (
             <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
               Couldn&apos;t load memories.{' '}
               <button
@@ -1562,7 +1591,7 @@ function FeedPageInner() {
                 Try again
               </button>
             </p>
-          ) : feedGridShowEmpty ? (
+          ) : feedGridShowEmpty && !memoriesByAuthor ? (
             <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
               No memories in your feed yet.
             </p>
@@ -1582,7 +1611,7 @@ function FeedPageInner() {
                   <FeedMemoriesGridSkeleton count={3} />
                 </div>
               ) : null}
-              {feedGridHasMore ? (
+              {feedGridHasMore && !memoriesByAuthor ? (
                 <div ref={feedMemoriesSentinelRef} className="margo-feed-memories-grid-sentinel" aria-hidden />
               ) : null}
             </>

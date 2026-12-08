@@ -1,81 +1,25 @@
 'use client'
 
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { memoryCaptionTitle } from '@/lib/memory/display-caption'
-import { memoryGridCoverSource, memoryFeedRowThumbnailUrl } from '@/lib/memory/feed-thumbnail-url'
-import { memoryWordsOnlyBackground } from '@/lib/memory/words-only-palette'
-import type { MemoryPublic } from '@/lib/memory/types'
 import { leaveFeedToMemory } from '@/lib/feed-exit-nav'
-import { MemoryShelfTileMeta } from '@/components/memory-shelf-tile-meta'
-import { MemoryShelfTileOverlays } from '@/components/memory-shelf-tile-overlays'
-import { MemoryTileSongChip } from '@/components/memory-tile-song-chip'
-import { PlayPauseIcon } from '@/components/play-pause-icon'
-import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
+import type { MemoryPublic } from '@/lib/memory/types'
+import { memoryCaptionTitle } from '@/lib/memory/display-caption'
+import {
+  MemoryShelfCarouselTileBody,
+  MemoryShelfCarouselTileButton,
+} from '@/components/memory-shelf-carousel-tile'
 
-const lyricFont = LYRIC_FONT
-const uiFont = UI_FONT
-
-export function FeedMemoryRowTile({ memory: initial, priority = false }: { memory: MemoryPublic; priority?: boolean }) {
+export function FeedMemoryRowTile({ memory, priority = false }: { memory: MemoryPublic; priority?: boolean }) {
   const router = useRouter()
-  const [memory, setMemory] = useState(initial)
-  useEffect(() => setMemory(initial), [initial])
-
   const title = memoryCaptionTitle(memory)
-  const { src, wordsOnly, isVideo } = memoryGridCoverSource(memory)
-  const thumb = wordsOnly ? '' : memoryFeedRowThumbnailUrl(src || memory.coverUrl)
-  const storyPreview = (memory.story || title).trim()
 
   return (
-    <button
-      type="button"
-      className="margo-feed-memory-row-tile margo-mix-press"
-      aria-label={title}
+    <MemoryShelfCarouselTileButton
+      className="margo-shelf-carousel-tile margo-feed-memory-row-tile margo-mix-press"
+      ariaLabel={title}
       onClick={() => leaveFeedToMemory(router, memory, 'lyrics')}
     >
-      <span
-        className="margo-feed-memory-row-tile__media"
-        style={wordsOnly ? { background: memoryWordsOnlyBackground(memory.id) } : undefined}
-      >
-        {!wordsOnly ? (
-          <MemoryShelfTileOverlays
-            memory={memory}
-            onMemoryChange={setMemory}
-            resonateStopPropagation
-          />
-        ) : null}
-        <span className="margo-feed-memory-row-tile__song-hit" onClick={(e) => e.stopPropagation()}>
-          <MemoryTileSongChip memory={memory} />
-        </span>
-        {wordsOnly ? (
-          <p className="margo-feed-memory-row-tile__story" style={{ fontFamily: lyricFont }}>
-            {storyPreview}
-          </p>
-        ) : thumb ? (
-          <Image
-            src={thumb}
-            alt=""
-            width={240}
-            height={300}
-            className="margo-feed-memory-row-tile__img"
-            priority={priority}
-            loading={priority ? 'eager' : 'lazy'}
-            unoptimized
-          />
-        ) : (
-          <span className="margo-feed-memory-row-tile__placeholder" aria-hidden />
-        )}
-        {isVideo && !thumb ? (
-          <span className="margo-feed-memory-row-tile__play-badge" aria-hidden>
-            <PlayPauseIcon playing={false} size={14} color="#fff" />
-          </span>
-        ) : null}
-      </span>
-      <p className="margo-feed-memory-row-tile__title" style={{ fontFamily: uiFont }}>
-        {title}
-      </p>
-      <MemoryShelfTileMeta variant="grid" username={memory.ownerUsername} viewCount={memory.viewCount} />
-    </button>
+      <MemoryShelfCarouselTileBody memory={memory} priority={priority} videoPreview thumbVariant="feedRow" />
+    </MemoryShelfCarouselTileButton>
   )
 }

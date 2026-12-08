@@ -10,3 +10,7 @@ export function memoryKindChipLabel(memory: MemoryPublic): string {
   }
   return badge
 }
+
+export function memoryKindChipShowsPlay(memory: MemoryPublic): boolean {
+  return memoryKindBadge(memory) === 'Video'
+}

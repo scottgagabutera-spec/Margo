@@ -183,6 +183,9 @@ function MediaWithRail({
 
   return (
     <div className="margo-memory-detail__media-col">
+      <div className="margo-memory-detail__media-views">
+        <MemoryViewCount count={memory.viewCount} />
+      </div>
       {video ? (
         <MemoryDetailVideoPlayer
           src={video.url}
@@ -226,7 +229,7 @@ function MediaRail({
       <div className="margo-memory-detail__rail-heart">
         <MemoryResonateButton memory={memory} onMemoryChange={onMemoryChange} overlay compact />
       </div>
-      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Replies" onClick={onComment}>
+      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Comments" onClick={onComment}>
         <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden>
           <path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12Z" stroke="#fff" strokeWidth="1.75" />
         </svg>
@@ -294,32 +297,31 @@ function DetailPanel({
     <div className="margo-memory-detail__panel">
       <div className="margo-memory-detail__panel-head">
         <div className="margo-memory-detail__author-row">
-          <MargoAvatar
-            size="sm"
-            imageUrl={memory.ownerAvatarUrl}
-            username={memory.ownerUsername}
-          />
+          <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-avatar" aria-label={`${memory.ownerDisplayName || memory.ownerUsername} profile`}>
+            <MargoAvatar
+              size="sm"
+              imageUrl={memory.ownerAvatarUrl}
+              username={memory.ownerUsername}
+              displayName={memory.ownerDisplayName}
+            />
+          </Link>
           <div className="margo-memory-detail__author-text">
-            <p className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
+            <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
               {memory.ownerDisplayName || memory.ownerUsername}
               {memory.ownerIsFoundingCreator ? (
                 <span className="margo-memory-detail__author-badge">
                   <FoundingCreatorBadge compact />
                 </span>
               ) : null}
-            </p>
-            <p className="margo-memory-detail__author-handle" style={{ fontFamily: font }}>
-              @{memory.ownerUsername}
-              {dateChip ? ` · ${dateChip}` : ''}
-            </p>
+            </Link>
+            <Link
+              href={`/feed?tab=memories&by=${encodeURIComponent(memory.ownerUsername)}`}
+              className="margo-memory-detail__more-from"
+              style={{ fontFamily: font }}
+            >
+              More from @{memory.ownerUsername} ›
+            </Link>
           </div>
-          <Link
-            href={`/profile/${memory.ownerUsername}?tab=memories`}
-            className="margo-memory-detail__more-pill"
-            style={{ fontFamily: font }}
-          >
-            More ›
-          </Link>
         </div>
         {memory.isOwner ? (
           <div className="margo-memory-detail__owner-menu">
@@ -352,11 +354,15 @@ function DetailPanel({
         {heading}
       </h1>
 
-      <MemoryViewCount count={memory.viewCount} suffix="views" className="margo-memory-detail__views-inline" />
-
       <div className={isStory ? 'margo-memory-detail-song-wrap margo-memory-detail-song-wrap--story' : 'margo-memory-detail-song-wrap'}>
         <MemoryDetailSongPlayer memory={memory} />
       </div>
+
+      {dateChip ? (
+        <p className="margo-memory-detail__date" style={{ fontFamily: font }}>
+          {dateChip}
+        </p>
+      ) : null}
 
       {isStory ? (
         <StoryBody
@@ -413,33 +419,33 @@ function MemoryRepliesPanel({
   onPosted: () => void
 }) {
   return (
-    <div ref={repliesRef} className="margo-memory-detail__replies margo-memory-detail__replies-panel">
-      <div className="margo-memory-detail__replies-head">
-        {replyTotal > 0 ? (
-          <span className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
-            {formatCount(replyTotal)} replies
-          </span>
-        ) : (
-          <span className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
-            Replies
-          </span>
-        )}
-        {replyTotal > 0 && !expanded ? (
-          <button type="button" className="margo-memory-detail__replies-view-all" onClick={onExpand} style={{ fontFamily: font }}>
-            View all ›
-          </button>
-        ) : null}
-      </div>
-      {replyTotal > 0 && !expanded && preview ? (
-        <p className="margo-memory-detail__replies-preview" style={{ fontFamily: font }}>
-          <MargoAvatar size="xs" imageUrl={preview.actorAvatarUrl} username={preview.actorUsername} />
-          <span>
-            @{preview.actorUsername}: {preview.body}
-          </span>
-        </p>
-      ) : null}
-      {expanded ? <MemoryRepliesList replies={replies} /> : null}
-      {replyTotal === 0 ? <MemoryReplyComposer memoryId={memoryId} onPosted={onPosted} /> : null}
+    <div ref={repliesRef} className="margo-memory-detail__comments margo-memory-detail__replies-panel">
+      {replyTotal > 0 ? (
+        <>
+          <div className="margo-memory-detail__replies-head">
+            <span className="margo-memory-detail__replies-title margo-count-nums" style={{ fontFamily: font }}>
+              {formatCount(replyTotal)} comments
+            </span>
+            {!expanded ? (
+              <button type="button" className="margo-memory-detail__replies-view-all" onClick={onExpand} style={{ fontFamily: font }}>
+                View all ›
+              </button>
+            ) : null}
+          </div>
+          {!expanded && preview ? (
+            <div className="margo-memory-detail__replies-preview" style={{ fontFamily: font }}>
+              <MargoAvatar size="xs" imageUrl={preview.actorAvatarUrl} username={preview.actorUsername} />
+              <p>
+                <span className="margo-memory-detail__comment-name">{preview.actorUsername}</span>{' '}
+                {preview.body}
+              </p>
+            </div>
+          ) : null}
+          {expanded ? <MemoryRepliesList replies={replies} /> : null}
+        </>
+      ) : (
+        <MemoryReplyComposer memoryId={memoryId} onPosted={onPosted} embedded />
+      )}
     </div>
   )
 }

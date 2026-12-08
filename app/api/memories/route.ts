@@ -10,6 +10,8 @@ import { MEMORY_ROW_SELECT } from '@/lib/memory/columns'
 export async function GET(request: NextRequest) {
   const profileId = request.nextUrl.searchParams.get('profileId')?.trim()
   const username = request.nextUrl.searchParams.get('username')?.trim()
+  const limitRaw = Number.parseInt(request.nextUrl.searchParams.get('limit') || '60', 10)
+  const listLimit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 60) : 60
   if (!profileId && !username) {
     return NextResponse.json({ error: 'profileId or username required' }, { status: 400 })
   }
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest) {
     .eq('owner_profile_id', ownerId)
     .is('content_removed_at', null)
     .order('created_at', { ascending: false })
-    .limit(60)
+    .limit(listLimit)
 
   if (error) {
     console.error('[memories] list', error)

@@ -2,20 +2,17 @@
 
 import Link from 'next/link'
 import { PlusIcon } from '@/components/icons'
-import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { memoryCaptionTitle, memoryDisplayCaption } from '@/lib/memory/display-caption'
 import { memoryGridCoverSource, memoryProfileTileThumbnailUrl } from '@/lib/memory/feed-thumbnail-url'
 import type { MemoryPublic } from '@/lib/memory/types'
-import { MemoryShelfTileMeta } from '@/components/memory-shelf-tile-meta'
-import { MemoryShelfTileOverlays } from '@/components/memory-shelf-tile-overlays'
 import { memoryWordsOnlyBackground, memoryWordsOnlySampleColor } from '@/lib/memory/words-only-palette'
 import { MemoryTileTitle } from '@/components/memory-tile-title'
 import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
-import { UI_FONT } from '@/lib/fonts'
-
-const uiFont = UI_FONT
-
+import {
+  MemoryShelfCarouselTileBody,
+  MemoryShelfCarouselTileLink,
+} from '@/components/memory-shelf-carousel-tile'
 export function ProfileMemoryMoreTile({ href, label }: { href: string; label?: string }) {
   return (
     <Link
@@ -59,10 +56,8 @@ export function ProfileMemoryTile({
   useEffect(() => setMemory(initial), [initial])
 
   const label = memoryDisplayCaption(memory)
-  const { src, wordsOnly } = memoryGridCoverSource(memory)
-  const thumb = wordsOnly ? '' : memoryProfileTileThumbnailUrl(src || memory.coverUrl)
+  const { wordsOnly } = memoryGridCoverSource(memory)
   const wordsTitle = memoryCaptionTitle(memory)
-  const title = memoryCaptionTitle(memory)
   const dateChip = formatMemoryDisplayDate({
     dateGranularity: memory.dateGranularity,
     dateStart: memory.dateStart,
@@ -99,39 +94,23 @@ export function ProfileMemoryTile({
   }
 
   return (
-    <Link
+    <MemoryShelfCarouselTileLink
       href={`/memory/${memory.id}`}
-      className="margo-profile-memory-tile margo-profile-memory-tile--shelf"
-      aria-label={label}
+      className="margo-shelf-carousel-tile margo-profile-memory-tile margo-profile-memory-tile--shelf"
+      ariaLabel={label}
       onClick={(e) => {
-        const target = e.target as HTMLElement
-        if (target.closest('.margo-shelf-tile__resonate-hit')) {
+        if ((e.target as HTMLElement).closest('.margo-shelf-tile__heart-pill')) {
           e.preventDefault()
         }
       }}
     >
-      <span className="margo-profile-memory-tile__media">
-        <MemoryShelfTileOverlays
-          memory={memory}
-          onMemoryChange={setMemory}
-          resonateStopPropagation
-        />
-        {thumb ? (
-          <Image
-            src={thumb}
-            alt=""
-            fill
-            sizes="(max-width: 767px) 140px, 140px"
-            className="margo-profile-memory-tile__img"
-            priority={priority}
-            loading={priority ? 'eager' : 'lazy'}
-          />
-        ) : null}
-      </span>
-      <span className="margo-profile-memory-tile__below" style={{ fontFamily: uiFont }}>
-        <span className="margo-profile-memory-tile__below-title">{title}</span>
-        <MemoryShelfTileMeta variant="carousel" viewCount={memory.viewCount} />
-      </span>
-    </Link>
+      <MemoryShelfCarouselTileBody
+        memory={memory}
+        priority={priority}
+        videoPreview
+        thumbVariant="profile"
+        onMemoryChange={setMemory}
+      />
+    </MemoryShelfCarouselTileLink>
   )
 }

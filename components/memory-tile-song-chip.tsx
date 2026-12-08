@@ -16,7 +16,15 @@ import { UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
 
-function CatalogSongChip({ memory, song }: { memory: MemoryPublic; song: NonNullable<ReturnType<typeof memoryPrimarySong>> }) {
+function CatalogSongChip({
+  memory,
+  song,
+  tileOverlay,
+}: {
+  memory: MemoryPublic
+  song: NonNullable<ReturnType<typeof memoryPrimarySong>>
+  tileOverlay?: boolean
+}) {
   const songId = song.songId!
   const playing = useIsPlaying(songId)
   const buffering = useIsBuffering(songId)
@@ -42,20 +50,20 @@ function CatalogSongChip({ memory, song }: { memory: MemoryPublic; song: NonNull
   return (
     <button
       type="button"
-      className="margo-memory-tile-song-chip margo-memory-tile-song-chip--play"
+      className={`margo-memory-tile-song-chip margo-memory-tile-song-chip--play${tileOverlay ? ' margo-memory-tile-song-chip--tile-story' : ''}`}
       aria-label={playing ? `Pause ${song.songTitle}` : `Play ${song.songTitle}`}
       onClick={toggle}
       style={{ fontFamily: font }}
     >
-      {song.artworkUrl ? (
+      {!tileOverlay && song.artworkUrl ? (
         <img src={compactArtworkUrl(song.artworkUrl, 48)} alt="" width={20} height={20} className="margo-memory-tile-song-chip__art" />
-      ) : (
+      ) : !tileOverlay ? (
         <span className="margo-memory-tile-song-chip__art margo-memory-tile-song-chip__art--empty" />
-      )}
+      ) : null}
       <span className="margo-memory-tile-song-chip__label">{song.songTitle}</span>
       <span className="margo-memory-tile-song-chip__transport">
-        {playing ? <PlayingEqualizerBars size={10} /> : null}
-        <PlayPauseIcon playing={playing} buffering={buffering} size={12} color="var(--gold)" />
+        {playing && !tileOverlay ? <PlayingEqualizerBars size={10} /> : null}
+        <PlayPauseIcon playing={playing} buffering={buffering} size={tileOverlay ? 14 : 12} color="#fff" />
       </span>
     </button>
   )
@@ -94,9 +102,12 @@ function StaticSongMeta({ song }: { song: NonNullable<ReturnType<typeof memoryPr
   )
 }
 
-export function MemoryTileSongChip({ memory }: { memory: MemoryPublic }) {
+export function MemoryTileSongChip({ memory, tileOverlay }: { memory: MemoryPublic; tileOverlay?: boolean }) {
   const song = memoryPrimarySong(memory)
   if (!song) return null
+  if (tileOverlay && memorySongPlayableCatalog(song)) {
+    return <CatalogSongChip memory={memory} song={song} tileOverlay />
+  }
   if (memorySongPlayableCatalog(song)) {
     return <CatalogSongChip memory={memory} song={song} />
   }
