@@ -44,14 +44,12 @@ import {
   prefetchFeedMemoriesGridFirstPage,
 } from '@/hooks/useFeedMemories'
 import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
-import { prefetchFeedEchoesSets } from '@/lib/feed-echoes-sets-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
 import { buildFeedPeoplePool } from '@/lib/feed-people-pool'
 import { FeedMemoriesRow } from '@/components/feed-memories-row'
-import { FeedEchoesAskCard } from '@/components/feed-echoes-ask-card'
-import { FeedEchoesResultsBlock } from '@/components/feed-echoes-results-block'
+import { FeedEchoesSlimCard } from '@/components/feed-echoes-slim-card'
 import { FeedEchoesTab } from '@/components/feed-echoes-tab'
 import { FeedBlockShell } from '@/components/feed-block-shell'
 import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
@@ -1697,14 +1695,7 @@ function FeedPageInner() {
             if (item.kind === 'echoes-ask') {
               return (
                 <FeedBlockShell key={item.key} blockName="echoes-ask" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedEchoesAskCard block={item.block} signedIn={!!user?.id} />
-                </FeedBlockShell>
-              )
-            }
-            if (item.kind === 'echoes-results') {
-              return (
-                <FeedBlockShell key={item.key} blockName="echoes-results" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedEchoesResultsBlock block={item.block} />
+                  <FeedEchoesSlimCard block={item.block} signedIn={!!user?.id} />
                 </FeedBlockShell>
               )
             }

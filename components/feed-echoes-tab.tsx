@@ -1,63 +1,47 @@
 'use client'
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronRightIcon } from '@/components/icons'
-import { EchoesSongStrip } from '@/components/echoes-song-strip'
 import { MargoAvatar } from '@/components/margo-avatar'
-import type { EchoSongPayload } from '@/lib/echoes/types'
-import { openFeedEchoesSet } from '@/lib/feed-mix-nav'
+import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
+import type { EchoQuestionFilter, EchoQuestionListItem } from '@/lib/echoes/question-list'
+import { formatAnswerCount, formatAnswerCountShort } from '@/lib/echoes/set-list'
+import { echoQuestionCategoryLabel, echoQuestionTimeLeft } from '@/lib/echoes/question-meta'
+import { openFeedEchoesAnswer, openFeedEchoesSet } from '@/lib/feed-mix-nav'
+import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useTapAck } from '@/hooks/use-tap-ack'
 import { UI_FONT } from '@/lib/fonts'
-import { AuthorMeta } from '@/components/username-tag'
-import {
-  type FeedEchoSetCard,
-  loadFeedEchoesSets,
-  readFeedEchoesSetsCache,
-  FEED_ECHOES_SETS_STALE_MS,
-} from '@/lib/feed-echoes-sets-client'
 
 const font = UI_FONT
+const BODY_PAD = { paddingBottom: 'var(--margo-page-padding-bottom)' } as const
 
-const BODY_PAD: CSSProperties = {
-  paddingTop: 12,
-  paddingBottom: 'var(--margo-page-padding-bottom)',
+const FILTERS: { id: EchoQuestionFilter; label: string }[] = [
+  { id: 'for_you', label: 'For you' },
+  { id: 'music', label: 'Music' },
+  { id: 'life', label: 'Life' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'closed', label: 'Closed' },
+]
+
+function SkelBox({ className }: { className: string }) {
+  return <div className={className} aria-hidden />
 }
 
 function FeedEchoesSkeleton() {
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
-      <article className="margo-feed-echoes-tab__card margo-feed-echoes-tab__card--skeleton" aria-busy="true" aria-label="Loading Echoes">
-        <div className="margo-feed-echoes-tab__sk-kicker" />
-        <div className="margo-feed-echoes-tab__sk-title" />
-        <div className="margo-feed-echoes-tab__sk-count" />
-        <div className="margo-feed-echoes-tab__sk-avatars" aria-hidden>
-          <span className="margo-feed-echoes-tab__sk-avatar" />
-          <span className="margo-feed-echoes-tab__sk-avatar" />
-          <span className="margo-feed-echoes-tab__sk-avatar" />
-        </div>
-        <div className="margo-feed-echoes-tab__sk-preview" />
-      </article>
-      <article className="margo-feed-echoes-tab__future margo-feed-echoes-tab__future--skeleton" aria-hidden>
-        <div className="margo-feed-echoes-tab__sk-future-title" />
-        <div className="margo-feed-echoes-tab__sk-future-line" />
-      </article>
+    <main className="margo-feed-column margo-feed-echoes-hub margo-feed-tab-side-gutter" style={BODY_PAD}>
+      <SkelBox className="margo-feed-echoes-hub__live margo-feed-echoes-hub__live--skeleton" />
+      <div className="margo-feed-echoes-hub__sk-chips" />
+      <SkelBox className="margo-feed-echoes-hub__sk-trend" />
     </main>
   )
 }
 
 function FeedEchoesError({ onRetry }: { onRetry: () => void }) {
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
-      <p
-        style={{
-          fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
-          fontSize: '0.8125rem',
-          color: 'var(--text-muted)',
-          textAlign: 'center',
-          padding: '48px 16px',
-        }}
-      >
+    <main className="margo-feed-column margo-feed-echoes-hub margo-feed-tab-side-gutter" style={BODY_PAD}>
+      <p style={{ fontFamily: font, fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
         Couldn&apos;t load Echoes.{' '}
         <button
           type="button"
@@ -81,158 +65,253 @@ function FeedEchoesError({ onRetry }: { onRetry: () => void }) {
 
 export function FeedEchoesTab({ fetchEnabled = true }: { fetchEnabled?: boolean }) {
   const router = useRouter()
+  const { requireAuth } = useAuthGate()
   const { ack, isAcked } = useTapAck()
-  const [sets, setSets] = useState<FeedEchoSetCard[]>(() => readFeedEchoesSetsCache()?.sets ?? [])
-  const [loading, setLoading] = useState(
-    () => fetchEnabled && !readFeedEchoesSetsCache(),
-  )
+  const [featured, setFeatured] = useState<EchoQuestionListItem | null>(null)
+  const [block, setBlock] = useState<EchoFeedBlockSnapshot | null>(null)
+  const [trending, setTrending] = useState<EchoQuestionListItem[]>([])
+  const [filter, setFilter] = useState<EchoQuestionFilter>('for_you')
+  const [items, setItems] = useState<EchoQuestionListItem[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loading, setLoading] = useState(fetchEnabled)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(false)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
-  const retry = useCallback(() => {
-    setError(false)
-    setLoading(true)
-    void loadFeedEchoesSets({ force: true })
-      .then((next) => {
-        setSets(next)
-        setError(false)
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false))
+  const loadFeatured = useCallback(async () => {
+    const res = await fetch('/api/echoes/questions?mode=featured')
+    if (!res.ok) throw new Error()
+    const data = await res.json()
+    setFeatured(data.featured ?? null)
+    setBlock(data.block ?? null)
   }, [])
+
+  const loadTrending = useCallback(async () => {
+    const res = await fetch('/api/echoes/questions?mode=trending')
+    if (!res.ok) throw new Error()
+    const data = await res.json()
+    setTrending(data.trending ?? [])
+  }, [])
+
+  const loadList = useCallback(async (f: EchoQuestionFilter, cursor: string | null, append: boolean) => {
+    if (append) setLoadingMore(true)
+    else setLoading(true)
+    try {
+      const qs = new URLSearchParams({ filter: f })
+      if (cursor) qs.set('cursor', cursor)
+      const res = await fetch(`/api/echoes/questions?${qs}`)
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setItems((prev) => (append ? [...prev, ...(data.items ?? [])] : data.items ?? []))
+      setNextCursor(data.nextCursor ?? null)
+      setError(false)
+    } catch {
+      if (!append) {
+        setItems([])
+        setError(true)
+      }
+    } finally {
+      setLoading(false)
+      setLoadingMore(false)
+    }
+  }, [])
+
+  const bootstrap = useCallback(async () => {
+    setLoading(true)
+    setError(false)
+    try {
+      await Promise.all([loadFeatured(), loadTrending()])
+    } catch {
+      setError(true)
+    } finally {
+      setLoading(false)
+    }
+  }, [loadFeatured, loadTrending])
 
   useEffect(() => {
     if (!fetchEnabled) return
-    let cancelled = false
-    const cached = readFeedEchoesSetsCache()
+    void bootstrap()
+  }, [fetchEnabled, bootstrap])
 
-    if (cached) {
-      setSets(cached.sets)
-      setLoading(false)
-      setError(false)
-      const stale = Date.now() - cached.loadedAt >= FEED_ECHOES_SETS_STALE_MS
-      if (!stale) return
-      void loadFeedEchoesSets({ force: true })
-        .then((next) => {
-          if (!cancelled) setSets(next)
-        })
-        .catch(() => {
-          /* keep stale cache */
-        })
-      return () => {
-        cancelled = true
-      }
-    }
+  useEffect(() => {
+    if (!fetchEnabled) return
+    setItems([])
+    setNextCursor(null)
+    void loadList(filter, null, false)
+  }, [filter, fetchEnabled, loadList])
 
-    setLoading(true)
-    void loadFeedEchoesSets()
-      .then((next) => {
-        if (!cancelled) {
-          setSets(next)
-          setError(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError(true)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !nextCursor || loadingMore || !fetchEnabled) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void loadList(filter, nextCursor, true)
+      },
+      { rootMargin: '200px 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [nextCursor, loadingMore, filter, fetchEnabled, loadList])
 
-    return () => {
-      cancelled = true
-    }
-  }, [fetchEnabled])
+  const openSet = (setId: string) => openFeedEchoesSet(router, setId)
 
-  const openSet = (id: string) => {
-    openFeedEchoesSet(router, id)
+  const startAnswer = (question: EchoQuestionListItem) => {
+    if (!requireAuth()) return
+    openFeedEchoesAnswer(router, question.questionId, question.setId)
   }
 
-  if (loading && sets.length === 0 && !error) {
+  const avatars = block?.avatarUrls ?? []
+
+  if (loading && !featured && items.length === 0 && !error) {
     return <FeedEchoesSkeleton />
   }
-  if (error && sets.length === 0) {
-    return <FeedEchoesError onRetry={retry} />
+  if (error && !featured && items.length === 0) {
+    return <FeedEchoesError onRetry={() => void bootstrap()} />
   }
 
-  const activeSet = sets.find((s) => s.isActive)
-  const countLabel = activeSet
-    ? activeSet.answerCount === 1
-      ? '1 answer'
-      : `${activeSet.answerCount} answers`
+  const live = featured
+  const liveMeta = live
+    ? [
+        formatAnswerCount(live.answerCount),
+        echoQuestionTimeLeft(live.endsAt, live.isActive),
+      ]
+        .filter(Boolean)
+        .join(' • ')
     : ''
 
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
-      {activeSet ? (
-        <article className="margo-feed-echoes-tab__card margo-mix-press">
+    <main className="margo-feed-column margo-feed-echoes-hub margo-feed-tab-side-gutter" style={BODY_PAD}>
+      {live ? (
+        <article className="margo-feed-echoes-hub__live">
+          <p className="margo-feed-echoes-hub__live-kicker" style={{ fontFamily: font }}>
+            Live now
+          </p>
           <button
             type="button"
-            className="margo-feed-echoes-tab__card-main"
-            data-margo-acked={isAcked(activeSet.id) ? 1 : undefined}
-            onPointerDown={() => ack(activeSet.id)}
-            onClick={() => openSet(activeSet.id)}
+            className="margo-feed-echoes-hub__live-main margo-mix-press"
+            data-margo-acked={isAcked('live') ? 1 : undefined}
+            onPointerDown={() => ack('live')}
+            onClick={() => openSet(live.setId)}
           >
-            <p className="margo-feed-echoes-tab__kicker" style={{ fontFamily: font }}>
-              Echoes
+            <p className="margo-feed-echoes-hub__live-title" style={{ fontFamily: font }}>
+              {live.title}
             </p>
-            <p className="margo-feed-echoes-tab__title" style={{ fontFamily: font }}>
-              {activeSet.title}
-            </p>
-            <p className="margo-feed-echoes-tab__count" style={{ fontFamily: font }}>
-              {countLabel}
-            </p>
-            <div className="margo-feed-echoes-tab__avatars" aria-hidden>
-              {activeSet.avatarUrls.slice(0, 3).map((url, i) => (
-                <MargoAvatar key={`${url}-${i}`} size="sm" imageUrl={url} displayName="Member" />
-              ))}
-              {activeSet.answerCount > 3 ? (
-                <span className="margo-feed-echoes-tab__more" style={{ fontFamily: font }}>
-                  And {activeSet.answerCount - 3} more
-                </span>
-              ) : null}
+            <div className="margo-feed-echoes-hub__live-foot">
+              <span className="margo-feed-echoes-hub__live-avatars" aria-hidden>
+                {avatars.slice(0, 3).map((url, i) => (
+                  <MargoAvatar key={`${url}-${i}`} size="xs" imageUrl={url} displayName="Member" />
+                ))}
+              </span>
+              <span className="margo-feed-echoes-hub__live-meta" style={{ fontFamily: font }}>
+                {liveMeta}
+              </span>
             </div>
-            {activeSet.latestAnswer ? (
-              <div className="margo-feed-echoes-tab__preview">
-                <div className="margo-feed-echoes-tab__preview-name" style={{ fontFamily: font }}>
-                  <AuthorMeta
-                    username={activeSet.latestAnswer.username || activeSet.latestAnswer.displayName}
-                    size="compact"
-                    metaAfterHandle={
-                      <span className="margo-feed-echoes-tab__preview-time">
-                        {activeSet.latestAnswer.timeLabel}
-                      </span>
-                    }
-                  />
-                </div>
-                <EchoesSongStrip payload={activeSet.latestAnswer.payload} />
-              </div>
-            ) : null}
           </button>
-          <button type="button" className="margo-feed-memory-card__action" aria-label="Open" onClick={() => openSet(activeSet.id)}>
-            <ChevronRightIcon size={18} color="var(--bg)" />
+          <button
+            type="button"
+            className="margo-feed-echoes-hub__live-answer"
+            style={{ fontFamily: font }}
+            onClick={() => startAnswer(live)}
+          >
+            Answer
           </button>
         </article>
       ) : null}
-      <article className="margo-feed-echoes-tab__future">
-        <p className="margo-feed-echoes-tab__future-title" style={{ fontFamily: font }}>
-          Next question
+
+      <div className="margo-feed-echoes-hub__chips" role="tablist" aria-label="Question filters">
+        {FILTERS.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            role="tab"
+            aria-selected={filter === chip.id}
+            className={`margo-feed-echoes-hub__chip${filter === chip.id ? ' margo-feed-echoes-hub__chip--active' : ''}`}
+            style={{ fontFamily: font }}
+            onClick={() => setFilter(chip.id)}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      {trending.length > 0 ? (
+        <section className="margo-feed-echoes-hub__trending" aria-label="Trending">
+          <p className="margo-feed-echoes-hub__section-label" style={{ fontFamily: font }}>
+            Trending
+          </p>
+          <div className="margo-feed-echoes-hub__trend-scroller">
+            {trending.map((q) => {
+              const meta = [
+                `${formatAnswerCountShort(q.answerCount)} answers`,
+                echoQuestionTimeLeft(q.endsAt, q.isActive),
+              ]
+                .filter(Boolean)
+                .join(' · ')
+              return (
+                <button
+                  key={q.questionId}
+                  type="button"
+                  className="margo-feed-echoes-hub__trend-card margo-mix-press"
+                  data-margo-acked={isAcked(q.questionId) ? 1 : undefined}
+                  onPointerDown={() => ack(q.questionId)}
+                  onClick={() => openSet(q.setId)}
+                >
+                  <p className="margo-feed-echoes-hub__trend-title" style={{ fontFamily: font }}>
+                    {q.title}
+                  </p>
+                  <p className="margo-feed-echoes-hub__trend-meta" style={{ fontFamily: font }}>
+                    {meta}
+                  </p>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="margo-feed-echoes-hub__all" aria-label="All questions">
+        <p className="margo-feed-echoes-hub__section-label" style={{ fontFamily: font }}>
+          All questions
         </p>
-        <p className="margo-feed-echoes-tab__future-line" style={{ fontFamily: font }}>
-          Future questions appear here as their own set
-        </p>
-      </article>
-      {sets.filter((s) => !s.isActive).map((set) => (
-        <button
-          key={set.id}
-          type="button"
-          className="margo-feed-echoes-tab__link margo-mix-press"
-          data-margo-acked={isAcked(set.id) ? 1 : undefined}
-          onPointerDown={() => ack(set.id)}
-          onClick={() => openSet(set.id)}
-        >
-          {set.title}
-        </button>
-      ))}
+        <ul className="margo-feed-echoes-hub__list">
+          {items.map((q) => {
+            const sub = [
+              `${formatAnswerCountShort(q.answerCount)} answers`,
+              echoQuestionCategoryLabel(q.answerType),
+              !q.isActive ? 'Closed' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            return (
+              <li key={q.questionId}>
+                <button
+                  type="button"
+                  className="margo-feed-echoes-hub__list-row margo-mix-press"
+                  data-margo-acked={isAcked(`list-${q.questionId}`) ? 1 : undefined}
+                  onPointerDown={() => ack(`list-${q.questionId}`)}
+                  onClick={() => openSet(q.setId)}
+                >
+                  <span className="margo-feed-echoes-hub__list-text">
+                    <span className="margo-feed-echoes-hub__list-title" style={{ fontFamily: font }}>
+                      {q.title}
+                    </span>
+                    <span className="margo-feed-echoes-hub__list-sub" style={{ fontFamily: font }}>
+                      {sub}
+                    </span>
+                  </span>
+                  <ChevronRightIcon size={18} color="var(--gold)" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <div ref={sentinelRef} className="margo-feed-echoes-hub__sentinel" aria-hidden />
+        {loadingMore ? (
+          <p className="margo-feed-echoes-hub__loading-more" style={{ fontFamily: font }}>
+            Loading…
+          </p>
+        ) : null}
+      </section>
     </main>
   )
 }

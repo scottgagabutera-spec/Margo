@@ -13,6 +13,7 @@ export const E2E_FEED_RETURN_ECHOES: EchoFeedBlockSnapshot = {
   questionId: 'e2e-q',
   title: 'E2E return fixture',
   answerCount: 1,
+  avatarUrls: [],
   preview: [
     {
       answerId: 'e2e-a1',

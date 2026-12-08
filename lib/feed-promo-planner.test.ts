@@ -28,6 +28,7 @@ const echoesBlock = {
   title: 'What are you listening to?',
   answerCount: 2,
   preview: [],
+  avatarUrls: [],
 }
 
 test('cycle slots start at 4 then 5-8 then every four from 11', () => {
@@ -54,8 +55,8 @@ test('signed in twenty posts mix order', () => {
     '7:echoes-ask',
     '8:memory',
     '11:shorts',
-    '15:echoes-results',
-    '19:people',
+    '15:people',
+    '19:pictures',
   ])
 })
 
@@ -83,9 +84,9 @@ test('no adjacent blocks in mix', () => {
   }
 })
 
-test('cycle length seven', () => {
-  assert.equal(FEED_BLOCK_CYCLE_SIGNED_IN.length, 7)
-  assert.equal(FEED_BLOCK_CYCLE_SIGNED_OUT.length, 7)
+test('cycle length six', () => {
+  assert.equal(FEED_BLOCK_CYCLE_SIGNED_IN.length, 6)
+  assert.equal(FEED_BLOCK_CYCLE_SIGNED_OUT.length, 6)
 })
 
 test('first pass stays pictures then story even when promoAnchor rotates', () => {

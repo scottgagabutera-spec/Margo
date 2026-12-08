@@ -43,4 +43,15 @@ export type EchoFeedBlockSnapshot = {
   title: string
   answerCount: number
   preview: EchoAnswerRow[]
+  avatarUrls: string[]
+}
+
+export type EchoSetAnswersPage = {
+  title: string
+  questionId: string
+  answerType: EchoAnswerType
+  answerCount: number
+  rows: EchoAnswerRow[]
+  nextCursor: string | null
+  endsAt: string | null
 }

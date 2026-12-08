@@ -7,7 +7,8 @@ import { memoryGridCoverSource, memoryFeedRowThumbnailUrl } from '@/lib/memory/f
 import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
 import { memoryTileKind } from '@/lib/memory/memory-tile-kind'
 import type { MemoryPublic } from '@/lib/memory/types'
-import { openFeedMemory } from '@/lib/feed-mix-nav'
+import { leaveFeedTo } from '@/lib/feed-exit-nav'
+import { HeartIcon } from '@/components/heart-icon'
 import { useTapAck } from '@/hooks/use-tap-ack'
 import { memoryWordsOnlyBackground } from '@/lib/memory/words-only-palette'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
@@ -40,7 +41,7 @@ export function FeedMemoryRowTile({ memory, priority = false }: { memory: Memory
       aria-label={title}
       data-margo-acked={isAcked() ? 1 : undefined}
       onPointerDown={() => ack()}
-      onClick={() => openFeedMemory(router, memory.id)}
+      onClick={() => leaveFeedTo(router, `/memory/${memory.id}`, 'lyrics')}
     >
       <MediaSquare
         kind={kind}
@@ -53,6 +54,16 @@ export function FeedMemoryRowTile({ memory, priority = false }: { memory: Memory
       />
       <p className="margo-feed-memory-row-tile__title" style={{ fontFamily: uiFont }}>
         {title}
+      </p>
+      <p className="margo-feed-memory-row-tile__meta" style={{ fontFamily: uiFont }}>
+        <span className="margo-feed-memory-row-tile__user">@{memory.ownerUsername}</span>
+        <span className="margo-feed-memory-row-tile__dot" aria-hidden>
+          ·
+        </span>
+        <span className="margo-feed-memory-row-tile__likes">
+          <HeartIcon filled={memory.viewerResonated} size={12} color="var(--text-muted)" />
+          <span>{memory.resonateCount}</span>
+        </span>
       </p>
       {dateChip ? (
         <p className="margo-feed-memory-row-tile__date" style={{ fontFamily: uiFont }}>

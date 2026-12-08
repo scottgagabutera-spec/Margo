@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { loadEchoSetAnswers } from '@/lib/echoes/load-active'
+import { loadEchoSetAnswers, loadEchoSetAnswersPage } from '@/lib/echoes/load-active'
 
 async function followingIds(userId: string): Promise<string[]> {
   const admin = getSupabaseAdmin()
@@ -21,13 +21,34 @@ export async function GET(
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     const following = user ? await followingIds(user.id) : []
+    const sortRaw = request.nextUrl.searchParams.get('sort')?.trim().toLowerCase()
+    const sort =
+      sortRaw === 'top' || sortRaw === 'following' || sortRaw === 'new' ? sortRaw : 'new'
+    const cursor = request.nextUrl.searchParams.get('cursor')
     const limitRaw = Number(request.nextUrl.searchParams.get('limit'))
-    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 120
-    const payload = await loadEchoSetAnswers(setId, user?.id ?? null, filter, following, limit)
+    const legacyBulk = !cursor && Number.isFinite(limitRaw) && limitRaw > 20
+
+    if (legacyBulk) {
+      const limit = Math.min(Math.max(limitRaw, 24), 480)
+      const payload = await loadEchoSetAnswers(setId, user?.id ?? null, filter, following, limit)
+      if (!payload) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 })
+      }
+      return NextResponse.json(payload)
+    }
+
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 20) : 20
+    const payload = await loadEchoSetAnswersPage(setId, user?.id ?? null, filter, following, {
+      sort,
+      cursor,
+      limit,
+    })
     if (!payload) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
-    return NextResponse.json(payload)
+    return NextResponse.json(payload, {
+      headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
+    })
   } catch (e) {
     console.error('[echoes/sets]', e)
     return NextResponse.json({ error: 'Server error' }, { status: 500 })
