@@ -1,12 +1,12 @@
-import { memoryHasVideo } from '@/lib/memory/memory-filter-kind'
-import { memoryTileKind } from '@/lib/memory/memory-tile-kind'
+import { memoryDisplayKind } from '@/lib/memory/memory-display-kind'
 import type { MemoryPublic } from '@/lib/memory/types'
 
 export type MemoryKindBadge = 'Video' | 'Photo' | 'Story'
 
 export function memoryKindBadge(memory: MemoryPublic): MemoryKindBadge {
-  if (memoryHasVideo(memory)) return 'Video'
-  if (memoryTileKind(memory) === 'story') return 'Story'
+  const kind = memoryDisplayKind(memory)
+  if (kind === 'video') return 'Video'
+  if (kind === 'story') return 'Story'
   return 'Photo'
 }
 

@@ -13,7 +13,7 @@ import { MemoryViewCount } from '@/components/memory-view-count'
 import { ReplayIcon } from '@/components/icons'
 import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons'
 import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
-import { memoryCaptionTitle, memoryIsWordsOnly } from '@/lib/memory/display-caption'
+import { memoryCaptionTitle } from '@/lib/memory/display-caption'
 import { memoryHasVideo } from '@/lib/memory/memory-filter-kind'
 import { memoryKindBadge } from '@/lib/memory/tile-labels'
 import type { MemoryPublic, MemoryVisibility } from '@/lib/memory/types'
@@ -68,7 +68,7 @@ export function MemoryDetailView({
   }
 
   const kind = memoryKindBadge(memory)
-  const isStory = kind === 'Story' || memoryIsWordsOnly(memory)
+  const isStory = kind === 'Story'
   const video = memory.photos.find((p) => p.mediaType === 'video')
   const hasPhotos = memory.photos.some((p) => p.mediaType === 'image')
 
