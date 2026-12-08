@@ -38,7 +38,13 @@ import { usePostReplays } from '@/hooks/usePostReplays'
 import { usePrimaryTab, restoreActivePrimaryScroll } from '@/components/primary-tab-shell'
 import { FeedPostSkeletonList } from '@/components/margo-skeletons'
 import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
-import { useFeedMemories, useFeedMemoriesGrid } from '@/hooks/useFeedMemories'
+import {
+  useFeedMemories,
+  useFeedMemoriesGrid,
+  prefetchFeedMemoriesGridFirstPage,
+} from '@/hooks/useFeedMemories'
+import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
+import { prefetchFeedEchoesSets } from '@/lib/feed-echoes-sets-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
@@ -557,8 +563,10 @@ function FeedPageInner() {
     (tab: FeedContentTab) => {
       ensureSectorMounted(tab)
       setPaintedFeedContentTab(tab)
+      if (tab === 'memories') prefetchFeedMemoriesGridFirstPage(feedMemoriesUserKey(user?.id))
+      if (tab === 'echoes') prefetchFeedEchoesSets()
     },
-    [ensureSectorMounted],
+    [ensureSectorMounted, user?.id],
   )
 
   const selectedVibe = useMemo(() => {
@@ -730,14 +738,19 @@ function FeedPageInner() {
     })
   }, [posts, user?.id, followingIds, peopleSuggestions])
 
-  const { memories: feedMemories } = useFeedMemories(feedLive && sectorMounted('lyrics'))
+  const memoriesUserKey = feedMemoriesUserKey(user?.id)
+  const { memories: feedMemories } = useFeedMemories(feedLive && sectorMounted('lyrics'), user?.id)
   const {
     memories: feedGridMemories,
     loading: feedGridLoading,
     loadingMore: feedGridLoadingMore,
     hasMore: feedGridHasMore,
     loadMore: loadMoreFeedMemories,
-  } = useFeedMemoriesGrid(feedLive && sectorShown('memories'))
+    error: feedGridError,
+    retry: retryFeedGridMemories,
+    showSkeleton: feedGridShowSkeleton,
+    showEmpty: feedGridShowEmpty,
+  } = useFeedMemoriesGrid(feedLive && sectorShown('memories'), user?.id)
   const feedMemoriesSentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -1503,8 +1516,8 @@ function FeedPageInner() {
         <main
           {...feedSubTabPaneProps('memories', 'margo-feed-column margo-feed-column--memories-grid')}
           style={{
-            paddingLeft: 14,
-            paddingRight: 14,
+            paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
+            paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
             paddingBottom: 'var(--margo-page-padding-bottom)',
           }}
         >
@@ -1533,8 +1546,31 @@ function FeedPageInner() {
               </button>
             ))}
           </div>
-          {feedGridLoading && feedGridMemories.length === 0 ? (
+          {feedGridShowSkeleton ? (
             <FeedMemoriesGridSkeleton count={6} />
+          ) : feedGridError ? (
+            <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
+              Couldn&apos;t load memories.{' '}
+              <button
+                type="button"
+                onClick={() => void retryFeedGridMemories()}
+                style={{
+                  border: 'none',
+                  background: 'none',
+                  color: 'var(--gold)',
+                  font: 'inherit',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
+              >
+                Try again
+              </button>
+            </p>
+          ) : feedGridShowEmpty ? (
+            <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
+              No memories in your feed yet.
+            </p>
           ) : feedGridMemoriesByKind.length === 0 ? (
             <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
               No memories in your feed yet.
@@ -1589,8 +1625,8 @@ function FeedPageInner() {
       <main
         {...feedSubTabPaneProps('lyrics', 'margo-feed-column')}
         style={{
-          paddingLeft: 16,
-          paddingRight: 16,
+          paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
+          paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
           paddingBottom: 'var(--margo-page-padding-bottom)',
         }}
       >

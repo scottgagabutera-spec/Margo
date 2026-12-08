@@ -5,7 +5,11 @@ import { createClient } from '@/lib/supabase/server'
 
 const MAX_PAGE = 24
 const DEFAULT_PAGE = 12
-const CACHE = { 'Cache-Control': 'public, s-maxage=45, stale-while-revalidate=120' }
+
+/** Viewer-specific fields — never public/shared CDN cache. */
+const PRIVATE_CACHE = {
+  'Cache-Control': 'private, max-age=45, stale-while-revalidate=120',
+}
 
 export async function GET(request: NextRequest) {
   const limitRaw = Number.parseInt(request.nextUrl.searchParams.get('limit') || String(DEFAULT_PAGE), 10)
@@ -13,7 +17,6 @@ export async function GET(request: NextRequest) {
   const cursor = request.nextUrl.searchParams.get('cursor')?.trim() || null
 
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
 
   let query = supabase
     .from('memories')
@@ -28,11 +31,17 @@ export async function GET(request: NextRequest) {
     query = query.lt('created_at', cursor)
   }
 
-  const { data: rows, error } = await query
+  const [{ data: { user } }, { data: rows, error }] = await Promise.all([
+    supabase.auth.getUser(),
+    query,
+  ])
 
   if (error) {
     console.error('[memories/feed]', error)
-    return NextResponse.json({ memories: [], nextCursor: null, hasMore: false }, { headers: CACHE })
+    return NextResponse.json(
+      { memories: [], nextCursor: null, hasMore: false },
+      { headers: PRIVATE_CACHE },
+    )
   }
 
   const slice = (rows || []).slice(0, limit)
@@ -42,5 +51,5 @@ export async function GET(request: NextRequest) {
   const assembled = await assembleMemoriesPublicBatch(slice, user?.id ?? null)
   const memories = assembled.filter((m) => m.visibility === 'public')
 
-  return NextResponse.json({ memories, nextCursor, hasMore }, { headers: CACHE })
+  return NextResponse.json({ memories, nextCursor, hasMore }, { headers: PRIVATE_CACHE })
 }

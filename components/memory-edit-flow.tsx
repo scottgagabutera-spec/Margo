@@ -93,6 +93,8 @@ export function MemoryEditFlow({
       })
       if (!mediaRes.ok) throw new Error('Could not save media')
 
+      const { clearFeedMemoriesFeedCache } = await import('@/lib/feed-memories-feed-client')
+      clearFeedMemoriesFeedCache()
       toast.success('Memory updated')
       router.push(`/memory/${memory.id}`)
       router.refresh()

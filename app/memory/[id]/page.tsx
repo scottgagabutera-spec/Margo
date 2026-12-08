@@ -161,6 +161,8 @@ export default function MemoryDetailPage() {
     try {
       const res = await fetch(`/api/memories/${memory.id}`, { method: 'DELETE' })
       if (!res.ok) throw new Error('Could not delete')
+      const { clearFeedMemoriesFeedCache } = await import('@/lib/feed-memories-feed-client')
+      clearFeedMemoriesFeedCache()
       if (memory.ownerUsername) {
         const { removeProfileMemory } = await import('@/lib/profile-warm')
         removeProfileMemory(memory.ownerUsername, memory.id)

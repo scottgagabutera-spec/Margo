@@ -321,6 +321,8 @@ export function MemoryCreateFlow({
         const { prependProfileMemory } = await import('@/lib/profile-warm')
         prependProfileMemory(created.ownerUsername, created)
       }
+      const { clearFeedMemoriesFeedCache } = await import('@/lib/feed-memories-feed-client')
+      clearFeedMemoriesFeedCache()
       router.replace(`/memory/${id}`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not create memory')

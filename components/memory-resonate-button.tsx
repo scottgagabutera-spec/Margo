@@ -37,6 +37,8 @@ export function MemoryResonateButton({
       if (!res.ok) throw new Error((data as { error?: string }).error || 'Could not resonate')
       const fresh = (data as { memory?: MemoryPublic }).memory
       if (fresh) onMemoryChange(fresh)
+      const { clearFeedMemoriesFeedCache } = await import('@/lib/feed-memories-feed-client')
+      clearFeedMemoriesFeedCache()
     } catch {
       onMemoryChange({ ...memory, viewerResonated: prev, resonateCount: prevCount })
       toast.error('Could not resonate')
