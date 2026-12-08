@@ -1,34 +1,35 @@
 'use client'
 
 import { PlayPauseIcon } from '@/components/play-pause-icon'
+import { PlayingEqualizerBars } from '@/components/playing-equalizer-bars'
 import { compactArtworkUrl } from '@/lib/compact-artwork-url'
-import { playFull } from '@/lib/audio-engine'
+import { playFull, togglePlayPause } from '@/lib/audio-engine'
+import { useIsBuffering, useIsPlaying } from '@/hooks/useAudioEngine'
 import type { MemoryPublic } from '@/lib/memory/types'
-import { toast } from 'sonner'
+import {
+  memoryPrimarySong,
+  memorySongExternalListenUrl,
+  memorySongListenLabel,
+  memorySongPlayableCatalog,
+} from '@/lib/memory/memory-song-display'
 import { UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
 
-export function memoryPlayableSong(memory: MemoryPublic) {
-  return memory.songs.find((s) => s.songId && s.audioUrl && !s.isLyricOnly) ?? null
-}
+function CatalogSongChip({ memory, song }: { memory: MemoryPublic; song: NonNullable<ReturnType<typeof memoryPrimarySong>> }) {
+  const songId = song.songId!
+  const playing = useIsPlaying(songId)
+  const buffering = useIsBuffering(songId)
 
-export function MemoryTileSongChip({
-  memory,
-  onClick,
-}: {
-  memory: MemoryPublic
-  onClick?: (e: React.MouseEvent) => void
-}) {
-  const song = memoryPlayableSong(memory)
-  if (!song?.songId || !song.audioUrl) return null
-
-  const play = (e: React.MouseEvent) => {
+  const toggle = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    onClick?.(e)
+    if (playing) {
+      togglePlayPause()
+      return
+    }
     void playFull({
-      songId: song.songId!,
+      songId,
       audioUrl: song.audioUrl!,
       title: song.songTitle,
       artist: song.artistName,
@@ -41,9 +42,9 @@ export function MemoryTileSongChip({
   return (
     <button
       type="button"
-      className="margo-memory-tile-song-chip"
-      aria-label={`Play ${song.songTitle}`}
-      onClick={play}
+      className="margo-memory-tile-song-chip margo-memory-tile-song-chip--play"
+      aria-label={playing ? `Pause ${song.songTitle}` : `Play ${song.songTitle}`}
+      onClick={toggle}
       style={{ fontFamily: font }}
     >
       {song.artworkUrl ? (
@@ -51,30 +52,109 @@ export function MemoryTileSongChip({
       ) : (
         <span className="margo-memory-tile-song-chip__art margo-memory-tile-song-chip__art--empty" />
       )}
-      <span className="margo-memory-tile-song-chip__label">
-        {song.songTitle}
+      <span className="margo-memory-tile-song-chip__label">{song.songTitle}</span>
+      <span className="margo-memory-tile-song-chip__transport">
+        {playing ? <PlayingEqualizerBars size={10} /> : null}
+        <PlayPauseIcon playing={playing} buffering={buffering} size={12} color="var(--gold)" />
       </span>
-      <PlayPauseIcon playing={false} size={12} color="var(--gold)" />
     </button>
   )
 }
 
+function ExternalListenChip({ song, href }: { song: NonNullable<ReturnType<typeof memoryPrimarySong>>; href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="margo-memory-tile-song-chip margo-memory-tile-song-chip--link"
+      aria-label={memorySongListenLabel(href)}
+      onClick={(e) => e.stopPropagation()}
+      style={{ fontFamily: font }}
+    >
+      <span className="margo-memory-tile-song-chip__label">
+        {memorySongListenLabel(href)}
+        <span className="margo-memory-tile-song-chip__song-name">{song.songTitle}</span>
+      </span>
+      <span className="margo-memory-tile-song-chip__arrow" aria-hidden>
+        →
+      </span>
+    </a>
+  )
+}
+
+function StaticSongMeta({ song }: { song: NonNullable<ReturnType<typeof memoryPrimarySong>> }) {
+  return (
+    <span className="margo-memory-tile-song-chip margo-memory-tile-song-chip--static" style={{ fontFamily: font }}>
+      <span className="margo-memory-tile-song-chip__label">
+        {song.songTitle}
+        <span className="margo-memory-tile-song-chip__artist">{song.artistName}</span>
+      </span>
+    </span>
+  )
+}
+
+export function MemoryTileSongChip({ memory }: { memory: MemoryPublic }) {
+  const song = memoryPrimarySong(memory)
+  if (!song) return null
+  if (memorySongPlayableCatalog(song)) {
+    return <CatalogSongChip memory={memory} song={song} />
+  }
+  const ext = memorySongExternalListenUrl(song)
+  if (ext) return <ExternalListenChip song={song} href={ext} />
+  return <StaticSongMeta song={song} />
+}
+
 export function MemoryDetailSongPlayer({ memory }: { memory: MemoryPublic }) {
-  const song = memoryPlayableSong(memory)
-  if (!song?.songId || !song.audioUrl) {
-    if (memory.songs.length > 0) {
-      return (
-        <p className="margo-memory-detail-song margo-memory-detail-song--muted" style={{ fontFamily: font }}>
-          {memory.songs[0].songTitle} · {memory.songs[0].artistName}
-        </p>
-      )
-    }
-    return null
+  const song = memoryPrimarySong(memory)
+  if (!song) return null
+
+  if (memorySongPlayableCatalog(song)) {
+    return <DetailCatalogPlayer song={song} />
   }
 
-  const play = () => {
+  const ext = memorySongExternalListenUrl(song)
+  if (ext) {
+    return (
+      <a
+        href={ext}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="margo-memory-detail-song margo-memory-detail-song--link"
+        style={{ fontFamily: font }}
+      >
+        <span className="margo-memory-detail-song__meta">
+          <p className="margo-memory-detail-song__title">{memorySongListenLabel(ext)}</p>
+          <p className="margo-memory-detail-song__artist">
+            {song.songTitle} · {song.artistName}
+          </p>
+        </span>
+        <span className="margo-memory-detail-song__arrow" aria-hidden>
+          →
+        </span>
+      </a>
+    )
+  }
+
+  return (
+    <p className="margo-memory-detail-song margo-memory-detail-song--muted" style={{ fontFamily: font }}>
+      {song.songTitle} · {song.artistName}
+    </p>
+  )
+}
+
+function DetailCatalogPlayer({ song }: { song: NonNullable<ReturnType<typeof memoryPrimarySong>> }) {
+  const songId = song.songId!
+  const playing = useIsPlaying(songId)
+  const buffering = useIsBuffering(songId)
+
+  const toggle = () => {
+    if (playing) {
+      togglePlayPause()
+      return
+    }
     void playFull({
-      songId: song.songId!,
+      songId,
       audioUrl: song.audioUrl!,
       title: song.songTitle,
       artist: song.artistName,
@@ -95,8 +175,9 @@ export function MemoryDetailSongPlayer({ memory }: { memory: MemoryPublic }) {
         <p className="margo-memory-detail-song__title" style={{ fontFamily: font }}>{song.songTitle}</p>
         <p className="margo-memory-detail-song__artist" style={{ fontFamily: font }}>{song.artistName}</p>
       </div>
-      <button type="button" className="margo-memory-detail-song__play" aria-label="Play song" onClick={play}>
-        <PlayPauseIcon playing={false} size={18} color="var(--gold)" />
+      <button type="button" className="margo-memory-detail-song__play" aria-label={playing ? 'Pause' : 'Play song'} onClick={toggle}>
+        {playing ? <PlayingEqualizerBars size={14} /> : null}
+        <PlayPauseIcon playing={playing} buffering={buffering} size={18} color="var(--gold)" />
       </button>
     </div>
   )
