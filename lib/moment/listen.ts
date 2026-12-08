@@ -64,6 +64,7 @@ export function resolveExternalListenUrl(input: {
 export function externalListenAriaLabel(url: string): string {
   if (url.includes('youtu')) return 'Watch on YouTube'
   if (url.includes('spotify.com')) return 'Listen on Spotify'
+  if (url.includes('genius.com')) return 'Listen on Genius'
   if (url.includes('music.apple.com') || url.includes('itunes.apple.com')) return 'Open in Apple Music'
   return 'Listen on the original platform'
 }
