@@ -19,9 +19,8 @@ function EyeIcon() {
 }
 
 export function MemoryViewCount({ count, className = '' }: { count?: number; className?: string }) {
-  if (count == null || count < 1) return null
-  const label = formatMemoryViewCount(count)
-  if (!label) return null
+  const n = count ?? 0
+  const label = formatMemoryViewCount(n) || '0'
   return (
     <span className={`margo-memory-view-count ${className}`.trim()} style={{ fontFamily: font }}>
       <EyeIcon />

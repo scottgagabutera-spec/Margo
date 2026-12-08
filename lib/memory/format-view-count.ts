@@ -1,6 +1,6 @@
 /** Compact display for memory view counts (no fake numbers). */
 export function formatMemoryViewCount(count: number): string {
-  if (!Number.isFinite(count) || count < 1) return ''
+  if (!Number.isFinite(count) || count < 1) return '0'
   if (count < 1000) return String(count)
   if (count < 1_000_000) {
     const k = count / 1000

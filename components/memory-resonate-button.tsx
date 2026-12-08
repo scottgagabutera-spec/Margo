@@ -63,16 +63,15 @@ export function MemoryResonateButton({
       {overlay ? (
         <>
           <HeartIcon filled={memory.viewerResonated} size={iconSize} color={memory.viewerResonated ? 'var(--gold)' : 'var(--gold)'} />
-          {compact && memory.resonateCount > 0 ? <span className="margo-memory-resonate-btn__overlay-count">{memory.resonateCount}</span> : null}
+          {compact ? <span className="margo-memory-resonate-btn__overlay-count">{memory.resonateCount}</span> : null}
         </>
       ) : memory.viewerResonated ? (
         <FeedIconHeartFilled size={iconSize} />
       ) : (
         <FeedIconHeart size={iconSize} />
       )}
-      {!compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : (
-        <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span>
-      )}
+      {!overlay && !compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
+      {!overlay && compact ? <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
     </button>
   )
 }
