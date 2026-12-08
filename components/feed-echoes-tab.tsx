@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronRightIcon } from '@/components/icons'
 import { EchoesSongStrip } from '@/components/echoes-song-strip'
@@ -10,46 +10,138 @@ import { openFeedEchoesSet } from '@/lib/feed-mix-nav'
 import { useTapAck } from '@/hooks/use-tap-ack'
 import { UI_FONT } from '@/lib/fonts'
 import { AuthorMeta } from '@/components/username-tag'
+import {
+  type FeedEchoSetCard,
+  loadFeedEchoesSets,
+  readFeedEchoesSetsCache,
+  FEED_ECHOES_SETS_STALE_MS,
+} from '@/lib/feed-echoes-sets-client'
 
 const font = UI_FONT
 
-type EchoSetCard = {
-  id: string
-  title: string
-  isActive: boolean
-  answerCount: number
-  avatarUrls: string[]
-  latestAnswer?: {
-    displayName: string
-    username?: string
-    timeLabel: string
-    payload: EchoSongPayload
-  } | null
+const BODY_PAD: CSSProperties = {
+  paddingTop: 12,
+  paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
+  paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
+  paddingBottom: 'var(--margo-page-padding-bottom)',
+}
+
+function FeedEchoesSkeleton() {
+  return (
+    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
+      <article className="margo-feed-echoes-tab__card margo-feed-echoes-tab__card--skeleton" aria-busy="true" aria-label="Loading Echoes">
+        <div className="margo-feed-echoes-tab__sk-kicker" />
+        <div className="margo-feed-echoes-tab__sk-title" />
+        <div className="margo-feed-echoes-tab__sk-count" />
+        <div className="margo-feed-echoes-tab__sk-avatars" aria-hidden>
+          <span className="margo-feed-echoes-tab__sk-avatar" />
+          <span className="margo-feed-echoes-tab__sk-avatar" />
+          <span className="margo-feed-echoes-tab__sk-avatar" />
+        </div>
+        <div className="margo-feed-echoes-tab__sk-preview" />
+      </article>
+      <article className="margo-feed-echoes-tab__future margo-feed-echoes-tab__future--skeleton" aria-hidden>
+        <div className="margo-feed-echoes-tab__sk-future-title" />
+        <div className="margo-feed-echoes-tab__sk-future-line" />
+      </article>
+    </main>
+  )
+}
+
+function FeedEchoesError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
+      <p
+        style={{
+          fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
+          fontSize: '0.8125rem',
+          color: 'var(--text-muted)',
+          textAlign: 'center',
+          padding: '48px 16px',
+        }}
+      >
+        Couldn&apos;t load Echoes.{' '}
+        <button
+          type="button"
+          onClick={onRetry}
+          style={{
+            border: 'none',
+            background: 'none',
+            color: 'var(--gold)',
+            font: 'inherit',
+            fontWeight: 600,
+            cursor: 'pointer',
+            padding: 0,
+          }}
+        >
+          Try again
+        </button>
+      </p>
+    </main>
+  )
 }
 
 export function FeedEchoesTab({ fetchEnabled = true }: { fetchEnabled?: boolean }) {
   const router = useRouter()
   const { ack, isAcked } = useTapAck()
-  const [sets, setSets] = useState<EchoSetCard[]>([])
-  const [loading, setLoading] = useState(true)
-  const loadedRef = useRef(false)
+  const [sets, setSets] = useState<FeedEchoSetCard[]>(() => readFeedEchoesSetsCache()?.sets ?? [])
+  const [loading, setLoading] = useState(
+    () => fetchEnabled && !readFeedEchoesSetsCache(),
+  )
+  const [error, setError] = useState(false)
+
+  const retry = useCallback(() => {
+    setError(false)
+    setLoading(true)
+    void loadFeedEchoesSets({ force: true })
+      .then((next) => {
+        setSets(next)
+        setError(false)
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false))
+  }, [])
 
   useEffect(() => {
-    if (!fetchEnabled || loadedRef.current) return
-    let active = true
-    void fetch('/api/echoes/sets')
-      .then((r) => r.json())
-      .then((data: { sets?: EchoSetCard[] }) => {
-        if (active) {
-          setSets(data.sets || [])
-          loadedRef.current = true
+    if (!fetchEnabled) return
+    let cancelled = false
+    const cached = readFeedEchoesSetsCache()
+
+    if (cached) {
+      setSets(cached.sets)
+      setLoading(false)
+      setError(false)
+      const stale = Date.now() - cached.loadedAt >= FEED_ECHOES_SETS_STALE_MS
+      if (!stale) return
+      void loadFeedEchoesSets({ force: true })
+        .then((next) => {
+          if (!cancelled) setSets(next)
+        })
+        .catch(() => {
+          /* keep stale cache */
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setLoading(true)
+    void loadFeedEchoesSets()
+      .then((next) => {
+        if (!cancelled) {
+          setSets(next)
+          setError(false)
         }
       })
-      .finally(() => {
-        if (active) setLoading(false)
+      .catch(() => {
+        if (!cancelled) setError(true)
       })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
     return () => {
-      active = false
+      cancelled = true
     }
   }, [fetchEnabled])
 
@@ -57,16 +149,11 @@ export function FeedEchoesTab({ fetchEnabled = true }: { fetchEnabled?: boolean 
     openFeedEchoesSet(router, id)
   }
 
-  if (loading) {
-    return (
-      <main className="margo-feed-column margo-feed-echoes-tab" style={{ padding: '12px 14px var(--margo-page-padding-bottom)' }}>
-        <article className="margo-feed-echoes-tab__card margo-feed-echoes-tab__card--skeleton" aria-busy="true" aria-label="Loading set">
-          <div className="margo-feed-echoes-tab__sk-title" />
-          <div className="margo-feed-echoes-tab__sk-meta" />
-          <div className="margo-feed-echoes-tab__sk-preview" />
-        </article>
-      </main>
-    )
+  if (loading && sets.length === 0 && !error) {
+    return <FeedEchoesSkeleton />
+  }
+  if (error && sets.length === 0) {
+    return <FeedEchoesError onRetry={retry} />
   }
 
   const activeSet = sets.find((s) => s.isActive)
@@ -77,7 +164,7 @@ export function FeedEchoesTab({ fetchEnabled = true }: { fetchEnabled?: boolean 
     : ''
 
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab" style={{ padding: '12px 14px var(--margo-page-padding-bottom)' }}>
+    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
       {activeSet ? (
         <article className="margo-feed-echoes-tab__card margo-mix-press">
           <button
