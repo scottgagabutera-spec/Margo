@@ -99,7 +99,11 @@ import {
   shouldSyncBufferAfterSnapshotBoot,
 } from '@/lib/feed-snapshot-buffer-sync'
 import { FeedTabDebugPanel } from '@/components/feed-tab-debug-panel'
-import { useFeedTopChromeHide, resetFeedTopChromeHide } from '@/hooks/useFeedTopChromeHide'
+import {
+  useFeedTopChromeHide,
+  resetFeedTopChromeHide,
+  syncFeedTopChromeFromScroll,
+} from '@/hooks/useFeedTopChromeHide'
 import { isFeedTabDebugEnabled, readNavigationType, readWasDiscarded } from '@/lib/feed-tab-debug'
 import { useFeedWelcomeGatePending } from '@/components/post-auth-mount-gate'
 import { StoryRing } from '@/components/stories/story-ring'
@@ -1366,12 +1370,14 @@ function FeedPageInner() {
       || restoreTriesRef.current >= 6
     if (done) {
       restoredScrollRef.current = true
+      syncFeedTopChromeFromScroll('lyrics')
       return
     }
     const frame = window.requestAnimationFrame(() => {
       const next = restoreActivePrimaryScroll()
       if (next.anchored || (next.applied && !next.waitingForAnchor)) {
         restoredScrollRef.current = true
+        syncFeedTopChromeFromScroll('lyrics')
       }
     })
     return () => window.cancelAnimationFrame(frame)

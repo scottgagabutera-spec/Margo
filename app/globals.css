@@ -2326,7 +2326,7 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
   padding-top: 10px;
 }
 .margo-feed-post-list > .margo-post-card--portrait-feed:first-child {
-  margin-top: 10px;
+  margin-top: 26px;
 }
 .margo-post-card__portrait-slot {
   position: absolute;
@@ -3215,6 +3215,11 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     --margo-mobile-chrome-gap: 1px;
     --margo-mobile-chrome-below-gap: 12px;
     --margo-mobile-chrome-gutter: 16px;
+    --margo-mobile-logo-bar-backing: color-mix(in srgb, var(--bg) 88%, transparent);
+    --margo-mobile-logo-bar-backing-fade: 12px;
+    --margo-mobile-logo-bar-backing-h: calc(
+      env(safe-area-inset-top, 0px) + var(--margo-mobile-logo-bar-h)
+    );
     --margo-mobile-chrome-hide-y: calc(
       var(--margo-mobile-logo-bar-h) + var(--margo-mobile-chrome-gap) + var(--margo-mobile-secondary-h)
     );
@@ -3242,8 +3247,13 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     left: 0;
     right: 0;
     top: 0;
-    height: calc(env(safe-area-inset-top, 0px) + 28px);
-    background: linear-gradient(180deg, var(--bg) 0%, transparent 100%);
+    height: var(--margo-mobile-logo-bar-backing-h);
+    background: linear-gradient(
+      180deg,
+      var(--margo-mobile-logo-bar-backing) 0%,
+      var(--margo-mobile-logo-bar-backing) calc(100% - var(--margo-mobile-logo-bar-backing-fade)),
+      transparent 100%
+    );
     pointer-events: none;
     z-index: -1;
   }
@@ -7672,16 +7682,30 @@ html, body {
   }
 }
 
-.margo-feed-lyrics-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 0 16px;
-}
 .margo-feed-lyrics-skeleton__card {
+  box-sizing: border-box;
+  position: relative;
+  padding: var(--margo-post-card-pad);
+  padding-top: 10px;
+  background: radial-gradient(ellipse 130% 100% at 0% 0%, var(--surface) 0%, var(--surface) 60%);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
   border-radius: 16px;
-  padding: 16px;
-  border: 1px solid var(--border);
+  overflow: visible;
+}
+.margo-feed-lyrics-skeleton__card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--border);
+  opacity: 0.22;
+  pointer-events: none;
+}
+.margo-feed-post-list > .margo-feed-lyrics-skeleton__card--portrait:first-child {
+  margin-top: 26px;
 }
 .margo-feed-shorts-skeleton {
   display: flex;

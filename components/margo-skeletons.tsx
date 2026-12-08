@@ -1,6 +1,7 @@
 'use client'
 
 import type { CSSProperties } from 'react'
+import { FeedContentTabBar } from '@/components/feed-content-tab-bar'
 
 /**
  * Branded loading silhouettes for primary surfaces.
@@ -108,14 +109,41 @@ function ShimmerBone({ style }: { style: CSSProperties }) {
   return <span className="margo-skeleton-shimmer" aria-hidden style={style} />
 }
 
-/** Feed-shaped post cards — layout-matched to margo-post-card. */
+/** Feed-shaped post cards — layout-matched to margo-post-card (no fake chrome). */
 export function FeedPostSkeletonList({ count = 4 }: { count?: number }) {
   return (
-    <div className="margo-feed-lyrics-skeleton" aria-busy>
+    <div className="margo-feed-post-list" aria-busy>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="margo-post-card margo-post-card--portrait-feed margo-feed-lyrics-skeleton__card" style={{ position: 'relative', marginTop: 34 }}>
-          <ShimmerBone style={{ position: 'absolute', left: 14, top: -22, width: 66, height: 82, borderRadius: 14, zIndex: 1 }} />
-          <div className="margo-post-card__header margo-post-card__header--portrait" style={{ marginBottom: 10, minHeight: 48, display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center', paddingTop: 8 }}>
+        <div
+          key={i}
+          className={[
+            'margo-feed-lyrics-skeleton__card',
+            'margo-feed-lyrics-skeleton__card--portrait',
+          ].join(' ')}
+        >
+          <ShimmerBone
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: -14,
+              width: 66,
+              height: 82,
+              borderRadius: 14,
+              zIndex: 1,
+            }}
+          />
+          <div
+            className="margo-post-card__header margo-post-card__header--portrait"
+            style={{
+              marginBottom: 10,
+              minHeight: 48,
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: 10,
+              alignItems: 'center',
+              paddingTop: 8,
+            }}
+          >
             <ShimmerBone style={{ width: 84, height: 34, borderRadius: 999 }} />
             <ShimmerBone style={{ width: 48, height: 48, borderRadius: '50%' }} />
           </div>
@@ -135,13 +163,47 @@ export function FeedPostSkeletonList({ count = 4 }: { count?: number }) {
               </div>
             </div>
           </div>
-          <div className="margo-feed-actions" style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+          <div
+            className="margo-feed-actions"
+            style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}
+          >
             {[0, 1, 2, 3].map((j) => (
               <ShimmerBone key={j} style={{ height: 44, borderRadius: 8 }} />
             ))}
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Primary-tab paint — real Feed chrome, body shimmer only. */
+export function FeedPrimaryPaintSkeleton() {
+  return (
+    <div
+      className="margo-feed-page-root"
+      style={{
+        minHeight: '100dvh',
+        background: 'var(--bg)',
+        position: 'relative',
+        overflowX: 'hidden',
+      }}
+    >
+      <FeedContentTabBar active="lyrics" onChange={() => {}} shortsAvailable />
+      <div className="margo-feed-subtab-stack">
+        <main
+          className="margo-feed-column margo-feed-subtab-pane margo-feed-subtab-pane--active"
+          data-margo-feed-subtab="lyrics"
+          data-margo-feed-subtab-pane-active="1"
+          style={{
+            paddingLeft: 16,
+            paddingRight: 16,
+            paddingBottom: 'var(--margo-page-padding-bottom)',
+          }}
+        >
+          <FeedPostSkeletonList count={4} />
+        </main>
+      </div>
     </div>
   )
 }
@@ -174,19 +236,19 @@ export function AppLayoutLoadingSkeleton({
           <span className="margo-app-loading-shell__nav-slot" />
         </div>
       ) : null}
-      {chromeSurface === 'feed' ? (
+      {chromeSurface === 'feed' && surface !== 'feed' ? (
         <div className="margo-app-loading-shell__feed-tabs" aria-hidden>
           {['Lyrics', 'Memories', 'Shorts'].map((t) => (
             <span key={t} />
           ))}
         </div>
-      ) : (
+      ) : chromeSurface === 'discover' ? (
         <div className="margo-app-loading-shell__discover-chips" aria-hidden>
           {[0, 1, 2, 3, 4].map((i) => (
             <span key={i} />
           ))}
         </div>
-      )}
+      ) : null}
       <div className="margo-app-loading-shell__body" style={{ paddingTop: compact ? 12 : 8 }}>
         {chromeSurface === 'discover' ? (
           <DiscoverPageSkeleton includeChrome={false} />
@@ -524,11 +586,14 @@ export function PrimaryTabPaneSkeleton({
   if (tab === 'you') {
     return <ProfilePageSkeleton />
   }
+  if (tab === 'feed') {
+    return <FeedPrimaryPaintSkeleton />
+  }
   const surface = tab === 'discover' ? 'discover' : 'feed'
   return (
     <AppLayoutLoadingSkeleton
       surface={surface}
-      label={tab === 'compose' ? 'Loading compose' : tab === 'discover' ? 'Loading discover' : 'Loading feed'}
+      label={tab === 'compose' ? 'Loading compose' : 'Loading discover'}
     />
   )
 }

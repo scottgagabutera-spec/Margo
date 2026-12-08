@@ -15,7 +15,7 @@ import {
 const CHROME_ATTR = 'data-margo-feed-chrome'
 const FEED_TAB_ATTR = 'data-margo-feed-content-tab'
 
-function applyFeedChromeMode(mode: FeedChromeMode | 'full') {
+export function applyFeedChromeMode(mode: FeedChromeMode | 'full') {
   if (typeof document === 'undefined') return
   if (mode === 'full') {
     document.documentElement.removeAttribute(CHROME_ATTR)
@@ -103,4 +103,15 @@ export function useFeedTopChromeHide(
 
 export function resetFeedTopChromeHide(): void {
   applyFeedChromeMode('full')
+}
+
+/** Reconcile chrome visibility after programmatic scroll restore (no new scroll listener). */
+export function syncFeedTopChromeFromScroll(tab: FeedContentTab | null): void {
+  if (typeof document === 'undefined' || !tab) return
+  if (tab === 'shorts') {
+    applyFeedChromeMode('shorts')
+    return
+  }
+  const y = readFeedSectorScrollTop(tab)
+  applyFeedChromeMode(resolveFeedChromeModeFromScrollTop(y))
 }
