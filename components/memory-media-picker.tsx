@@ -7,6 +7,7 @@ import { PortraitAvatarCropSheet } from '@/components/portrait-avatar-crop-sheet
 import { CloseIcon, PlayIcon } from '@/components/icons'
 import {
   MAX_MEMORY_MEDIA,
+  MAX_VIDEO_SEC,
   reorderMemoryPhotos,
   uploadMemoryMediaFile,
   type MemoryDraftPhoto,
@@ -56,7 +57,9 @@ export function MemoryMediaPicker({
   return (
     <div className="margo-memory-media-picker">
       <div className="margo-memory-media-picker__head">
-        <p className="margo-memory-media-picker__title">Photos or videos</p>
+        <p className="margo-memory-media-picker__title">
+          Photos or videos <span className="margo-memory-media-picker__hint">(up to {Math.floor(MAX_VIDEO_SEC / 60)} min)</span>
+        </p>
         <span className="margo-memory-media-picker__count">
           {photos.length}/{MAX_MEMORY_MEDIA}
         </span>
