@@ -22,8 +22,6 @@ function parseFilter(raw: string | null): EchoQuestionFilter {
       return 'music'
     case 'life':
       return 'life'
-    case 'artists':
-      return 'artists'
     case 'closed':
       return 'closed'
     default:

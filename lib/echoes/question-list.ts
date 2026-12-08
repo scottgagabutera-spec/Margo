@@ -1,9 +1,9 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { loadActiveEchoQuestion } from './load-active'
-import { decodeEchoCursor, encodeEchoCursor, type EchoKeysetCursor } from './cursor'
+import { decodeEchoCursor, encodeEchoCursor } from './cursor'
 import type { EchoAnswerType } from './types'
 
-export type EchoQuestionFilter = 'for_you' | 'music' | 'life' | 'artists' | 'closed'
+export type EchoQuestionFilter = 'for_you' | 'music' | 'life' | 'closed'
 
 export type EchoQuestionListItem = {
   questionId: string
@@ -25,32 +25,41 @@ export type EchoQuestionsPage = {
 
 const PAGE_SIZE = 20
 
-function filterApplies(filter: EchoQuestionFilter, row: {
+type QuestionRow = {
+  id: string
+  set_id: string
+  title: string
   answer_type: string
   is_active: boolean
+  starts_at: string | null
   ends_at: string | null
-}): boolean {
-  const now = Date.now()
-  const ended = row.ends_at ? Date.parse(row.ends_at) < now : false
-  const closed = !row.is_active || ended
+  created_at: string
+}
+
+function openQuestionsFilter(nowIso: string) {
+  return `and(is_active.eq.true,or(ends_at.is.null,ends_at.gt.${nowIso}))`
+}
+
+function applyFilterQuery(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  filter: EchoQuestionFilter,
+  nowIso: string,
+) {
   switch (filter) {
     case 'music':
-      return row.answer_type === 'song'
+      return query.eq('answer_type', 'song').or(openQuestionsFilter(nowIso))
     case 'life':
-      return row.answer_type === 'text' || row.answer_type === 'event'
-    case 'artists':
-      return row.answer_type === 'quiz'
+      return query.in('answer_type', ['text', 'event']).or(openQuestionsFilter(nowIso))
     case 'closed':
-      return closed
+      return query.or(`is_active.eq.false,ends_at.lt.${nowIso}`)
     case 'for_you':
     default:
-      return !closed
+      return query.or(openQuestionsFilter(nowIso))
   }
 }
 
-async function attachAnswerCounts(
-  questionIds: string[],
-): Promise<Map<string, number>> {
+async function attachAnswerCounts(questionIds: string[]): Promise<Map<string, number>> {
   const map = new Map<string, number>()
   if (!questionIds.length) return map
   const admin = getSupabaseAdmin()
@@ -62,32 +71,30 @@ async function attachAnswerCounts(
   return map
 }
 
-function sortForFilter(
-  a: EchoQuestionListItem,
-  b: EchoQuestionListItem,
-  filter: EchoQuestionFilter,
-): number {
-  if (filter === 'for_you') {
-    if (a.isActive !== b.isActive) return a.isActive ? -1 : 1
-    if (a.answerCount !== b.answerCount) return b.answerCount - a.answerCount
-  }
-  if (filter === 'closed') {
-    const ae = a.endsAt ? Date.parse(a.endsAt) : 0
-    const be = b.endsAt ? Date.parse(b.endsAt) : 0
-    if (ae !== be) return be - ae
-  }
-  const ac = Date.parse(a.createdAt)
-  const bc = Date.parse(b.createdAt)
-  if (ac !== bc) return bc - ac
-  return b.questionId.localeCompare(a.questionId)
+async function mapRows(
+  rows: QuestionRow[],
+  counts: Map<string, number>,
+  slugBySet: Map<string, string>,
+): Promise<EchoQuestionListItem[]> {
+  return rows.map((q) => ({
+    questionId: q.id,
+    setId: q.set_id,
+    setSlug: slugBySet.get(q.set_id) ?? '',
+    title: q.title,
+    answerType: q.answer_type as EchoAnswerType,
+    isActive: q.is_active,
+    answerCount: counts.get(q.id) ?? 0,
+    startsAt: q.starts_at,
+    endsAt: q.ends_at,
+    createdAt: q.created_at,
+  }))
 }
 
-function afterCursor(item: EchoQuestionListItem, cursor: EchoKeysetCursor): boolean {
-  const ic = Date.parse(item.createdAt)
-  const cc = Date.parse(cursor.createdAt)
-  if (ic < cc) return true
-  if (ic > cc) return false
-  return item.questionId < cursor.id
+async function loadSetSlugs(setIds: string[]): Promise<Map<string, string>> {
+  if (!setIds.length) return new Map()
+  const admin = getSupabaseAdmin()
+  const { data: sets } = await admin.from('echo_question_sets').select('id, slug').in('id', setIds)
+  return new Map((sets ?? []).map((s) => [s.id as string, s.slug as string]))
 }
 
 export async function loadEchoQuestionsPage(input: {
@@ -98,70 +105,68 @@ export async function loadEchoQuestionsPage(input: {
   const limit = Math.min(Math.max(input.limit ?? PAGE_SIZE, 1), PAGE_SIZE)
   const filter = input.filter
   const cursor = decodeEchoCursor(input.cursor)
-
+  const nowIso = new Date().toISOString()
   const admin = getSupabaseAdmin()
-  const { data: questions, error } = await admin
+
+  let query = admin
     .from('echo_questions')
     .select('id, set_id, title, answer_type, is_active, starts_at, ends_at, created_at')
-    .order('created_at', { ascending: false })
-    .limit(200)
 
-  if (error) throw error
+  query = applyFilterQuery(query, filter, nowIso)
 
-  const setIds = [...new Set((questions ?? []).map((q) => q.set_id as string))]
-  const { data: sets } = setIds.length
-    ? await admin.from('echo_question_sets').select('id, slug').in('id', setIds)
-    : { data: [] as { id: string; slug: string }[] }
-  const slugBySet = new Map((sets ?? []).map((s) => [s.id, s.slug as string]))
-
-  const filtered = (questions ?? []).filter((q) =>
-    filterApplies(filter, {
-      answer_type: q.answer_type as string,
-      is_active: q.is_active as boolean,
-      ends_at: q.ends_at as string | null,
-    }),
-  )
-
-  const counts = await attachAnswerCounts(filtered.map((q) => q.id as string))
-
-  const items: EchoQuestionListItem[] = filtered.map((q) => ({
-    questionId: q.id as string,
-    setId: q.set_id as string,
-    setSlug: slugBySet.get(q.set_id as string) ?? '',
-    title: q.title as string,
-    answerType: q.answer_type as EchoAnswerType,
-    isActive: q.is_active as boolean,
-    answerCount: counts.get(q.id as string) ?? 0,
-    startsAt: (q.starts_at as string | null) ?? null,
-    endsAt: (q.ends_at as string | null) ?? null,
-    createdAt: q.created_at as string,
-  }))
-
-  items.sort((a, b) => sortForFilter(a, b, filter))
-
-  let start = 0
   if (cursor) {
-    const idx = items.findIndex((it) => !afterCursor(it, cursor))
-    start = idx >= 0 ? idx : items.length
+    query = query.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+    )
   }
 
-  const page = items.slice(start, start + limit)
-  const last = page[page.length - 1]
-  const nextCursor =
-    start + limit < items.length && last
-      ? encodeEchoCursor({ createdAt: last.createdAt, id: last.questionId })
-      : null
+  if (filter === 'for_you' || filter === 'music' || filter === 'life') {
+    query = query
+      .order('is_active', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+  } else {
+    query = query.order('ends_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).order('id', { ascending: false })
+  }
 
-  return { items: page, nextCursor }
+  const { data: questions, error } = await query.limit(limit + 1)
+  if (error) throw error
+
+  const rows = (questions ?? []) as QuestionRow[]
+  const pageRows = rows.slice(0, limit)
+  const hasMore = rows.length > limit
+  const last = pageRows[pageRows.length - 1]
+
+  const setIds = [...new Set(pageRows.map((q) => q.set_id))]
+  const slugBySet = await loadSetSlugs(setIds)
+  const counts = await attachAnswerCounts(pageRows.map((q) => q.id))
+  const items = await mapRows(pageRows, counts, slugBySet)
+
+  const nextCursor =
+    hasMore && last ? encodeEchoCursor({ createdAt: last.created_at, id: last.id }) : null
+
+  return { items, nextCursor }
 }
 
 export async function loadEchoTrendingQuestions(limit = 8): Promise<EchoQuestionListItem[]> {
-  const { items } = await loadEchoQuestionsPage({ filter: 'for_you', limit: 40 })
+  const nowIso = new Date().toISOString()
+  const admin = getSupabaseAdmin()
   const active = await loadActiveEchoQuestion()
-  const withoutActive = active
-    ? items.filter((i) => i.questionId !== active.questionId)
-    : items
-  return [...withoutActive].sort((a, b) => b.answerCount - a.answerCount).slice(0, limit)
+
+  let query = admin
+    .from('echo_questions')
+    .select('id, set_id, title, answer_type, is_active, starts_at, ends_at, created_at')
+  query = applyFilterQuery(query, 'for_you', nowIso)
+  const { data: questions, error } = await query.order('created_at', { ascending: false }).limit(40)
+  if (error) throw error
+
+  const rows = ((questions ?? []) as QuestionRow[]).filter((q) => q.id !== active?.questionId)
+  const counts = await attachAnswerCounts(rows.map((q) => q.id))
+  rows.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
+
+  const top = rows.slice(0, limit)
+  const slugBySet = await loadSetSlugs([...new Set(top.map((q) => q.set_id))])
+  return await mapRows(top, counts, slugBySet)
 }
 
 export async function loadEchoFeaturedQuestion(): Promise<EchoQuestionListItem | null> {

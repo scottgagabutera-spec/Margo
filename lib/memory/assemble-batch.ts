@@ -22,7 +22,15 @@ function mapOneMemory(
   const ownerId = memory.owner_profile_id as string
 
   const coverKey = memory.cover_r2_key as string | null
-  let coverUrl = coverKey ? publicCatalogMediaUrl(coverKey) : null
+  let coverUrl: string | null = null
+  if (coverKey) {
+    if (isMemoryVideoR2Key(coverKey)) {
+      const posterKey = memoryVideoPosterKey(coverKey)
+      coverUrl = publicCatalogMediaUrl(posterKey)
+    } else {
+      coverUrl = publicCatalogMediaUrl(coverKey)
+    }
+  }
   if (!coverUrl && songs.length) {
     const firstWithArt = songs.find((s) => s.song_id && songMeta.get(s.song_id as string)?.artwork_url)
     if (firstWithArt?.song_id) {
@@ -31,7 +39,16 @@ function mapOneMemory(
   }
   if (!coverUrl && photos.length) {
     const first = photos.find((p) => !isMemoryPosterR2Key(p.r2_key as string))
-    if (first) coverUrl = publicCatalogMediaUrl(first.r2_key as string)
+    if (first) {
+      const r2Key = first.r2_key as string
+      if (isMemoryVideoR2Key(r2Key)) {
+        const posterKey =
+          (first.poster_r2_key as string | null | undefined)?.trim() || memoryVideoPosterKey(r2Key)
+        coverUrl = publicCatalogMediaUrl(posterKey)
+      } else {
+        coverUrl = publicCatalogMediaUrl(r2Key)
+      }
+    }
   }
 
   return {

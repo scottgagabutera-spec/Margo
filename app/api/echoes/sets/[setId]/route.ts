@@ -22,8 +22,7 @@ export async function GET(
     const { data: { user } } = await supabase.auth.getUser()
     const following = user ? await followingIds(user.id) : []
     const sortRaw = request.nextUrl.searchParams.get('sort')?.trim().toLowerCase()
-    const sort =
-      sortRaw === 'top' || sortRaw === 'following' || sortRaw === 'new' ? sortRaw : 'new'
+    const sort = sortRaw === 'following' || sortRaw === 'new' ? sortRaw : 'new'
     const cursor = request.nextUrl.searchParams.get('cursor')
     const limitRaw = Number(request.nextUrl.searchParams.get('limit'))
     const legacyBulk = !cursor && Number.isFinite(limitRaw) && limitRaw > 20

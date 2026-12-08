@@ -19,7 +19,6 @@ const FILTERS: { id: EchoQuestionFilter; label: string }[] = [
   { id: 'for_you', label: 'For you' },
   { id: 'music', label: 'Music' },
   { id: 'life', label: 'Life' },
-  { id: 'artists', label: 'Artists' },
   { id: 'closed', label: 'Closed' },
 ]
 

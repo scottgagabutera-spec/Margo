@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import type { EchoAnswerRow } from '@/lib/echoes/types'
 import { echoPrimarySong } from '@/lib/echoes/answer-song-display'
 import { navigateEchoAnswerSong } from '@/lib/echoes/navigate-answer-song'
-import { HeartIcon } from '@/components/heart-icon'
 import { UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
@@ -61,9 +60,6 @@ export function EchoesAnswerGridTile({
         )}
         <p className="margo-echoes-answer-tile__foot" style={{ fontFamily: font }}>
           <span className="margo-echoes-answer-tile__handle">@{row.username}</span>
-          <span className="margo-echoes-answer-tile__like" aria-hidden>
-            <HeartIcon filled={false} size={14} color="var(--text-muted)" />
-          </span>
         </p>
       </div>
     </button>

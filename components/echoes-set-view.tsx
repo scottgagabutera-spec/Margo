@@ -14,7 +14,7 @@ import { FEED_TYPE_SCALE, TYPE, UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
 
-type SortMode = 'top' | 'new' | 'following'
+type SortMode = 'new' | 'following'
 
 function EchoesQuestionPageSkeleton() {
   return (
@@ -40,7 +40,7 @@ function SkelBox({ className }: { className: string }) {
 export function EchoesSetView({ setId }: { setId: string }) {
   const router = useRouter()
   const { requireAuth } = useAuthGate()
-  const [sort, setSort] = useState<SortMode>('top')
+  const [sort, setSort] = useState<SortMode>('new')
   const [title, setTitle] = useState('')
   const [questionId, setQuestionId] = useState('')
   const [answerCount, setAnswerCount] = useState<number | null>(null)
@@ -124,7 +124,6 @@ export function EchoesSetView({ setId }: { setId: string }) {
   }, [answerCount, category, endsAt])
 
   const sortChips: { id: SortMode; label: string }[] = [
-    { id: 'top', label: 'Top' },
     { id: 'new', label: 'New' },
     { id: 'following', label: 'Following' },
   ]

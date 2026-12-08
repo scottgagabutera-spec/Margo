@@ -239,6 +239,8 @@ export default function MemoryDetailPage() {
   const firstSong = memory.songs[0]
   const story = (memory.story || '').trim()
   const heading = memoryCaptionTitle(memory)
+  const heroCover = memory.coverUrl
+  const heroVideo = memory.photos.find((p) => p.mediaType === 'video')
   return (
     <article
       className="margo-memory-detail margo-memory-detail--v2"
@@ -251,13 +253,26 @@ export default function MemoryDetailPage() {
         boxSizing: 'border-box',
       }}
     >
-      {memory.coverUrl ? (
+      {heroCover ? (
         <div
           className="margo-memory-detail__hero-wide"
           role="img"
           aria-label=""
-          style={{ backgroundImage: `url(${memory.coverUrl})` }}
+          style={{ backgroundImage: `url(${heroCover})` }}
         />
+      ) : heroVideo ? (
+        <video
+          className="margo-memory-detail__hero-wide"
+          src={heroVideo.url}
+          poster={heroVideo.posterUrl ?? undefined}
+          controls
+          playsInline
+          preload="metadata"
+          controlsList="nodownload"
+          style={{ width: '100%', objectFit: 'cover', display: 'block', background: 'var(--surface-2)' }}
+        />
+      ) : memory.photos.length > 0 ? (
+        <div className="margo-memory-detail__hero-wide" aria-hidden style={{ background: 'var(--surface-2)' }} />
       ) : null}
 
       <div style={{ position: 'relative', marginBottom: 12 }}>
@@ -393,7 +408,8 @@ export default function MemoryDetailPage() {
                 controls
                 playsInline
                 preload="metadata"
-                style={{ height: 120, width: 'auto', borderRadius: 12, border: '1px solid var(--border)', flexShrink: 0, background: '#000' }}
+                controlsList="nodownload"
+                style={{ height: 120, width: 'auto', borderRadius: 12, border: '1px solid var(--border)', flexShrink: 0, background: 'var(--surface-2)' }}
               />
             ) : (
               <img

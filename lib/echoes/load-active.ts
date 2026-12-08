@@ -221,7 +221,7 @@ export async function loadEchoSetAnswersPage(
   filter: 'following' | 'everyone',
   followingIds: string[],
   input: {
-    sort?: 'new' | 'top' | 'following'
+    sort?: 'new' | 'following'
     cursor?: string | null
     limit?: number
   },
