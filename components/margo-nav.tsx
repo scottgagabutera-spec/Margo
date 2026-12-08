@@ -9,6 +9,7 @@ import { resolveAuthUiPhase } from '@/lib/auth-ui-phase'
 import { HubIconButton, SearchNavLink } from '@/components/hub-menu'
 import { LoadingRing } from '@/components/loading-ring'
 import { usePrimaryTab, usePrimaryTabLinkProps } from '@/components/primary-tab-shell'
+import { isDiscoverScrollChromePath } from '@/lib/discover-chrome-tokens'
 import { resolveMobilePrimaryChromeSurface } from '@/lib/mobile-primary-chrome-surface'
 import { hidesAppNav, isMessageThreadPath } from '@/lib/chrome-mode'
 import { SignInLink } from '@/components/signin-link'
@@ -107,6 +108,10 @@ export function MargoNav() {
     [isMobile, pathname],
   )
   const mobilePrimaryLogoBar = mobileChromeSurface === 'feed' && !navBack
+  const discoverPrimaryLogoBar = isMobile && pathname === '/discover'
+  const discoverScrollChrome =
+    isMobile && isDiscoverScrollChromePath(pathname)
+  const mobileWordmarkLockup = mobilePrimaryLogoBar || discoverPrimaryLogoBar
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
@@ -126,17 +131,21 @@ export function MargoNav() {
       className={[
         'margo-nav-bar',
         mobilePrimaryLogoBar ? 'margo-mobile-logo-bar margo-mobile-chrome-hideable' : '',
+        discoverScrollChrome ? 'margo-discover-chrome-hideable' : '',
+        discoverScrollChrome ? 'margo-discover-top-nav' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       style={{
       position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
-      paddingTop: mobilePrimaryLogoBar
-        ? 'env(safe-area-inset-top, 0px)'
-        : 'calc(14px + env(safe-area-inset-top, 0px))',
-      paddingRight: mobilePrimaryLogoBar ? '12px' : '24px',
-      paddingBottom: mobilePrimaryLogoBar ? '0' : '14px',
-      paddingLeft: mobilePrimaryLogoBar ? '12px' : '24px',
+      paddingTop:
+        mobileWordmarkLockup || discoverScrollChrome
+          ? 'env(safe-area-inset-top, 0px)'
+          : 'calc(14px + env(safe-area-inset-top, 0px))',
+      paddingRight: mobileWordmarkLockup || discoverScrollChrome ? '12px' : '24px',
+      paddingBottom:
+        mobilePrimaryLogoBar || discoverScrollChrome ? '0' : '14px',
+      paddingLeft: mobileWordmarkLockup || discoverScrollChrome ? '12px' : '24px',
       background: mobilePrimaryLogoBar ? 'transparent' : 'var(--bg)',
       boxShadow: mobilePrimaryLogoBar ? 'none' : '0 1px 24px rgba(0,0,0,0.35)',
       pointerEvents: 'none',
@@ -169,14 +178,14 @@ export function MargoNav() {
             ) : null}
           </div>
         ) : (
-          mobilePrimaryLogoBar ? (
+          mobileWordmarkLockup ? (
             <Link
               href="/"
               aria-label="Margo — expression home"
               className="margo-mobile-logo-lockup"
               style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}
             >
-              <MargoLogo tier="symbol" size={28} wordmark rings={false} />
+              <MargoLogo tier="symbol" size={24} wordmark rings={false} />
             </Link>
           ) : (
             <Link href="/" aria-label="Margo — expression home" style={{ textDecoration: 'none', flexShrink: 0, pointerEvents: 'auto' }}>

@@ -9,7 +9,10 @@ export type ShortsFrameLayout = {
 }
 
 export const SHORTS_DESKTOP_MIN_WIDTH = 640
-export const SHORTS_SIDE_MARGIN_PX = 12
+export const SHORTS_SIDE_MARGIN_PX = 24
+/** Minimum gap below the feed sub-tab pill and above the bottom tab bar (mobile). */
+export const SHORTS_BELOW_PILL_PX = 12
+export const SHORTS_ABOVE_TABBAR_PX = 12
 /** @deprecated use 2 * SHORTS_SIDE_MARGIN_PX */
 export const SHORTS_PHONE_WIDTH_MARGIN = 2 * SHORTS_SIDE_MARGIN_PX
 export const SHORTS_ARROW_SIZE_PX = 52
@@ -21,6 +24,8 @@ export type ShortsChromeInput = {
   feedTabBarPx: number
   vibeBarPx: number
   mobileTabBarPx: number
+  belowPillPx?: number
+  aboveTabBarPx?: number
 }
 
 export function shortsTopChromePx(chrome: ShortsChromeInput): number {
@@ -36,7 +41,9 @@ export function computeShortsScrollAreaHeight(
   if (desktop) {
     return Math.max(200, viewportHeight - top)
   }
-  return Math.max(200, viewportHeight - top - chrome.mobileTabBarPx)
+  const belowPill = chrome.belowPillPx ?? 0
+  const aboveTab = chrome.aboveTabBarPx ?? 0
+  return Math.max(120, viewportHeight - top - chrome.mobileTabBarPx - belowPill - aboveTab)
 }
 
 /**

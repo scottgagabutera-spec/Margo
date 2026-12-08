@@ -318,18 +318,38 @@ export function FeedShortsPager({
   const syncFrameMetrics = useCallback(() => {
     const root = scrollerRef.current
     if (!root) return
-    const styles = getComputedStyle(document.documentElement)
-    const nav = parseFloat(styles.getPropertyValue('--nav-height')) || 72
-    const tabBar = parseFloat(styles.getPropertyValue('--margo-feed-tab-bar-h')) || 40
-    const vibeBar = vibeFilterActive
-      ? parseFloat(styles.getPropertyValue('--margo-feed-vibe-bar-h')) || 0
-      : 0
+    const rootEl = document.documentElement
+    const styles = getComputedStyle(rootEl)
+    const shortsChrome = rootEl.getAttribute('data-margo-feed-chrome') === 'shorts'
+    const nav = shortsChrome
+      ? 0
+      : parseFloat(styles.getPropertyValue('--nav-height')) || 72
+    const tabBar = shortsChrome
+      ? parseFloat(styles.getPropertyValue('--margo-mobile-secondary-h')) || 36
+      : parseFloat(styles.getPropertyValue('--margo-feed-tab-bar-h')) || 40
+    const vibeBar =
+      shortsChrome || !vibeFilterActive
+        ? 0
+        : parseFloat(styles.getPropertyValue('--margo-feed-vibe-bar-h')) || 0
     const mobileTabBar = parseFloat(styles.getPropertyValue('--margo-tabbar-h')) || 80
+    const belowPill = shortsChrome
+      ? parseFloat(styles.getPropertyValue('--margo-shorts-below-pill')) || 12
+      : 0
+    const aboveTabBar = shortsChrome
+      ? parseFloat(styles.getPropertyValue('--margo-shorts-above-tabbar')) || 12
+      : 0
 
     const layout = computeShortsFrameLayoutForViewport(
       window.innerWidth,
       window.innerHeight,
-      { navPx: nav, feedTabBarPx: tabBar, vibeBarPx: vibeBar, mobileTabBarPx: mobileTabBar },
+      {
+        navPx: nav,
+        feedTabBarPx: tabBar,
+        vibeBarPx: vibeBar,
+        mobileTabBarPx: mobileTabBar,
+        belowPillPx: belowPill,
+        aboveTabBarPx: aboveTabBar,
+      },
     )
     const shell = root.parentElement
     const viewportH =

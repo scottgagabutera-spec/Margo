@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { getPrimaryTabPaneEl } from '@/components/primary-tab-shell'
 import {
   resolveDiscoverChromeMode,
@@ -37,13 +38,18 @@ function readDiscoverScrollY(target: DiscoverScrollTarget): number {
   return target.el.scrollTop
 }
 
+export function resetDiscoverTopChromeHide(): void {
+  applyDiscoverChromeMode('full')
+}
+
 export function useDiscoverTopChromeHide(enabled: boolean) {
+  const pathname = usePathname()
   const lastY = useRef(0)
   const modeRef = useRef<DiscoverChromeMode | 'full'>('full')
 
   useEffect(() => {
+    applyDiscoverChromeMode('full')
     if (!enabled) {
-      applyDiscoverChromeMode('full')
       return
     }
 
@@ -102,9 +108,9 @@ export function useDiscoverTopChromeHide(enabled: boolean) {
     }
 
     return cleanup
-  }, [enabled])
+  }, [enabled, pathname])
 
   useEffect(() => {
     if (!enabled) applyDiscoverChromeMode('full')
-  }, [enabled])
+  }, [enabled, pathname])
 }

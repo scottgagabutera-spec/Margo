@@ -1,24 +1,18 @@
-import { FEED_CHROME_SCROLL_DELTA_MIN } from '@/lib/feed-chrome-scroll'
+import {
+  FEED_CHROME_SCROLL_DELTA_MIN,
+  resolveFeedChromeMode,
+} from '@/lib/feed-chrome-scroll'
 
-export type DiscoverChromeMode = 'full' | 'tabs' | 'hidden'
+export type DiscoverChromeMode = 'full' | 'hidden'
 
-const SCROLL_DELTA_MIN = FEED_CHROME_SCROLL_DELTA_MIN
-const HIDE_AFTER_TOP = 90
-const TOP_SNAP_PX = 12
+export { FEED_CHROME_SCROLL_DELTA_MIN }
 
-/** Mobile Discover scroll chrome — main behavior (nav + chip row, tabs step). */
+/** Same thresholds/timing as Feed — unified chrome block (no tabs split). */
 export function resolveDiscoverChromeMode(
   scrollTopPx: number,
   deltaY: number,
   prevMode: DiscoverChromeMode | 'full',
 ): DiscoverChromeMode {
-  if (scrollTopPx < TOP_SNAP_PX) return 'full'
-  if (Math.abs(deltaY) < SCROLL_DELTA_MIN) return prevMode
-  if (deltaY > 0 && scrollTopPx > HIDE_AFTER_TOP) return 'hidden'
-  if (deltaY < 0) {
-    if (scrollTopPx < TOP_SNAP_PX) return 'full'
-    if (prevMode === 'hidden' || prevMode === 'tabs') return 'tabs'
-    return prevMode
-  }
-  return prevMode
+  const mode = resolveFeedChromeMode(scrollTopPx, deltaY, prevMode)
+  return mode === 'shorts' ? 'full' : mode
 }

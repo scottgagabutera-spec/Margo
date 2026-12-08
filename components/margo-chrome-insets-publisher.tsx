@@ -5,6 +5,9 @@ import { usePathname } from 'next/navigation'
 import { measureMargoHeaderBottom, resolveMargoHeaderBandElement } from '@/lib/margo-header-band'
 import { MARGO_CHROME_SELECTORS, publishRootChromePx } from '@/lib/margo-chrome-vars'
 import {
+  DISCOVER_MOBILE_NAV_ROW_H_PX,
+} from '@/lib/discover-chrome-tokens'
+import {
   MOBILE_LOGO_BAR_H_PX,
   MOBILE_SECONDARY_CHROME_H_PX,
   type MobilePrimaryChromeSurface,
@@ -42,6 +45,12 @@ export function MargoChromeInsetsPublisher() {
         publishRootChromePx('--margo-header-h', MOBILE_LOGO_BAR_H_PX)
         publishRootChromePx('--nav-height', MOBILE_LOGO_BAR_H_PX)
         publishRootChromePx('--margo-header-bottom', MOBILE_LOGO_BAR_H_PX)
+        return
+      }
+      if (root.hasAttribute('data-margo-discover-scroll-chrome')) {
+        publishRootChromePx('--margo-header-h', DISCOVER_MOBILE_NAV_ROW_H_PX)
+        publishRootChromePx('--nav-height', DISCOVER_MOBILE_NAV_ROW_H_PX)
+        publishRootChromePx('--margo-header-bottom', DISCOVER_MOBILE_NAV_ROW_H_PX)
         return
       }
       const { bottom, height } = measureMargoHeaderBottom()
@@ -120,7 +129,12 @@ export function MargoChromeInsetsPublisher() {
     })
     attrMo.observe(root, {
       attributes: true,
-      attributeFilter: ['data-margo-keyboard', 'data-margo-mobile-chrome-surface'],
+      attributeFilter: [
+        'data-margo-keyboard',
+        'data-margo-mobile-chrome-surface',
+        'data-margo-discover-scroll-chrome',
+        'data-margo-feed-chrome',
+      ],
     })
 
     return () => {
