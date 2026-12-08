@@ -7167,6 +7167,12 @@ html.margo-keyboard-open .margo-mobile-tabbar {
   box-sizing: border-box;
   overflow-x: clip;
 }
+/** Shared horizontal inset for Feed sub-tab bodies (Lyrics, Memories, Echoes). */
+.margo-feed-tab-side-gutter {
+  padding-left: var(--margo-mobile-chrome-gutter, 16px);
+  padding-right: var(--margo-mobile-chrome-gutter, 16px);
+  box-sizing: border-box;
+}
 
 @media (max-width: 639px) {
   .margo-landing-nav {

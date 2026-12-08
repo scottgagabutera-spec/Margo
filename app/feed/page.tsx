@@ -1514,10 +1514,8 @@ function FeedPageInner() {
       <div className={`margo-feed-subtab-stack${vibeFilterActive ? ' margo-feed-subtab-stack--vibe' : ''}`}>
       {sectorShown('memories') ? (
         <main
-          {...feedSubTabPaneProps('memories', 'margo-feed-column margo-feed-column--memories-grid')}
+          {...feedSubTabPaneProps('memories', 'margo-feed-column margo-feed-column--memories-grid margo-feed-tab-side-gutter')}
           style={{
-            paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
-            paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
             paddingBottom: 'var(--margo-page-padding-bottom)',
           }}
         >
@@ -1623,10 +1621,8 @@ function FeedPageInner() {
       ) : null}
 
       <main
-        {...feedSubTabPaneProps('lyrics', 'margo-feed-column')}
+        {...feedSubTabPaneProps('lyrics', 'margo-feed-column margo-feed-tab-side-gutter')}
         style={{
-          paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
-          paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
           paddingBottom: 'var(--margo-page-padding-bottom)',
         }}
       >

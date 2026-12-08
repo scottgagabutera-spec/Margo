@@ -21,14 +21,12 @@ const font = UI_FONT
 
 const BODY_PAD: CSSProperties = {
   paddingTop: 12,
-  paddingLeft: 'var(--margo-mobile-chrome-gutter, 16px)',
-  paddingRight: 'var(--margo-mobile-chrome-gutter, 16px)',
   paddingBottom: 'var(--margo-page-padding-bottom)',
 }
 
 function FeedEchoesSkeleton() {
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
+    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
       <article className="margo-feed-echoes-tab__card margo-feed-echoes-tab__card--skeleton" aria-busy="true" aria-label="Loading Echoes">
         <div className="margo-feed-echoes-tab__sk-kicker" />
         <div className="margo-feed-echoes-tab__sk-title" />
@@ -50,7 +48,7 @@ function FeedEchoesSkeleton() {
 
 function FeedEchoesError({ onRetry }: { onRetry: () => void }) {
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
+    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
       <p
         style={{
           fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
@@ -164,7 +162,7 @@ export function FeedEchoesTab({ fetchEnabled = true }: { fetchEnabled?: boolean 
     : ''
 
   return (
-    <main className="margo-feed-column margo-feed-echoes-tab" style={BODY_PAD}>
+    <main className="margo-feed-column margo-feed-echoes-tab margo-feed-tab-side-gutter" style={BODY_PAD}>
       {activeSet ? (
         <article className="margo-feed-echoes-tab__card margo-mix-press">
           <button
