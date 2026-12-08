@@ -657,6 +657,51 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.margo-profile-flow-root .margo-profile-memory-tile--shelf {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  flex: 0 0 calc(var(--profile-memory) * 0.92);
+  width: calc(var(--profile-memory) * 0.92);
+  text-decoration: none;
+  color: inherit;
+}
+.margo-profile-flow-root .margo-profile-memory-tile--shelf .margo-profile-memory-tile__media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--profile-radius-card);
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.margo-profile-flow-root .margo-profile-memory-tile__below {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.margo-profile-flow-root .margo-profile-memory-tile__below-title {
+  font-size: var(--profile-type-btn);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.margo-profile-flow-root .margo-profile-memory-tile__below-user {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .margo-profile-flow-root .margo-memory-cover-caption__date,
 .margo-profile-flow-root .margo-memory-cover-caption__date--words {
   font-size: var(--profile-type-label);

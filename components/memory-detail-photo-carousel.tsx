@@ -57,7 +57,7 @@ export function MemoryDetailPhotoCarousel({ photos }: { photos: MemoryPublic['ph
       </div>
       <CarouselPeek show={index < count - 1} trailing />
       {count > 1 ? (
-        <div className="margo-memory-detail-carousel__dots" role="tablist" aria-label="Photos">
+        <div className="margo-memory-detail-carousel__dots" role="tablist" aria-label="Pictures">
           {images.map((img, i) => (
             <button
               key={img.id}

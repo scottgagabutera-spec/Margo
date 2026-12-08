@@ -1525,7 +1525,7 @@ function FeedPageInner() {
             {(
               [
                 ['all', 'All'],
-                ['photo', 'Photos'],
+                ['photo', 'Pictures'],
                 ['video', 'Videos'],
                 ['story', 'Stories'],
               ] as const

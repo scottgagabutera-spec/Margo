@@ -1,13 +1,13 @@
 import { memoryDisplayKind } from '@/lib/memory/memory-display-kind'
 import type { MemoryPublic } from '@/lib/memory/types'
 
-export type MemoryKindBadge = 'Video' | 'Photo' | 'Story'
+export type MemoryKindBadge = 'Video' | 'Pictures' | 'Story'
 
 export function memoryKindBadge(memory: MemoryPublic): MemoryKindBadge {
   const kind = memoryDisplayKind(memory)
   if (kind === 'video') return 'Video'
   if (kind === 'story') return 'Story'
-  return 'Photo'
+  return 'Pictures'
 }
 
 export function memoryVideoDurationLabel(memory: MemoryPublic): string | null {

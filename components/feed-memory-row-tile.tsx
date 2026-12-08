@@ -8,15 +8,9 @@ import { memoryGridCoverSource, memoryFeedRowThumbnailUrl } from '@/lib/memory/f
 import { memoryWordsOnlyBackground } from '@/lib/memory/words-only-palette'
 import type { MemoryPublic } from '@/lib/memory/types'
 import { leaveFeedToMemory } from '@/lib/feed-exit-nav'
-import { MemoryResonateButton } from '@/components/memory-resonate-button'
-import { MemoryViewCount } from '@/components/memory-view-count'
+import { MemoryShelfTileOverlays } from '@/components/memory-shelf-tile-overlays'
 import { MemoryTileSongChip } from '@/components/memory-tile-song-chip'
 import { PlayPauseIcon } from '@/components/play-pause-icon'
-import {
-  memoryKindBadge,
-  memoryPhotoCountLabel,
-  memoryVideoDurationLabel,
-} from '@/lib/memory/tile-labels'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 
 const lyricFont = LYRIC_FONT
@@ -30,9 +24,6 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
   const title = memoryCaptionTitle(memory)
   const { src, wordsOnly, isVideo } = memoryGridCoverSource(memory)
   const thumb = wordsOnly ? '' : memoryFeedRowThumbnailUrl(src || memory.coverUrl)
-  const badge = memoryKindBadge(memory)
-  const duration = memoryVideoDurationLabel(memory)
-  const carousel = memoryPhotoCountLabel(memory)
   const storyPreview = (memory.story || title).trim()
 
   return (
@@ -46,17 +37,13 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
         className="margo-feed-memory-row-tile__media"
         style={wordsOnly ? { background: memoryWordsOnlyBackground(memory.id) } : undefined}
       >
-        <span className="margo-memory-kind-chip">{badge}</span>
-        {carousel ? <span className="margo-memory-tile-count-chip">{carousel}</span> : null}
-        {duration ? (
-          <span className="margo-memory-tile-duration-chip">
-            <PlayPauseIcon playing={false} size={10} color="#fff" />
-            <span>{duration}</span>
-          </span>
+        {!wordsOnly ? (
+          <MemoryShelfTileOverlays
+            memory={memory}
+            onMemoryChange={setMemory}
+            resonateStopPropagation
+          />
         ) : null}
-        <span className="margo-feed-memory-row-tile__resonate-hit" onClick={(e) => e.stopPropagation()}>
-          <MemoryResonateButton memory={memory} onMemoryChange={setMemory} overlay compact />
-        </span>
         <span className="margo-feed-memory-row-tile__song-hit" onClick={(e) => e.stopPropagation()}>
           <MemoryTileSongChip memory={memory} />
         </span>
@@ -89,7 +76,6 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
       </p>
       <p className="margo-feed-memory-row-tile__meta" style={{ fontFamily: uiFont }}>
         <span className="margo-feed-memory-row-tile__user">@{memory.ownerUsername}</span>
-        <MemoryViewCount count={memory.viewCount} />
       </p>
     </button>
   )
