@@ -59,15 +59,21 @@ function applyFilterQuery(
   }
 }
 
+/** Bounded per-question head counts (same pattern as loadEchoFeaturedQuestion). */
 async function attachAnswerCounts(questionIds: string[]): Promise<Map<string, number>> {
   const map = new Map<string, number>()
   if (!questionIds.length) return map
   const admin = getSupabaseAdmin()
-  const { data } = await admin.from('echo_answers').select('question_id').in('question_id', questionIds)
-  for (const row of data ?? []) {
-    const qid = row.question_id as string
-    map.set(qid, (map.get(qid) ?? 0) + 1)
-  }
+  const uniqueIds = [...new Set(questionIds)]
+  await Promise.all(
+    uniqueIds.map(async (qid) => {
+      const { count, error } = await admin
+        .from('echo_answers')
+        .select('id', { count: 'exact', head: true })
+        .eq('question_id', qid)
+      if (!error && count != null) map.set(qid, count)
+    }),
+  )
   return map
 }
 
@@ -115,9 +121,16 @@ export async function loadEchoQuestionsPage(input: {
   query = applyFilterQuery(query, filter, nowIso)
 
   if (cursor) {
-    query = query.or(
-      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
-    )
+    if (filter === 'closed') {
+      const endsAt = cursor.endsAt ?? cursor.createdAt
+      query = query.or(
+        `ends_at.lt.${endsAt},and(ends_at.eq.${endsAt},created_at.lt.${cursor.createdAt}),and(ends_at.eq.${endsAt},created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+      )
+    } else {
+      query = query.or(
+        `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+      )
+    }
   }
 
   if (filter === 'for_you' || filter === 'music' || filter === 'life') {
@@ -143,7 +156,13 @@ export async function loadEchoQuestionsPage(input: {
   const items = await mapRows(pageRows, counts, slugBySet)
 
   const nextCursor =
-    hasMore && last ? encodeEchoCursor({ createdAt: last.created_at, id: last.id }) : null
+    hasMore && last
+      ? encodeEchoCursor({
+          createdAt: last.created_at,
+          id: last.id,
+          ...(filter === 'closed' ? { endsAt: last.ends_at ?? '' } : {}),
+        })
+      : null
 
   return { items, nextCursor }
 }

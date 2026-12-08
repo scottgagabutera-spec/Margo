@@ -252,10 +252,27 @@ export async function loadEchoSetAnswersPage(
   const useFollowing =
     sort === 'following' || filter === 'following'
 
+  if (useFollowing && !viewerId) {
+    return {
+      title: question.title as string,
+      questionId: question.id as string,
+      answerType: question.answer_type as EchoSetAnswersPage['answerType'],
+      answerCount: count ?? 0,
+      rows: [],
+      nextCursor: null,
+      endsAt: (question.ends_at as string | null) ?? null,
+    }
+  }
+
   let query = admin
     .from('echo_answers')
     .select('id, profile_id, time_choice, payload, created_at')
     .eq('question_id', question.id)
+
+  if (useFollowing && viewerId) {
+    const allow = [viewerId, ...followingIds]
+    query = query.in('profile_id', allow)
+  }
 
   if (cursor) {
     query = query.or(
@@ -267,12 +284,7 @@ export async function loadEchoSetAnswersPage(
 
   const { data: answers } = await query
 
-  let filtered = answers ?? []
-  if (useFollowing && viewerId) {
-    const allow = new Set([viewerId, ...followingIds])
-    filtered = filtered.filter((a) => allow.has(a.profile_id))
-  }
-
+  const filtered = answers ?? []
   const pageRows = filtered.slice(0, limit)
   const hasMore = filtered.length > limit
   const last = pageRows[pageRows.length - 1]
