@@ -70,6 +70,7 @@ function mapOneMemory(
     songCount: songs.length,
     resonateCount: (memory.resonate_count as number) ?? 0,
     lyricBackCount: (memory.lyric_back_count as number) ?? 0,
+    viewCount: (memory.view_count as number | undefined) ?? 0,
     createdAt: memory.created_at as string,
     songs: songs.map((s) => {
       const sid = s.song_id as string | null
