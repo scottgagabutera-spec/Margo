@@ -5,7 +5,6 @@ export type FeedBlockKind =
   | 'people'
   | 'memory'
   | 'echoes-ask'
-  | 'echoes-results'
   | 'pictures'
   | 'shorts'
   | 'story'
@@ -22,7 +21,6 @@ export const FEED_BLOCK_CYCLE_SIGNED_IN: FeedBlockKind[] = [
   'echoes-ask',
   'memory',
   'shorts',
-  'echoes-results',
 ]
 
 export const FEED_BLOCK_CYCLE_SIGNED_OUT: FeedBlockKind[] = [
@@ -32,7 +30,6 @@ export const FEED_BLOCK_CYCLE_SIGNED_OUT: FeedBlockKind[] = [
   'echoes-ask',
   'memory',
   'shorts',
-  'echoes-results',
 ]
 
 /** Shared memories sit after the third lyric, never as the opening block. */

@@ -7,6 +7,8 @@ import {
   persistFeedReturnBeforeLeave,
   readFeedReturnSnapshot,
 } from '@/lib/margo-feed-return'
+import { stashMemoryForDetail } from '@/lib/memory/detail-stash'
+import type { MemoryPublic } from '@/lib/memory/types'
 
 /** Save feed tab and scroll, then open a route. Use for every feed block exit. */
 export function leaveFeedTo(
@@ -30,6 +32,15 @@ export function leaveFeedTo(
     }
   }
   router.push(href, { scroll: false })
+}
+
+export function leaveFeedToMemory(
+  router: AppRouterInstance,
+  memory: MemoryPublic,
+  tab?: FeedContentTab,
+) {
+  stashMemoryForDetail(memory)
+  leaveFeedTo(router, `/memory/${memory.id}`, tab)
 }
 
 export function feedReturnFallbackHref(): string {

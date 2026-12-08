@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons'
+import { HeartIcon } from '@/components/heart-icon'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import type { MemoryPublic } from '@/lib/memory/types'
 import { toast } from 'sonner'
@@ -10,10 +11,12 @@ export function MemoryResonateButton({
   memory,
   onMemoryChange,
   compact = false,
+  overlay = false,
 }: {
   memory: MemoryPublic
   onMemoryChange: (next: MemoryPublic) => void
   compact?: boolean
+  overlay?: boolean
 }) {
   const { requireAuth } = useAuthGate()
   const [busy, setBusy] = useState(false)
@@ -47,18 +50,28 @@ export function MemoryResonateButton({
     }
   }
 
+  const iconSize = overlay ? 18 : compact ? 14 : 18
+
   return (
     <button
       type="button"
-      className={`margo-memory-resonate-btn${compact ? ' margo-memory-resonate-btn--compact' : ''}`}
+      className={`margo-memory-resonate-btn${compact ? ' margo-memory-resonate-btn--compact' : ''}${overlay ? ' margo-memory-resonate-btn--overlay' : ''}${overlay && compact ? ' margo-memory-resonate-btn--overlay-pill' : ''}`}
       aria-pressed={memory.viewerResonated}
       disabled={busy}
       onClick={(e) => void toggle(e)}
     >
-      {memory.viewerResonated ? <FeedIconHeartFilled size={compact ? 14 : 18} /> : <FeedIconHeart size={compact ? 14 : 18} />}
-      {!compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : (
-        <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span>
+      {overlay ? (
+        <>
+          <HeartIcon filled={memory.viewerResonated} size={iconSize} color={memory.viewerResonated ? 'var(--gold)' : 'var(--gold)'} />
+          {compact ? <span className="margo-memory-resonate-btn__overlay-count">{memory.resonateCount}</span> : null}
+        </>
+      ) : memory.viewerResonated ? (
+        <FeedIconHeartFilled size={iconSize} />
+      ) : (
+        <FeedIconHeart size={iconSize} />
       )}
+      {!overlay && !compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
+      {!overlay && compact ? <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
     </button>
   )
 }

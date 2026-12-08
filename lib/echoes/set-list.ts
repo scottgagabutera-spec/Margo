@@ -35,3 +35,9 @@ export function topEchoSongs(rows: EchoAnswerRow[], limit = 3): { title: string;
 export function formatAnswerCount(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'answer' : 'answers'}`
 }
+
+export function formatAnswerCountShort(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  if (count >= 1000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`
+  return String(count)
+}

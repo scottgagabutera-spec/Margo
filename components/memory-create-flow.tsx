@@ -43,6 +43,7 @@ type DraftSong = {
   artistName: string
   artwork: string
   isLyricOnly: boolean
+  externalListenUrl: string | null
 }
 
 type Step = 1 | 2 | 3 | 4
@@ -105,6 +106,13 @@ export function MemoryCreateFlow({
   const [titleTouched, setTitleTouched] = useState(false)
   const [entryKind, setEntryKind] = useState<MemoryEntryKind | null>(null)
   const storyRef = useRef<HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    if (!requireAuth()) {
+      onClose?.()
+      return
+    }
+  }, [requireAuth, onClose])
 
   useEffect(() => {
     if (!launchEntry) return
@@ -173,6 +181,7 @@ export function MemoryCreateFlow({
         artistName: hit.artist,
         artwork: hit.artwork || '',
         isLyricOnly: !onMargo,
+        externalListenUrl: hit.externalListenUrl ?? null,
       },
     ])
     setQuery('')
@@ -285,6 +294,10 @@ export function MemoryCreateFlow({
         songTitle: s.songTitle,
         artistName: s.artistName,
         isLyricOnly: s.isLyricOnly,
+        lyricExcerpt:
+          s.isLyricOnly && s.externalListenUrl?.trim().startsWith('http')
+            ? s.externalListenUrl.trim()
+            : null,
       }))
       const photoPayload: MemoryPhotoInput[] = photos.map((p, i) => ({
         position: i,
@@ -359,6 +372,7 @@ export function MemoryCreateFlow({
       songCount: songs.length,
       resonateCount: 0,
       lyricBackCount: 0,
+      viewCount: 0,
       createdAt: new Date().toISOString(),
       songs: songs.map((s, i) => ({
         id: s.id,

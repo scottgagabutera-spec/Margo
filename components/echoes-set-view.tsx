@@ -1,219 +1,189 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { EditIcon } from '@/components/icons'
-import { MargoAvatar } from '@/components/margo-avatar'
-import { MargoSearchInput } from '@/components/margo-search-input'
-import type { EchoAnswerRow } from '@/lib/echoes/types'
-import { EchoesSongStrip } from '@/components/echoes-song-strip'
+import { EchoesAnswerGridTile } from '@/components/echoes-answer-grid-tile'
+import type { EchoSetAnswersPage } from '@/lib/echoes/types'
 import { feedReturnFallbackHref } from '@/lib/feed-exit-nav'
 import { openFeedEchoesAnswer, openFeedEchoesPerson } from '@/lib/feed-mix-nav'
-import {
-  ECHO_SET_FETCH_ROWS,
-  ECHO_SET_MAX_FETCH_ROWS,
-  ECHO_SET_PAGE_ROWS,
-  filterEchoRows,
-  formatAnswerCount,
-  topEchoSongs,
-} from '@/lib/echoes/set-list'
+import { formatAnswerCount } from '@/lib/echoes/set-list'
+import { echoQuestionCategoryLabel, echoQuestionTimeLeft } from '@/lib/echoes/question-meta'
 import { useAuthGate } from '@/components/supabase-auth-provider'
-import { useTapAck } from '@/hooks/use-tap-ack'
 import { useRegisterNavBack } from '@/components/nav-back'
 import { FEED_TYPE_SCALE, TYPE, UI_FONT } from '@/lib/fonts'
-import { AuthorMeta } from '@/components/username-tag'
 
 const font = UI_FONT
+
+type SortMode = 'new' | 'following'
+
+function EchoesQuestionPageSkeleton() {
+  return (
+    <div className="margo-echoes-question-page margo-echoes-question-page--skeleton" aria-busy="true" aria-label="Loading question">
+      <div className="margo-echoes-question-page__head">
+        <SkelBox className="margo-echoes-question-page__sk-title" />
+        <SkelBox className="margo-echoes-question-page__sk-meta" />
+      </div>
+      <div className="margo-echoes-question-page__sk-chips" />
+      <div className="margo-echoes-question-page__grid">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="margo-echoes-answer-tile margo-echoes-answer-tile--skeleton" aria-hidden />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SkelBox({ className }: { className: string }) {
+  return <div className={className} aria-hidden />
+}
 
 export function EchoesSetView({ setId }: { setId: string }) {
   const router = useRouter()
   const { requireAuth } = useAuthGate()
-  const { ack, isAcked } = useTapAck()
-  const [filter, setFilter] = useState<'following' | 'everyone'>('following')
+  const [sort, setSort] = useState<SortMode>('new')
   const [title, setTitle] = useState('')
   const [questionId, setQuestionId] = useState('')
-  const [answerCount, setAnswerCount] = useState(0)
-  const [rows, setRows] = useState<EchoAnswerRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [fetchLimit, setFetchLimit] = useState(ECHO_SET_FETCH_ROWS)
-  const [visible, setVisible] = useState(ECHO_SET_PAGE_ROWS)
-  const [query, setQuery] = useState('')
+  const [answerCount, setAnswerCount] = useState<number | null>(null)
+  const [endsAt, setEndsAt] = useState<string | null>(null)
+  const [category, setCategory] = useState('Echoes')
+  const [rows, setRows] = useState<EchoSetAnswersPage['rows']>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch(
-        `/api/echoes/sets/${encodeURIComponent(setId)}?filter=${filter}&limit=${fetchLimit}`,
-      )
-      const data = await res.json()
-      if (!res.ok) throw new Error()
-      setTitle(data.title)
-      setQuestionId(data.questionId)
-      setAnswerCount(data.answerCount)
-      setRows(data.rows || [])
-    } catch {
-      setRows([])
-    } finally {
-      setLoading(false)
-    }
-  }, [setId, filter, fetchLimit])
+  const loadPage = useCallback(
+    async (cursorArg: string | null, append: boolean) => {
+      if (append) setLoadingMore(true)
+      try {
+        const qs = new URLSearchParams({
+          sort,
+          limit: '20',
+          filter: sort === 'following' ? 'following' : 'everyone',
+        })
+        if (cursorArg) qs.set('cursor', cursorArg)
+        const res = await fetch(`/api/echoes/sets/${encodeURIComponent(setId)}?${qs}`)
+        const data = (await res.json()) as EchoSetAnswersPage & { error?: string }
+        if (!res.ok) throw new Error(data.error ?? 'load_failed')
+        setTitle(data.title)
+        setQuestionId(data.questionId)
+        setAnswerCount(data.answerCount)
+        setEndsAt(data.endsAt ?? null)
+        setCategory(echoQuestionCategoryLabel(data.answerType))
+        setNextCursor(data.nextCursor ?? null)
+        setRows((prev) => (append ? [...prev, ...(data.rows ?? [])] : data.rows ?? []))
+        setReady(true)
+      } catch {
+        if (!append) {
+          setRows([])
+          setReady(true)
+        }
+      } finally {
+        setLoadingMore(false)
+      }
+    },
+    [setId, sort],
+  )
 
   useEffect(() => {
-    void load()
-  }, [load])
-
-  useEffect(() => {
-    setVisible(ECHO_SET_PAGE_ROWS)
-  }, [filter, query, setId])
+    setReady(false)
+    setRows([])
+    setNextCursor(null)
+    setAnswerCount(null)
+    void loadPage(null, false)
+  }, [loadPage, sort, setId])
 
   useRegisterNavBack({ preferHistory: true, fallbackHref: feedReturnFallbackHref() })
 
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !nextCursor || loadingMore || !ready) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && nextCursor && !loadingMore) {
+          void loadPage(nextCursor, true)
+        }
+      },
+      { rootMargin: '240px 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [nextCursor, loadingMore, ready, loadPage])
+
   const startAnswer = () => {
-    if (!requireAuth()) return
+    if (!requireAuth() || !questionId) return
     openFeedEchoesAnswer(router, questionId, setId)
   }
 
-  const filtered = useMemo(() => filterEchoRows(rows, query), [rows, query])
-  const topSongs = useMemo(() => topEchoSongs(rows), [rows])
-  const shown = filtered.slice(0, visible)
-  const canShowMore = visible < filtered.length
-  const canFetchMore = !query && rows.length >= fetchLimit && rows.length < answerCount && fetchLimit < ECHO_SET_MAX_FETCH_ROWS
+  const metaLine = useMemo(() => {
+    if (answerCount === null) return ''
+    const parts = [formatAnswerCount(answerCount), category]
+    const left = echoQuestionTimeLeft(endsAt, true)
+    if (left) parts.push(left)
+    return parts.join(' • ')
+  }, [answerCount, category, endsAt])
 
-  const showMore = () => {
-    if (canShowMore) {
-      setVisible((v) => v + ECHO_SET_PAGE_ROWS)
-      return
-    }
-    if (canFetchMore) setFetchLimit((v) => Math.min(v + ECHO_SET_FETCH_ROWS, ECHO_SET_MAX_FETCH_ROWS))
+  const sortChips: { id: SortMode; label: string }[] = [
+    { id: 'new', label: 'New' },
+    { id: 'following', label: 'Following' },
+  ]
+
+  if (!ready) {
+    return <EchoesQuestionPageSkeleton />
   }
 
   return (
-    <div className="margo-echoes-set-page">
-      <header className="margo-echoes-set-page__head">
-        <div>
-          <p className="margo-echoes-set-page__kicker" style={{ fontFamily: font }}>
-            Echoes
-          </p>
-          <h1 className="margo-echoes-set-page__title" style={{ fontFamily: font, fontSize: TYPE.body }}>
-            {title || 'What are you listening to?'}
+    <div className="margo-echoes-question-page">
+      <header className="margo-echoes-question-page__head">
+        <div className="margo-echoes-question-page__head-text">
+          <h1 className="margo-echoes-question-page__title" style={{ fontFamily: font, fontSize: TYPE.body }}>
+            {title}
           </h1>
-          <p className="margo-echoes-set-page__count" style={{ fontFamily: font, fontSize: FEED_TYPE_SCALE.sectionLabel }}>
-            {formatAnswerCount(answerCount)}
-          </p>
+          {metaLine ? (
+            <p className="margo-echoes-question-page__meta" style={{ fontFamily: font, fontSize: FEED_TYPE_SCALE.sectionLabel }}>
+              {metaLine}
+            </p>
+          ) : null}
         </div>
-        <button type="button" className="margo-feed-memory-card__action" aria-label="Answer" onClick={startAnswer}>
-          <EditIcon size={16} color="var(--bg)" />
+        <button type="button" className="margo-echoes-question-page__answer-btn" style={{ fontFamily: font }} onClick={startAnswer}>
+          Add your answer
         </button>
       </header>
 
-      {topSongs.length > 0 ? (
-        <div className="margo-echoes-set-page__top" aria-label="Most picked songs">
-          <p className="margo-echoes-set-page__top-label" style={{ fontFamily: font }}>
-            Most picked
-          </p>
-          <div className="margo-echoes-set-page__top-chips">
-            {topSongs.map((song) => (
-              <button
-                key={`${song.title}-${song.artist}`}
-                type="button"
-                className="margo-echoes-set-page__top-chip"
-                style={{ fontFamily: font }}
-                onClick={() => setQuery(song.title)}
-              >
-                {song.title} · {song.count.toLocaleString('en-US')}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="margo-echoes-set-page__search">
-        <MargoSearchInput
-          value={query}
-          onChange={setQuery}
-          hintText="Search people or songs"
-          ariaLabel="Search people or songs"
-        />
+      <div className="margo-echoes-question-page__sort" role="tablist" aria-label="Sort answers">
+        {sortChips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            role="tab"
+            aria-selected={sort === chip.id}
+            className={`margo-echoes-question-page__sort-chip${sort === chip.id ? ' margo-echoes-question-page__sort-chip--active' : ''}`}
+            style={{ fontFamily: font }}
+            onClick={() => setSort(chip.id)}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
-      <div className="margo-echoes-set-page__filters" role="tablist">
-        <button
-          type="button"
-          className={`margo-echoes-set-page__filter${filter === 'following' ? ' margo-echoes-set-page__filter--active' : ''}`}
-          onClick={() => setFilter('following')}
-          style={{ fontFamily: font }}
-        >
-          Following
-        </button>
-        <button
-          type="button"
-          className={`margo-echoes-set-page__filter${filter === 'everyone' ? ' margo-echoes-set-page__filter--active' : ''}`}
-          onClick={() => setFilter('everyone')}
-          style={{ fontFamily: font }}
-        >
-          Everyone
-        </button>
-      </div>
-
-      {loading ? (
-        <ul className="margo-echoes-set-page__list" aria-busy="true" aria-label="Loading answers">
-          <li className="margo-echoes-set-page__card margo-echoes-set-page__card--skeleton" />
-          <li className="margo-echoes-set-page__card margo-echoes-set-page__card--skeleton" />
-        </ul>
+      {rows.length === 0 ? (
+        <p className="margo-echoes-question-page__status" style={{ fontFamily: font }}>
+          No answers yet.
+        </p>
       ) : (
-        <>
-          <ul className="margo-echoes-set-page__list">
-            {shown.map((row) => (
-              <li key={row.answerId}>
-                <button
-                  type="button"
-                  className="margo-echoes-set-page__card"
-                  data-margo-acked={isAcked(row.profileId) ? 1 : undefined}
-                  onPointerDown={() => ack(row.profileId)}
-                  onClick={() => openFeedEchoesPerson(router, setId, row.profileId)}
-                >
-                  <div className="margo-echoes-set-page__identity">
-                    <MargoAvatar size="md" imageUrl={row.avatarUrl} username={row.username} displayName={row.displayName} />
-                    <div className="margo-echoes-set-page__who">
-                      <AuthorMeta
-                        username={row.username}
-                        size="compact"
-                        metaAfterHandle={
-                          <span className="margo-echoes-set-page__time" style={{ fontFamily: font, fontSize: FEED_TYPE_SCALE.handle }}>
-                            {row.isOwn ? 'You · ' : ''}
-                            {row.timeLabel}
-                          </span>
-                        }
-                      />
-                    </div>
-                  </div>
-                  <EchoesSongStrip payload={row.payload} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {filtered.length === 0 ? (
-            <p className="margo-echoes-set-page__empty" style={{ fontFamily: font }}>
-              No answers match.
-            </p>
-          ) : (
-            <p className="margo-echoes-set-page__showing" style={{ fontFamily: font }}>
-              Showing {shown.length.toLocaleString('en-US')} of {filtered.length.toLocaleString('en-US')}
-              {query ? ' matching' : ' loaded'} · {formatAnswerCount(answerCount)} in total
-            </p>
-          )}
-          {canShowMore || canFetchMore ? (
-            <button
-              type="button"
-              className="margo-echoes-set-page__more margo-mix-press"
-              style={{ fontFamily: font }}
-              onClick={showMore}
-            >
-              Show more answers
-            </button>
-          ) : null}
-        </>
+        <div className="margo-echoes-question-page__grid">
+          {rows.map((row) => (
+            <EchoesAnswerGridTile key={row.answerId} row={row} setId={setId} onOpen={() => openFeedEchoesPerson(router, setId, row.profileId)} />
+          ))}
+        </div>
       )}
+
+      <div ref={sentinelRef} className="margo-echoes-question-page__sentinel" aria-hidden />
+      <div className="margo-echoes-question-page__sticky-cta">
+        <button type="button" className="margo-echoes-question-page__sticky-btn" style={{ fontFamily: font }} onClick={startAnswer}>
+          Add your answer
+        </button>
+      </div>
     </div>
   )
 }

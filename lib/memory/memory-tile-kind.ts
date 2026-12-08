@@ -1,5 +1,5 @@
 import type { MemoryPublic } from '@/lib/memory/types'
-import { memoryIsWordsOnly } from '@/lib/memory/display-caption'
+import { memoryIsStoryDisplay } from '@/lib/memory/memory-display-kind'
 import { inferListeningPeriodType } from '@/lib/memory/listening-infer'
 
 export type MemoryTileKind = 'photo' | 'story' | 'listening'
@@ -16,6 +16,6 @@ export function memoryTileKind(memory: MemoryPublic): MemoryTileKind {
   ) {
     return 'listening'
   }
-  if (memoryIsWordsOnly(memory)) return 'story'
+  if (memoryIsStoryDisplay(memory)) return 'story'
   return 'photo'
 }

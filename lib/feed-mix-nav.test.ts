@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseFeedMixSurface, resolveFeedMixSurface, stripFeedMixParams } from './feed-mix-nav.ts'
+import { paintFeedMix, parseFeedMixSurface, resolveFeedMixSurface, stripFeedMixParams } from './feed-mix-nav.ts'
 
 test('parse create pictures overlay', () => {
   const s = new URLSearchParams('create=media')
@@ -22,6 +22,15 @@ test('painted mix wins until URL catches up', () => {
   assert.deepEqual(resolveFeedMixSurface(url, painted), painted)
   assert.equal(resolveFeedMixSurface(painted, null), null)
   assert.equal(resolveFeedMixSurface(url, undefined), url)
+})
+
+test('module-painted mix visible before React state', () => {
+  paintFeedMix(null)
+  const painted = { kind: 'echoes-set' as const, setId: 's2' }
+  paintFeedMix(painted)
+  const url = parseFeedMixSurface(new URLSearchParams())
+  assert.deepEqual(resolveFeedMixSurface(url, undefined), painted)
+  paintFeedMix(null)
 })
 
 test('strip mix params keeps tab', () => {

@@ -2,7 +2,13 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { enrichEchoSongPayload, persistEnrichedEchoAnswer } from './enrich-song-payload.ts'
 import { echoSongLineFromPayload } from './song-line.ts'
 import { echoTimeChoiceLabel } from './time-choice.ts'
-import type { EchoAnswerRow, EchoFeedBlockSnapshot, EchoSongPayload } from './types.ts'
+import { decodeEchoCursor, encodeEchoCursor } from './cursor.ts'
+import type {
+  EchoAnswerRow,
+  EchoFeedBlockSnapshot,
+  EchoSetAnswersPage,
+  EchoSongPayload,
+} from './types.ts'
 
 type ProfileLite = { id: string; username: string; display_name: string; avatar_url: string | null }
 
@@ -113,12 +119,18 @@ export async function loadEchoFeedBlock(viewerId: string | null): Promise<EchoFe
     if (rows.length >= 2) break
   }
 
+  const avatarUrls = rows
+    .map((r) => r.avatarUrl)
+    .filter((u): u is string => !!u)
+    .slice(0, 3)
+
   return {
     setId: active.setId,
     questionId: active.questionId,
     title: active.title,
     answerCount: count ?? 0,
     preview: rows,
+    avatarUrls,
   }
 }
 
@@ -198,6 +210,124 @@ export async function loadEchoSetAnswers(
     questionId: question.id,
     answerCount: count ?? 0,
     rows,
+  }
+}
+
+const ECHO_ANSWER_PAGE_SIZE = 20
+
+export async function loadEchoSetAnswersPage(
+  setId: string,
+  viewerId: string | null,
+  filter: 'following' | 'everyone',
+  followingIds: string[],
+  input: {
+    sort?: 'new' | 'following'
+    cursor?: string | null
+    limit?: number
+  },
+): Promise<EchoSetAnswersPage | null> {
+  const admin = getSupabaseAdmin()
+  const { data: setRow } = await admin.from('echo_question_sets').select('id, title').eq('id', setId).maybeSingle()
+  if (!setRow) return null
+
+  const { data: question } = await admin
+    .from('echo_questions')
+    .select('id, title, is_active, answer_type, ends_at')
+    .eq('set_id', setId)
+    .order('is_active', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!question) return null
+
+  const { count } = await admin
+    .from('echo_answers')
+    .select('id', { count: 'exact', head: true })
+    .eq('question_id', question.id)
+
+  const limit = Math.min(Math.max(input.limit ?? ECHO_ANSWER_PAGE_SIZE, 1), ECHO_ANSWER_PAGE_SIZE)
+  const cursor = decodeEchoCursor(input.cursor)
+  const sort = input.sort ?? 'new'
+  const useFollowing =
+    sort === 'following' || filter === 'following'
+
+  if (useFollowing && !viewerId) {
+    return {
+      title: question.title as string,
+      questionId: question.id as string,
+      answerType: question.answer_type as EchoSetAnswersPage['answerType'],
+      answerCount: count ?? 0,
+      rows: [],
+      nextCursor: null,
+      endsAt: (question.ends_at as string | null) ?? null,
+    }
+  }
+
+  let query = admin
+    .from('echo_answers')
+    .select('id, profile_id, time_choice, payload, created_at')
+    .eq('question_id', question.id)
+
+  if (useFollowing && viewerId) {
+    const allow = [viewerId, ...followingIds]
+    query = query.in('profile_id', allow)
+  }
+
+  if (cursor) {
+    query = query.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+    )
+  }
+
+  query = query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1)
+
+  const { data: answers } = await query
+
+  const filtered = answers ?? []
+  const pageRows = filtered.slice(0, limit)
+  const hasMore = filtered.length > limit
+  const last = pageRows[pageRows.length - 1]
+  const nextCursor =
+    hasMore && last
+      ? encodeEchoCursor({
+          createdAt: last.created_at as string,
+          id: last.id as string,
+        })
+      : null
+
+  const profileIds = [...new Set(pageRows.map((a) => a.profile_id))]
+  const { data: profiles } = profileIds.length
+    ? await admin.from('profiles').select('id, username, display_name, avatar_url').in('id', profileIds)
+    : { data: [] as ProfileLite[] }
+  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p as ProfileLite]))
+
+  const rows: EchoAnswerRow[] = []
+  for (const a of pageRows) {
+    const p = profileMap.get(a.profile_id)
+    if (!p) continue
+    rows.push(
+      await mapAnswerRow(
+        {
+          id: a.id,
+          profile_id: a.profile_id,
+          time_choice: a.time_choice,
+          payload: a.payload as EchoSongPayload,
+        },
+        p,
+        viewerId,
+      ),
+    )
+  }
+
+  return {
+    title: question.title as string,
+    questionId: question.id as string,
+    answerType: question.answer_type as EchoSetAnswersPage['answerType'],
+    answerCount: count ?? 0,
+    rows,
+    nextCursor,
+    endsAt: (question.ends_at as string | null) ?? null,
   }
 }
 

@@ -18,6 +18,7 @@ const mockEchoes = {
   title: 'What are you listening to?',
   answerCount: 2,
   preview: [],
+  avatarUrls: [],
 }
 
 test('two lyric posts have no mix blocks yet', () => {

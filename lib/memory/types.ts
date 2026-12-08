@@ -38,6 +38,7 @@ export type MemoryPublic = {
   songCount: number
   resonateCount: number
   lyricBackCount: number
+  viewCount: number
   createdAt: string
   songs: Array<{
     id: string

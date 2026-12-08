@@ -34,7 +34,6 @@ export type FeedLyricsRow =
   | FeedLyricsPostRow
   | { kind: 'memories-row'; key: string; memories: MemoryPublic[]; hasMore: boolean; planKey: string }
   | { kind: 'echoes-ask'; key: string; block: EchoFeedBlockSnapshot; planKey: string }
-  | { kind: 'echoes-results'; key: string; block: EchoFeedBlockSnapshot; planKey: string }
   | { kind: 'people'; key: string; people: FeedLyricsPeopleSlot[]; planKey: string }
   | { kind: 'memory-promo'; key: string; promoKind: MemoryPromoKind; planKey: string }
   | { kind: 'shorts-strip'; key: string; planKey: string }
@@ -92,8 +91,6 @@ function canMaterialize(kind: FeedBlockKind, ctx: BlockCtx): boolean {
       return ctx.shortsStripAvailable
     case 'echoes-ask':
       return ctx.echoesBlock != null
-    case 'echoes-results':
-      return ctx.echoesBlock != null && ctx.echoesBlock.answerCount > 0
     default:
       return false
   }
@@ -126,12 +123,6 @@ function materializeBlock(
     if (kind === 'echoes-ask' && ctx.echoesBlock) {
       return {
         row: { kind: 'echoes-ask', key, block: ctx.echoesBlock, planKey: key },
-        consumedMemories: 0,
-      }
-    }
-    if (kind === 'echoes-results' && ctx.echoesBlock && ctx.echoesBlock.answerCount > 0) {
-      return {
-        row: { kind: 'echoes-results', key, block: ctx.echoesBlock, planKey: key },
         consumedMemories: 0,
       }
     }
@@ -241,9 +232,7 @@ export function simulateFeedBlockPositions(input: {
             ? 'memories-row'
             : r.kind === 'echoes-ask'
               ? 'echoes-ask'
-              : r.kind === 'echoes-results'
-                ? 'echoes-results'
-                : r.kind
+              : r.kind
     table.push({ afterLyric: ord, blockKind: kind })
   }
   return table
