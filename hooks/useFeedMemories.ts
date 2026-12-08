@@ -1,23 +1,34 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MemoryPublic } from '@/lib/memory/types'
+import {
+  FEED_MEMORIES_STALE_MS,
+  LYRICS_MIX_LIMIT,
+  clearFeedMemoriesFeedCache,
+  feedMemoriesUserKey,
+  fetchFeedMemoriesGridPage,
+  fetchFeedMemoriesLyricsMix,
+  prefetchFeedMemoriesGridFirstPage,
+  readFeedMemoriesFirstPageCache,
+} from '@/lib/feed-memories-feed-client'
 
-const FEED_MEMORIES_STALE_MS = 90_000
-const LYRICS_MIX_LIMIT = 24
-const GRID_PAGE_SIZE = 12
-
-type FeedMemoriesResponse = {
-  memories?: MemoryPublic[]
-  nextCursor?: string | null
-  hasMore?: boolean
-}
+export { clearFeedMemoriesFeedCache, prefetchFeedMemoriesGridFirstPage }
 
 /** First page for Lyrics tab interleave (no infinite scroll). */
-export function useFeedMemories(enabled: boolean) {
+export function useFeedMemories(enabled: boolean, userId: string | null | undefined) {
+  const userKey = feedMemoriesUserKey(userId)
   const [memories, setMemories] = useState<MemoryPublic[]>([])
   const [loading, setLoading] = useState(false)
   const loadedAtRef = useRef(0)
+  const lyricsUserKeyRef = useRef(userKey)
+
+  useLayoutEffect(() => {
+    if (lyricsUserKeyRef.current === userKey) return
+    lyricsUserKeyRef.current = userKey
+    setMemories([])
+    loadedAtRef.current = 0
+  }, [userKey])
 
   useEffect(() => {
     if (!enabled) return
@@ -28,73 +39,153 @@ export function useFeedMemories(enabled: boolean) {
     const run = async () => {
       setLoading(true)
       try {
-        const res = await fetch(`/api/memories/feed?limit=${LYRICS_MIX_LIMIT}`)
-        if (!res.ok) return
-        const data = (await res.json()) as FeedMemoriesResponse
+        const data = await fetchFeedMemoriesLyricsMix(userKey)
         if (cancelled) return
         setMemories(data.memories || [])
         loadedAtRef.current = Date.now()
+      } catch {
+        if (!cancelled && loadedAtRef.current === 0) setMemories([])
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     void run()
-    return () => { cancelled = true }
-  }, [enabled])
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, userKey])
 
   return { memories, loading }
 }
 
 /** Paginated grid for Feed → Memories tab. */
-export function useFeedMemoriesGrid(enabled: boolean) {
-  const [memories, setMemories] = useState<MemoryPublic[]>([])
-  const [loading, setLoading] = useState(false)
+function gridStateForUserKey(userKey: string, enabled: boolean) {
+  const cached = readFeedMemoriesFirstPageCache(userKey)
+  return {
+    memories: cached?.memories ?? [],
+    hasMore: cached?.hasMore ?? true,
+    hasLoaded: !!cached,
+    loading: enabled && !cached,
+    cursor: cached?.nextCursor ?? null,
+  }
+}
+
+export function useFeedMemoriesGrid(enabled: boolean, userId: string | null | undefined) {
+  const userKey = feedMemoriesUserKey(userId)
+  const initialCache = readFeedMemoriesFirstPageCache(userKey)
+  const [memories, setMemories] = useState<MemoryPublic[]>(() => initialCache?.memories ?? [])
+  const [loading, setLoading] = useState(() => enabled && !initialCache)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [hasMore, setHasMore] = useState(true)
-  const cursorRef = useRef<string | null>(null)
-  const loadedAtRef = useRef(0)
+  const [hasMore, setHasMore] = useState(() => initialCache?.hasMore ?? true)
+  const [error, setError] = useState(false)
+  const [hasLoaded, setHasLoaded] = useState(() => !!initialCache)
+  const cursorRef = useRef<string | null>(initialCache?.nextCursor ?? null)
+  const gridUserKeyRef = useRef(userKey)
 
-  const fetchPage = useCallback(async (mode: 'reset' | 'more') => {
-    const params = new URLSearchParams({ limit: String(GRID_PAGE_SIZE) })
-    if (mode === 'more' && cursorRef.current) params.set('cursor', cursorRef.current)
+  useLayoutEffect(() => {
+    if (gridUserKeyRef.current === userKey) return
+    gridUserKeyRef.current = userKey
+    const next = gridStateForUserKey(userKey, enabled)
+    setMemories(next.memories)
+    setHasMore(next.hasMore)
+    setHasLoaded(next.hasLoaded)
+    setError(false)
+    setLoading(next.loading)
+    cursorRef.current = next.cursor
+  }, [userKey, enabled])
 
-    const res = await fetch(`/api/memories/feed?${params.toString()}`)
-    if (!res.ok) return
-    const data = (await res.json()) as FeedMemoriesResponse
-    const page = data.memories || []
-    cursorRef.current = data.nextCursor ?? null
-    setHasMore(!!data.hasMore)
-    setMemories((prev) => (mode === 'more' ? [...prev, ...page] : page))
-    loadedAtRef.current = Date.now()
-  }, [])
+  const retry = useCallback(() => {
+    setError(false)
+    setLoading(true)
+    cursorRef.current = null
+    void fetchFeedMemoriesGridPage(userKey, 'reset', null)
+      .then((data) => {
+        const page = data.memories || []
+        cursorRef.current = data.nextCursor ?? null
+        setHasMore(!!data.hasMore)
+        setMemories(page)
+        setHasLoaded(true)
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false))
+  }, [userKey])
 
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
-    const stale = Date.now() - loadedAtRef.current > FEED_MEMORIES_STALE_MS
-    if (loadedAtRef.current > 0 && !stale) return
+
+    const cached = readFeedMemoriesFirstPageCache(userKey)
+    const stale = !cached || Date.now() - cached.loadedAt > FEED_MEMORIES_STALE_MS
+
+    if (cached) {
+      setMemories(cached.memories)
+      cursorRef.current = cached.nextCursor
+      setHasMore(cached.hasMore)
+      setHasLoaded(true)
+      if (!stale) {
+        setLoading(false)
+        setError(false)
+        return
+      }
+      setLoading(false)
+    } else {
+      setLoading(true)
+      setError(false)
+    }
 
     void (async () => {
-      setLoading(true)
-      cursorRef.current = null
+      cursorRef.current = cached?.nextCursor ?? null
       try {
-        await fetchPage('reset')
+        const data = await fetchFeedMemoriesGridPage(userKey, 'reset', null)
+        if (cancelled) return
+        const page = data.memories || []
+        cursorRef.current = data.nextCursor ?? null
+        setHasMore(!!data.hasMore)
+        setMemories(page)
+        setHasLoaded(true)
+        setError(false)
+      } catch {
+        if (cancelled) return
+        if (!cached) setError(true)
       } finally {
         if (!cancelled) setLoading(false)
       }
     })()
-    return () => { cancelled = true }
-  }, [enabled, fetchPage])
+
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, userKey])
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loadingMore || loading || !cursorRef.current) return
     setLoadingMore(true)
     try {
-      await fetchPage('more')
+      const data = await fetchFeedMemoriesGridPage(userKey, 'more', cursorRef.current)
+      const page = data.memories || []
+      cursorRef.current = data.nextCursor ?? null
+      setHasMore(!!data.hasMore)
+      setMemories((prev) => [...prev, ...page])
+    } catch {
+      /* leave list as-is */
     } finally {
       setLoadingMore(false)
     }
-  }, [fetchPage, hasMore, loading, loadingMore])
+  }, [userKey, hasMore, loading, loadingMore])
 
-  return { memories, loading, loadingMore, hasMore, loadMore }
+  const showSkeleton = enabled && !hasLoaded && loading && memories.length === 0 && !error
+  const showEmpty =
+    enabled && hasLoaded && !loading && !error && memories.length === 0
+
+  return {
+    memories,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    error,
+    retry,
+    showSkeleton,
+    showEmpty,
+  }
 }

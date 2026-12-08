@@ -19,6 +19,8 @@ import { flushSync } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { usePrimaryTabSwipeGesture } from '@/hooks/usePrimaryTabSwipeGesture'
 import { HubDeepNavSkeleton, PrimaryTabPaneSkeleton } from '@/components/margo-skeletons'
+import type { FeedContentTab } from '@/lib/feed-content-tab'
+import { syncFeedTopChromeFromScroll } from '@/hooks/useFeedTopChromeHide'
 import { MARGO_HUB_DEEP_NAV_EVENT, type HubDeepNavDetail } from '@/lib/hub-deep-nav'
 import { warmPrimaryTab } from '@/lib/primary-tab-prefetch'
 import { MARGO_NAV_START } from '@/lib/margo-nav-intent'
@@ -383,6 +385,12 @@ const SCROLL_RESTORE_NONE: PrimaryScrollRestore = {
   waitingForAnchor: false,
 }
 
+function feedContentTabFromDocument(): FeedContentTab {
+  const tab = document.documentElement.getAttribute('data-margo-feed-content-tab')
+  if (tab === 'memories' || tab === 'echoes' || tab === 'shorts' || tab === 'lyrics') return tab
+  return 'lyrics'
+}
+
 /** Re-apply stored pane scroll after list content remounts (skeleton → posts). */
 export function restoreActivePrimaryScroll(): PrimaryScrollRestore {
   const el = getActivePrimaryScrollEl()
@@ -399,10 +407,12 @@ export function restoreActivePrimaryScroll(): PrimaryScrollRestore {
           const delta = node.getBoundingClientRect().top - surface.getBoundingClientRect().top
           surface.scrollTop += delta
           alignFeedPrimaryFrozenScroll(surface.scrollTop)
+          syncFeedTopChromeFromScroll(feedContentTabFromDocument())
           return { applied: true, anchored: true, waitingForAnchor: false }
         }
         if (Math.abs(surface.scrollTop - resume.y) > 1) surface.scrollTop = resume.y
         alignFeedPrimaryFrozenScroll(resume.y)
+        syncFeedTopChromeFromScroll(feedContentTabFromDocument())
         return { applied: true, anchored: false, waitingForAnchor: false }
       }
       if (Math.abs(surface.scrollTop - resume.y) > 1) surface.scrollTop = resume.y
@@ -415,6 +425,7 @@ export function restoreActivePrimaryScroll(): PrimaryScrollRestore {
         const strip = el.querySelector('.margo-feed-shorts-strip__row')
         if (strip instanceof HTMLElement) strip.scrollLeft = resume.shortsStripX
       }
+      syncFeedTopChromeFromScroll(feedContentTabFromDocument())
       return { applied: true, anchored: false, waitingForAnchor: false }
     }
   }
@@ -1207,10 +1218,12 @@ export function PrimaryTabShell({
           const target = frozen[activeTab] ?? readStoredScrollMap()[activeTab] ?? surface.scrollTop
           restoreExactElementScroll(surface, target)
           restoreActivePrimaryScroll()
+          syncFeedTopChromeFromScroll(feedContentTabFromDocument())
           frozen[activeTab] = surface.scrollTop
           requestAnimationFrame(() => {
             restoreExactElementScroll(surface, target)
             restoreActivePrimaryScroll()
+            syncFeedTopChromeFromScroll(feedContentTabFromDocument())
           })
         } else {
           const target =
@@ -1356,9 +1369,11 @@ export function PrimaryTabShell({
         const target = frozenScrollRef.current[tab] ?? readStoredScrollMap()[tab] ?? surface.scrollTop
         restoreExactElementScroll(surface, target)
         restoreActivePrimaryScroll()
+        syncFeedTopChromeFromScroll(feedContentTabFromDocument())
         requestAnimationFrame(() => {
           restoreExactElementScroll(surface, target)
           restoreActivePrimaryScroll()
+          syncFeedTopChromeFromScroll(feedContentTabFromDocument())
         })
       } else {
         const target = frozenScrollRef.current[tab] ?? readStoredScrollMap()[tab] ?? el.scrollTop

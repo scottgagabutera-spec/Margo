@@ -2328,6 +2328,11 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
 .margo-feed-post-list > .margo-post-card--portrait-feed:first-child {
   margin-top: 10px;
 }
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-post-list > .margo-post-card--portrait-feed:first-child {
+    margin-top: 26px;
+  }
+}
 .margo-post-card__portrait-slot {
   position: absolute;
   left: 12px;
@@ -3215,6 +3220,11 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     --margo-mobile-chrome-gap: 1px;
     --margo-mobile-chrome-below-gap: 12px;
     --margo-mobile-chrome-gutter: 16px;
+    --margo-mobile-logo-bar-backing: color-mix(in srgb, var(--bg) 88%, transparent);
+    --margo-mobile-logo-bar-backing-fade: 12px;
+    --margo-mobile-logo-bar-backing-h: calc(
+      env(safe-area-inset-top, 0px) + var(--margo-mobile-logo-bar-h)
+    );
     --margo-mobile-chrome-hide-y: calc(
       var(--margo-mobile-logo-bar-h) + var(--margo-mobile-chrome-gap) + var(--margo-mobile-secondary-h)
     );
@@ -3242,8 +3252,13 @@ html[data-margo-landing-song-flow] .margo-landing-hero-anchor {
     left: 0;
     right: 0;
     top: 0;
-    height: calc(env(safe-area-inset-top, 0px) + 28px);
-    background: linear-gradient(180deg, var(--bg) 0%, transparent 100%);
+    height: var(--margo-mobile-logo-bar-backing-h);
+    background: linear-gradient(
+      180deg,
+      var(--margo-mobile-logo-bar-backing) 0%,
+      var(--margo-mobile-logo-bar-backing) calc(100% - var(--margo-mobile-logo-bar-backing-fade)),
+      transparent 100%
+    );
     pointer-events: none;
     z-index: -1;
   }
@@ -7152,6 +7167,12 @@ html.margo-keyboard-open .margo-mobile-tabbar {
   box-sizing: border-box;
   overflow-x: clip;
 }
+/** Shared horizontal inset for Feed sub-tab bodies (Lyrics, Memories, Echoes). */
+.margo-feed-tab-side-gutter {
+  padding-left: var(--margo-mobile-chrome-gutter, 16px);
+  padding-right: var(--margo-mobile-chrome-gutter, 16px);
+  box-sizing: border-box;
+}
 
 @media (max-width: 639px) {
   .margo-landing-nav {
@@ -7672,16 +7693,32 @@ html, body {
   }
 }
 
-.margo-feed-lyrics-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 0 16px;
-}
 .margo-feed-lyrics-skeleton__card {
+  box-sizing: border-box;
+  position: relative;
+  padding: var(--margo-post-card-pad);
+  padding-top: 10px;
+  background: radial-gradient(ellipse 130% 100% at 0% 0%, var(--surface) 0%, var(--surface) 60%);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
   border-radius: 16px;
-  padding: 16px;
-  border: 1px solid var(--border);
+  overflow: visible;
+}
+.margo-feed-lyrics-skeleton__card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--border);
+  opacity: 0.22;
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed'] .margo-feed-post-list > .margo-feed-lyrics-skeleton__card--portrait:first-child {
+    margin-top: 26px;
+  }
 }
 .margo-feed-shorts-skeleton {
   display: flex;
@@ -11812,27 +11849,57 @@ button.margo-feed-memory-card__action:active:not(:disabled) {
   margin-right: 6px;
   color: var(--text-muted);
 }
+.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-kicker,
 .margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-title,
-.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-meta,
-.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-preview {
+.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-count,
+.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-avatar,
+.margo-feed-echoes-tab__card--skeleton .margo-feed-echoes-tab__sk-preview,
+.margo-feed-echoes-tab__future--skeleton .margo-feed-echoes-tab__sk-future-title,
+.margo-feed-echoes-tab__future--skeleton .margo-feed-echoes-tab__sk-future-line {
   border-radius: 8px;
   background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
   background-size: 200% 100%;
   animation: margo-shimmer 1.2s ease-in-out infinite;
 }
+.margo-feed-echoes-tab__sk-kicker {
+  height: 10px;
+  width: 28%;
+  margin-bottom: 8px;
+}
 .margo-feed-echoes-tab__sk-title {
   height: 18px;
   width: 72%;
+  margin-bottom: 6px;
+}
+.margo-feed-echoes-tab__sk-count {
+  height: 10px;
+  width: 36%;
   margin-bottom: 10px;
 }
-.margo-feed-echoes-tab__sk-meta {
-  height: 12px;
-  width: 40%;
-  margin-bottom: 12px;
+.margo-feed-echoes-tab__sk-avatars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.margo-feed-echoes-tab__sk-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 .margo-feed-echoes-tab__sk-preview {
   height: 52px;
   width: 100%;
+}
+.margo-feed-echoes-tab__sk-future-title {
+  height: 14px;
+  width: 42%;
+  margin-bottom: 8px;
+}
+.margo-feed-echoes-tab__sk-future-line {
+  height: 12px;
+  width: 88%;
 }
 .margo-feed-echoes-tab__avatars {
   display: flex;
