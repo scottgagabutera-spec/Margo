@@ -107,6 +107,13 @@ export function MemoryCreateFlow({
   const storyRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
+    if (!requireAuth()) {
+      onClose?.()
+      return
+    }
+  }, [requireAuth, onClose])
+
+  useEffect(() => {
     if (!launchEntry) return
     setEntryKind(launchEntry)
     setStep(2)

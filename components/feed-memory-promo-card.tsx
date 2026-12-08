@@ -5,6 +5,7 @@ import { useCallback } from 'react'
 import { PlusIcon } from '@/components/icons'
 import { memoryCardCopy, type MemoryPromoKind } from '@/lib/feed-memory-card'
 import { openFeedCreate } from '@/lib/feed-mix-nav'
+import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useTapAck } from '@/hooks/use-tap-ack'
 import { UI_FONT } from '@/lib/fonts'
 
@@ -44,12 +45,14 @@ function PromoArt({ kind }: { kind: MemoryPromoKind }) {
 
 export function FeedMemoryPromoCard({ promoKind }: { promoKind: MemoryPromoKind }) {
   const router = useRouter()
+  const { requireAuth } = useAuthGate()
   const { ack, isAcked } = useTapAck()
   const copy = memoryCardCopy(promoKind, { videosSupported: true })
 
   const open = useCallback(() => {
+    if (!requireAuth()) return
     openFeedCreate(router, promoKind)
-  }, [promoKind, router])
+  }, [promoKind, router, requireAuth])
 
   return (
     <article

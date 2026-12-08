@@ -1029,7 +1029,9 @@ function FeedPageInner() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  const mixSurface = resolveFeedMixSurface(mixFromUrl, paintedMix)
+  const mixSurfaceRaw = resolveFeedMixSurface(mixFromUrl, paintedMix)
+  const mixSurface =
+    mixSurfaceRaw?.kind === 'create' && !user?.id ? null : mixSurfaceRaw
   useEffect(() => {
     if (paintedMix === null && !mixFromUrl) paintFeedMix(undefined)
   }, [paintedMix, mixFromUrl])
@@ -1514,8 +1516,10 @@ function FeedPageInner() {
           }}
         >
           <FeedMemoriesCreateBar
+            signedIn={!!user?.id}
             avatarUrl={identity?.avatarUrl ?? null}
-            displayName={identity?.displayName || identity?.username || 'You'}
+            displayName={identity?.displayName ?? null}
+            username={identity?.username ?? null}
           />
           <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
             {(
@@ -1570,7 +1574,7 @@ function FeedPageInner() {
             <>
               <div className="margo-feed-memories-grid">
                 {feedGridMemoriesByKind.map((m) => (
-                  <MemoryFeedGridTile key={m.id} memory={m} />
+                  <MemoryFeedGridTile key={m.id} memory={m} videoPreview={uiFeedContentTab === 'memories'} />
                 ))}
               </div>
               {feedGridLoadingMore ? (
