@@ -20,6 +20,8 @@ import type { MemoryPublic, MemoryVisibility } from '@/lib/memory/types'
 import type { MemoryReplyRow } from '@/app/api/memories/[id]/replies/route'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 import { openFeedCreate } from '@/lib/feed-mix-nav'
+import { MemoryDetailSongPlayer } from '@/components/memory-tile-song-chip'
+import { useAuthGate } from '@/components/supabase-auth-provider'
 
 const font = UI_FONT
 const lyricFont = LYRIC_FONT
@@ -50,6 +52,7 @@ export function MemoryDetailView({
   onToggleResonate: () => void
 }) {
   const router = useRouter()
+  const { requireAuth } = useAuthGate()
   const [memory, setMemory] = useState(initial)
   const [menuOpen, setMenuOpen] = useState(false)
   const [storyExpanded, setStoryExpanded] = useState(false)
@@ -129,7 +132,10 @@ export function MemoryDetailView({
           replies={replies}
           repliesRef={repliesRef}
           onRepliesRefresh={onRepliesRefresh}
-          onCreateOwn={() => openFeedCreate(router, 'memory')}
+          onCreateOwn={() => {
+            if (!requireAuth()) return
+            openFeedCreate(router, 'memory')
+          }}
         />
       </div>
     </article>
@@ -286,6 +292,8 @@ function DetailPanel({
       <h1 className="margo-memory-detail__title" style={{ fontFamily: lyricFont }}>
         {heading}
       </h1>
+
+      <MemoryDetailSongPlayer memory={memory} />
 
       {isStory ? (
         <StoryBody
