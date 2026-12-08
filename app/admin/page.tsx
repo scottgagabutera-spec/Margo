@@ -1362,6 +1362,91 @@ function OverviewPanel({
           </div>
         </div>
       )}
+      <FoundingCreatorsOverviewTable />
+    </div>
+  )
+}
+
+function FoundingCreatorsOverviewTable() {
+  const [rows, setRows] = useState<
+    { username: string; status: string; weeks_completed: number | null; last_post_at: string | null; benefits_active: boolean | null }[]
+  >([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await adminFetch('/api/admin/founding-creators')
+        const body = await res.json().catch(() => ({}))
+        if (!cancelled && res.ok) setRows(body.rows || [])
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  const th: CSSProperties = {
+    fontFamily: 'var(--font-lora), serif',
+    fontSize: '0.55rem',
+    color: 'rgba(255,255,255,0.35)',
+    textTransform: 'uppercase',
+    letterSpacing: '1px',
+    textAlign: 'left',
+    padding: '8px 10px',
+    borderBottom: '1px solid rgba(255,255,255,0.08)',
+  }
+  const td: CSSProperties = {
+    fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
+    fontSize: '0.72rem',
+    color: 'rgba(255,255,255,0.75)',
+    padding: '8px 10px',
+    borderBottom: '1px solid rgba(255,255,255,0.06)',
+  }
+
+  return (
+    <div style={{ marginTop: '28px' }}>
+      <p style={{
+        fontFamily: 'var(--font-lora), serif',
+        fontSize: '0.55rem',
+        color: 'rgba(255,255,255,0.28)',
+        textTransform: 'uppercase',
+        letterSpacing: '1.5px',
+        marginBottom: '10px',
+      }}>
+        Founding Creators (private)
+      </p>
+      {loading ? (
+        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>Loading founders…</p>
+      ) : rows.length === 0 ? (
+        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>No enrolled founders yet.</p>
+      ) : (
+        <div style={{ ...S.card, marginBottom: 0, overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 420 }}>
+            <thead>
+              <tr>
+                <th style={th}>Username</th>
+                <th style={th}>Status</th>
+                <th style={th}>Weeks</th>
+                <th style={th}>Last post</th>
+                <th style={th}>Benefits</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.username}>
+                  <td style={td}>@{r.username}</td>
+                  <td style={td}>{r.status}</td>
+                  <td style={td}>{r.weeks_completed ?? '—'}</td>
+                  <td style={td}>{r.last_post_at ? new Date(r.last_post_at).toLocaleDateString() : '—'}</td>
+                  <td style={td}>{r.benefits_active ? 'On' : 'Off'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

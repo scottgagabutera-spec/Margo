@@ -24,16 +24,16 @@ import type {
   MemoryVisibility,
 } from '@/lib/memory/types'
 import { MemoryMediaPicker } from '@/components/memory-media-picker'
-import type { MemoryDraftPhoto } from '@/lib/memory/client-media-upload'
+import { MAX_VIDEO_SEC, type MemoryDraftPhoto } from '@/lib/memory/client-media-upload'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useKeyboardSafeChrome } from '@/hooks/useVisualViewport'
 import { useInlineSearchDropdownMaxHeight } from '@/hooks/useInlineSearchDropdownMaxHeight'
 import { toast } from 'sonner'
 
 const supabase = createClient()
+
 const MAX_SONGS = 30
 const MAX_MEDIA = 10
-const MAX_VIDEO_SEC = 60
 const STORY_MAX = 500
 
 type DraftSong = {
@@ -482,7 +482,10 @@ export function MemoryCreateFlow({
             {entryKind === 'song' ? (
               <p className="margo-memory-type-hint">Add up to {MAX_SONGS} songs. Drag to reorder.</p>
             ) : entryKind === 'media' ? (
-              <p className="margo-memory-type-hint">You will add photos or videos on the next step. Songs are optional.</p>
+              <p className="margo-memory-type-hint">
+                You will add photos or videos on the next step (videos up to {Math.floor(MAX_VIDEO_SEC / 60)} minutes). Songs are
+                optional.
+              </p>
             ) : entryKind === 'words' ? (
               <p className="margo-memory-type-hint">Write your story and title on the next step. Songs are optional.</p>
             ) : null}

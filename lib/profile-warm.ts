@@ -26,6 +26,8 @@ export interface WarmProfileRow {
   artistLinks: ArtistApplicationLinks
   coverUrl: string | null
   whoCanMessage: 'everyone' | 'followers' | 'no_one'
+  isFoundingCreator: boolean
+  foundingCreatorSince: string | null
 }
 
 export interface WarmProfileBundle {
@@ -152,6 +154,8 @@ function mapRow(data: Record<string, unknown>): WarmProfileRow {
     artistLinks: (links && typeof links === 'object' ? links : {}) as ArtistApplicationLinks,
     coverUrl: (data.cover_url as string | null) ?? null,
     whoCanMessage: (data.who_can_message as WarmProfileRow['whoCanMessage']) || 'everyone',
+    isFoundingCreator: !!data.is_founding_creator,
+    foundingCreatorSince: (data.founding_creator_since as string | null) ?? null,
   }
 }
 
@@ -259,6 +263,8 @@ function bundleFromPeekPayload(payload: Record<string, unknown>): WarmProfileBun
       follow_lists_private: p.followListsPrivate ?? p.follow_lists_private,
       artist_links: p.artistLinks ?? p.artist_links,
       who_can_message: p.whoCanMessage ?? p.who_can_message,
+      is_founding_creator: p.isFoundingCreator ?? p.is_founding_creator,
+      founding_creator_since: p.foundingCreatorSince ?? p.founding_creator_since,
     }),
     followerCount: Math.max(0, Number(payload.followerCount) || 0),
     followingCount: Math.max(0, Number(payload.followingCount) || 0),
@@ -300,7 +306,7 @@ export async function fetchProfileBundle(username: string): Promise<WarmProfileB
   if (!(await isConsumerVisibleUsernameClient(username))) return null
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, display_name, is_artist, artist_status, bio, avatar_url, cover_url, signature_lyric, signature_song, signature_artist, signature_song_id, is_private, follow_lists_private, who_can_message, artist_links, followers_count, following_count, posts_count')
+    .select('id, username, display_name, is_artist, artist_status, bio, avatar_url, cover_url, signature_lyric, signature_song, signature_artist, signature_song_id, is_private, follow_lists_private, who_can_message, artist_links, followers_count, following_count, posts_count, is_founding_creator, founding_creator_since')
     .eq('username', username)
     .maybeSingle()
 

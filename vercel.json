@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/song-trash-purge",
       "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/cron/founding-creators",
+      "schedule": "30 7 * * *"
     }
   ]
 }

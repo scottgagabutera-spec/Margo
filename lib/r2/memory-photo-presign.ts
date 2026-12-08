@@ -9,9 +9,11 @@ import {
 } from '@/lib/r2/config'
 import { publicCatalogMediaUrl } from '@/lib/r2/catalog-media-url'
 import { memoryMediaObjectKey, type MemoryMediaFileKind } from '@/lib/r2/memory-media-keys'
+import { MAX_MEMORY_VIDEO_BYTES } from '@/lib/memory/client-media-upload'
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024
+const MAX_VIDEO_BYTES = MAX_MEMORY_VIDEO_BYTES
+const MAX_VIDEO_MB = Math.round(MAX_MEMORY_VIDEO_BYTES / (1024 * 1024))
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const VIDEO_TYPES = new Set(['video/mp4', 'video/webm'])
@@ -65,7 +67,7 @@ export async function presignMemoryPhotoUpload(opts: {
   } else if (VIDEO_TYPES.has(opts.contentType) || kind === 'video') {
     if (!VIDEO_TYPES.has(opts.contentType)) throw new Error('Unsupported video type')
     if (opts.byteLength < 1 || opts.byteLength > MAX_VIDEO_BYTES) {
-      throw new Error('Video must be under 50 MB')
+      throw new Error(`Video must be under ${MAX_VIDEO_MB} MB`)
     }
   } else {
     if (!IMAGE_TYPES.has(opts.contentType)) throw new Error('Unsupported image type')

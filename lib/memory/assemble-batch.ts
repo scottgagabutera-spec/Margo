@@ -11,10 +11,24 @@ type Row = Record<string, unknown>
 
 function mapOneMemory(
   memory: Row,
-  owner: { username: string; display_name: string | null; avatar_url: string | null },
+  owner: {
+    username: string
+    display_name: string | null
+    avatar_url: string | null
+    is_founding_creator?: boolean
+  },
   songs: Row[],
   photos: Row[],
-  songMeta: Map<string, { artwork_url: string | null; audio_url: string | null }>,
+  songMeta: Map<
+    string,
+    {
+      artwork_url: string | null
+      audio_url: string | null
+      apple_music_url: string | null
+      spotify_url: string | null
+      youtube_url: string | null
+    }
+  >,
   viewerResonated: boolean,
   viewerId: string | null,
 ): MemoryPublic {
@@ -57,6 +71,7 @@ function mapOneMemory(
     ownerUsername: owner.username,
     ownerDisplayName: (owner.display_name as string) || owner.username,
     ownerAvatarUrl: (owner.avatar_url as string | null) ?? null,
+    ownerIsFoundingCreator: !!owner.is_founding_creator,
     title: memory.title as string,
     story: (memory.story as string | null) ?? null,
     mood: (memory.mood as string | null) ?? null,
@@ -85,6 +100,9 @@ function mapOneMemory(
         isLyricOnly: !!s.is_lyric_only,
         artworkUrl: meta?.artwork_url ?? null,
         audioUrl: meta?.audio_url ?? null,
+        appleMusicUrl: meta?.apple_music_url ?? null,
+        spotifyUrl: meta?.spotify_url ?? null,
+        youtubeUrl: meta?.youtube_url ?? null,
       }
     }),
     photos: photos
@@ -129,7 +147,7 @@ export async function assembleMemoriesPublicBatch(
   ] = await Promise.all([
     admin
       .from('profiles')
-      .select('id, username, display_name, avatar_url, is_admin')
+      .select('id, username, display_name, avatar_url, is_admin, is_founding_creator')
       .in('id', ownerIds),
     admin
       .from('memory_songs')
@@ -148,13 +166,22 @@ export async function assembleMemoriesPublicBatch(
       : Promise.resolve({ data: [] as { memory_id: string }[] }),
   ])
 
-  const ownerMap = new Map<string, { username: string; display_name: string | null; avatar_url: string | null }>()
+  const ownerMap = new Map<
+    string,
+    {
+      username: string
+      display_name: string | null
+      avatar_url: string | null
+      is_founding_creator: boolean
+    }
+  >()
   for (const o of owners || []) {
     if (o.is_admin) continue
     ownerMap.set(o.id as string, {
       username: o.username as string,
       display_name: (o.display_name as string | null) ?? null,
       avatar_url: (o.avatar_url as string | null) ?? null,
+      is_founding_creator: !!o.is_founding_creator,
     })
   }
 
@@ -177,13 +204,28 @@ export async function assembleMemoriesPublicBatch(
   const resonatedSet = new Set((resonateHits.data || []).map((r) => r.memory_id as string))
 
   const songIds = [...new Set((allSongs || []).map((s) => s.song_id).filter(Boolean))] as string[]
-  const songMeta = new Map<string, { artwork_url: string | null; audio_url: string | null }>()
+  const songMeta = new Map<
+    string,
+    {
+      artwork_url: string | null
+      audio_url: string | null
+      apple_music_url: string | null
+      spotify_url: string | null
+      youtube_url: string | null
+    }
+  >()
   if (songIds.length) {
-    const { data: catalog } = await admin.from('songs').select('id, artwork_url, audio_url').in('id', songIds)
+    const { data: catalog } = await admin
+      .from('songs')
+      .select('id, artwork_url, audio_url, apple_music_url, spotify_url, youtube_url')
+      .in('id', songIds)
     for (const s of catalog || []) {
       songMeta.set(s.id as string, {
         artwork_url: s.artwork_url as string | null,
         audio_url: s.audio_url as string | null,
+        apple_music_url: s.apple_music_url as string | null,
+        spotify_url: s.spotify_url as string | null,
+        youtube_url: s.youtube_url as string | null,
       })
     }
   }

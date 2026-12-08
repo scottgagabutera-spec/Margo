@@ -1,7 +1,10 @@
 import type { MemoryPhotoInput } from '@/lib/memory/types'
 
 export const MAX_MEMORY_MEDIA = 10
-export const MAX_VIDEO_SEC = 60
+/** Client duration check for memory videos (phones cannot rely on server for length). */
+export const MAX_VIDEO_SEC = 300
+/** ~4 Mbps average phone video × 5 minutes; aligns with presign cap in memory-photo-presign. */
+export const MAX_MEMORY_VIDEO_BYTES = 150 * 1024 * 1024
 
 export type MemoryDraftPhoto = MemoryPhotoInput & {
   previewUrl: string
@@ -106,7 +109,10 @@ export async function uploadMemoryMediaFile(
 ): Promise<MemoryDraftPhoto> {
   const isVideo = file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name)
   if (isVideo) {
-    if (file.size > 50 * 1024 * 1024) throw new Error('Video must be under 50 MB')
+    if (file.size > MAX_MEMORY_VIDEO_BYTES) {
+      const mb = Math.round(MAX_MEMORY_VIDEO_BYTES / (1024 * 1024))
+      throw new Error(`Video must be under ${mb} MB`)
+    }
     const contentType = file.type || (file.name.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4')
     const { durationSec, width, height } = await readVideoMeta(file)
     onStatus?.('Uploading poster…')

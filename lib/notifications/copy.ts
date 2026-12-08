@@ -41,6 +41,11 @@ export function notificationActionFor(n: Notification): string {
 }
 
 export function messageFor(n: Notification): string {
+  if (n.type === 'founding_creator') {
+    const raw = n.data as { body?: string } | null
+    const body = typeof raw?.body === 'string' ? raw.body : null
+    return body || 'Founding Creator update'
+  }
   if (n.type === 'system_welcome') {
     const kind = welcomeSeriesKindFromData(n.data)
     if (kind) {
