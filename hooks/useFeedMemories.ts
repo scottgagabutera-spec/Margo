@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MemoryPublic } from '@/lib/memory/types'
 import {
   FEED_MEMORIES_STALE_MS,
@@ -21,6 +21,14 @@ export function useFeedMemories(enabled: boolean, userId: string | null | undefi
   const [memories, setMemories] = useState<MemoryPublic[]>([])
   const [loading, setLoading] = useState(false)
   const loadedAtRef = useRef(0)
+  const lyricsUserKeyRef = useRef(userKey)
+
+  useLayoutEffect(() => {
+    if (lyricsUserKeyRef.current === userKey) return
+    lyricsUserKeyRef.current = userKey
+    setMemories([])
+    loadedAtRef.current = 0
+  }, [userKey])
 
   useEffect(() => {
     if (!enabled) return
@@ -51,18 +59,40 @@ export function useFeedMemories(enabled: boolean, userId: string | null | undefi
 }
 
 /** Paginated grid for Feed → Memories tab. */
+function gridStateForUserKey(userKey: string, enabled: boolean) {
+  const cached = readFeedMemoriesFirstPageCache(userKey)
+  return {
+    memories: cached?.memories ?? [],
+    hasMore: cached?.hasMore ?? true,
+    hasLoaded: !!cached,
+    loading: enabled && !cached,
+    cursor: cached?.nextCursor ?? null,
+  }
+}
+
 export function useFeedMemoriesGrid(enabled: boolean, userId: string | null | undefined) {
   const userKey = feedMemoriesUserKey(userId)
   const initialCache = readFeedMemoriesFirstPageCache(userKey)
   const [memories, setMemories] = useState<MemoryPublic[]>(() => initialCache?.memories ?? [])
-  const [loading, setLoading] = useState(
-    () => enabled && !initialCache,
-  )
+  const [loading, setLoading] = useState(() => enabled && !initialCache)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(() => initialCache?.hasMore ?? true)
   const [error, setError] = useState(false)
   const [hasLoaded, setHasLoaded] = useState(() => !!initialCache)
   const cursorRef = useRef<string | null>(initialCache?.nextCursor ?? null)
+  const gridUserKeyRef = useRef(userKey)
+
+  useLayoutEffect(() => {
+    if (gridUserKeyRef.current === userKey) return
+    gridUserKeyRef.current = userKey
+    const next = gridStateForUserKey(userKey, enabled)
+    setMemories(next.memories)
+    setHasMore(next.hasMore)
+    setHasLoaded(next.hasLoaded)
+    setError(false)
+    setLoading(next.loading)
+    cursorRef.current = next.cursor
+  }, [userKey, enabled])
 
   const retry = useCallback(() => {
     setError(false)
