@@ -9,6 +9,25 @@ import {
 } from './feed-subtab-scroll.ts'
 import type { MemoryPromoKind } from './feed-memory-card.ts'
 
+let paintedFeedContentTab: FeedContentTab | null | undefined = undefined
+const contentTabPaintListeners = new Set<(tab: FeedContentTab | null) => void>()
+
+export function paintFeedContentTab(tab: FeedContentTab | null) {
+  paintedFeedContentTab = tab
+  contentTabPaintListeners.forEach((listener) => listener(tab))
+}
+
+export function readPaintedFeedContentTab(): FeedContentTab | null | undefined {
+  return paintedFeedContentTab
+}
+
+export function subscribeFeedContentTabPaint(listener: (tab: FeedContentTab | null) => void) {
+  contentTabPaintListeners.add(listener)
+  return () => {
+    contentTabPaintListeners.delete(listener)
+  }
+}
+
 /** Query keys that open an in-feed mix overlay. Clearing them is Back. */
 export const FEED_MIX_PARAM_KEYS = [
   'create',
@@ -52,8 +71,9 @@ export function resolveFeedMixSurface(
   fromUrl: FeedMixSurface | null,
   painted: FeedMixPaint,
 ): FeedMixSurface | null {
-  if (painted === undefined) return fromUrl
-  return painted
+  const live = painted !== undefined ? painted : readPaintedFeedMix()
+  if (live === undefined) return fromUrl
+  return live
 }
 
 export function stripFeedMixParams(params: URLSearchParams): URLSearchParams {
@@ -113,6 +133,7 @@ export function openFeedTab(
   extra?: Record<string, string | number | null | undefined>,
 ) {
   paintFeedMix(null)
+  paintFeedContentTab(tab)
   const params = stripFeedMixParams(applyFeedContentTab(currentFeedSearch(), tab))
   if (extra) {
     for (const [key, value] of Object.entries(extra)) {

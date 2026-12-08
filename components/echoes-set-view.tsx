@@ -16,26 +16,45 @@ const font = UI_FONT
 
 type SortMode = 'top' | 'new' | 'following'
 
+function EchoesQuestionPageSkeleton() {
+  return (
+    <div className="margo-echoes-question-page margo-echoes-question-page--skeleton" aria-busy="true" aria-label="Loading question">
+      <div className="margo-echoes-question-page__head">
+        <SkelBox className="margo-echoes-question-page__sk-title" />
+        <SkelBox className="margo-echoes-question-page__sk-meta" />
+      </div>
+      <div className="margo-echoes-question-page__sk-chips" />
+      <div className="margo-echoes-question-page__grid">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="margo-echoes-answer-tile margo-echoes-answer-tile--skeleton" aria-hidden />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SkelBox({ className }: { className: string }) {
+  return <div className={className} aria-hidden />
+}
+
 export function EchoesSetView({ setId }: { setId: string }) {
   const router = useRouter()
   const { requireAuth } = useAuthGate()
   const [sort, setSort] = useState<SortMode>('top')
   const [title, setTitle] = useState('')
   const [questionId, setQuestionId] = useState('')
-  const [answerCount, setAnswerCount] = useState(0)
+  const [answerCount, setAnswerCount] = useState<number | null>(null)
   const [endsAt, setEndsAt] = useState<string | null>(null)
   const [category, setCategory] = useState('Echoes')
   const [rows, setRows] = useState<EchoSetAnswersPage['rows']>([])
-  const [cursor, setCursor] = useState<string | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [ready, setReady] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   const loadPage = useCallback(
     async (cursorArg: string | null, append: boolean) => {
       if (append) setLoadingMore(true)
-      else setLoading(true)
       try {
         const qs = new URLSearchParams({
           sort,
@@ -53,11 +72,13 @@ export function EchoesSetView({ setId }: { setId: string }) {
         setCategory(echoQuestionCategoryLabel(data.answerType))
         setNextCursor(data.nextCursor ?? null)
         setRows((prev) => (append ? [...prev, ...(data.rows ?? [])] : data.rows ?? []))
-        setCursor(cursorArg)
+        setReady(true)
       } catch {
-        if (!append) setRows([])
+        if (!append) {
+          setRows([])
+          setReady(true)
+        }
       } finally {
-        setLoading(false)
         setLoadingMore(false)
       }
     },
@@ -65,9 +86,10 @@ export function EchoesSetView({ setId }: { setId: string }) {
   )
 
   useEffect(() => {
+    setReady(false)
     setRows([])
-    setCursor(null)
     setNextCursor(null)
+    setAnswerCount(null)
     void loadPage(null, false)
   }, [loadPage, sort, setId])
 
@@ -75,7 +97,7 @@ export function EchoesSetView({ setId }: { setId: string }) {
 
   useEffect(() => {
     const el = sentinelRef.current
-    if (!el || !nextCursor || loadingMore) return
+    if (!el || !nextCursor || loadingMore || !ready) return
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && nextCursor && !loadingMore) {
@@ -86,14 +108,15 @@ export function EchoesSetView({ setId }: { setId: string }) {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [nextCursor, loadingMore, loadPage])
+  }, [nextCursor, loadingMore, ready, loadPage])
 
   const startAnswer = () => {
-    if (!requireAuth()) return
+    if (!requireAuth() || !questionId) return
     openFeedEchoesAnswer(router, questionId, setId)
   }
 
   const metaLine = useMemo(() => {
+    if (answerCount === null) return ''
     const parts = [formatAnswerCount(answerCount), category]
     const left = echoQuestionTimeLeft(endsAt, true)
     if (left) parts.push(left)
@@ -106,23 +129,24 @@ export function EchoesSetView({ setId }: { setId: string }) {
     { id: 'following', label: 'Following' },
   ]
 
+  if (!ready) {
+    return <EchoesQuestionPageSkeleton />
+  }
+
   return (
     <div className="margo-echoes-question-page">
       <header className="margo-echoes-question-page__head">
         <div className="margo-echoes-question-page__head-text">
           <h1 className="margo-echoes-question-page__title" style={{ fontFamily: font, fontSize: TYPE.body }}>
-            {title || '…'}
+            {title}
           </h1>
-          <p className="margo-echoes-question-page__meta" style={{ fontFamily: font, fontSize: FEED_TYPE_SCALE.sectionLabel }}>
-            {metaLine}
-          </p>
+          {metaLine ? (
+            <p className="margo-echoes-question-page__meta" style={{ fontFamily: font, fontSize: FEED_TYPE_SCALE.sectionLabel }}>
+              {metaLine}
+            </p>
+          ) : null}
         </div>
-        <button
-          type="button"
-          className="margo-echoes-question-page__answer-btn"
-          style={{ fontFamily: font }}
-          onClick={startAnswer}
-        >
+        <button type="button" className="margo-echoes-question-page__answer-btn" style={{ fontFamily: font }} onClick={startAnswer}>
           Add your answer
         </button>
       </header>
@@ -143,22 +167,14 @@ export function EchoesSetView({ setId }: { setId: string }) {
         ))}
       </div>
 
-      {loading && rows.length === 0 ? (
-        <p className="margo-echoes-question-page__status" style={{ fontFamily: font }}>
-          Loading…
-        </p>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="margo-echoes-question-page__status" style={{ fontFamily: font }}>
           No answers yet.
         </p>
       ) : (
         <div className="margo-echoes-question-page__grid">
           {rows.map((row) => (
-            <EchoesAnswerGridTile
-              key={row.answerId}
-              row={row}
-              onOpen={() => openFeedEchoesPerson(router, setId, row.profileId)}
-            />
+            <EchoesAnswerGridTile key={row.answerId} row={row} setId={setId} onOpen={() => openFeedEchoesPerson(router, setId, row.profileId)} />
           ))}
         </div>
       )}

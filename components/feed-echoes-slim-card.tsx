@@ -8,7 +8,6 @@ import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
 import { formatAnswerCountShort } from '@/lib/echoes/set-list'
 import { openFeedEchoesAnswer, openFeedEchoesSet } from '@/lib/feed-mix-nav'
 import { useAuthGate } from '@/components/supabase-auth-provider'
-import { useTapAck } from '@/hooks/use-tap-ack'
 import { UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
@@ -22,8 +21,6 @@ export function FeedEchoesSlimCard({
 }) {
   const router = useRouter()
   const { requireAuth } = useAuthGate()
-  const { ack, isAcked } = useTapAck()
-
   const avatars =
     block.avatarUrls.length > 0
       ? block.avatarUrls
@@ -47,8 +44,6 @@ export function FeedEchoesSlimCard({
       <button
         type="button"
         className="margo-feed-echoes-slim__main margo-mix-press"
-        data-margo-acked={isAcked('main') ? 1 : undefined}
-        onPointerDown={() => ack('main')}
         onClick={openQuestion}
       >
         <p className="margo-feed-echoes-slim__label" style={{ fontFamily: font }}>
@@ -72,8 +67,6 @@ export function FeedEchoesSlimCard({
         type="button"
         className="margo-feed-echoes-slim__plus margo-mix-press"
         aria-label={signedIn ? 'Add your answer' : 'Sign in to answer'}
-        data-margo-acked={isAcked('plus') ? 1 : undefined}
-        onPointerDown={() => ack('plus')}
         onClick={openAnswer}
       >
         <PlusIcon size={22} color="var(--bg)" />

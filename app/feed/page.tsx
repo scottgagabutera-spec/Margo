@@ -49,12 +49,13 @@ import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
 import { buildFeedPeoplePool } from '@/lib/feed-people-pool'
 import { FeedMemoriesRow } from '@/components/feed-memories-row'
+import { FeedMemoriesRowSkeleton } from '@/components/feed-memories-row-skeleton'
+import { FeedMemoriesCreateBar } from '@/components/feed-memories-create-bar'
 import { FeedEchoesSlimCard } from '@/components/feed-echoes-slim-card'
 import { FeedEchoesTab } from '@/components/feed-echoes-tab'
 import { FeedBlockShell } from '@/components/feed-block-shell'
 import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
-import { inferListeningPeriodType } from '@/lib/memory/listening-infer'
-import { memoryTileKind, type MemoryTileKind } from '@/lib/memory/memory-tile-kind'
+import { memoryMatchesFilter, type MemoryFilterKind } from '@/lib/memory/memory-filter-kind'
 import {
   applyFeedReturnHorizontals,
   readFeedReturnSnapshot,
@@ -140,6 +141,9 @@ import {
   parseFeedMixSurface,
   paintFeedMix,
   resolveFeedMixSurface,
+  readPaintedFeedContentTab,
+  subscribeFeedContentTabPaint,
+  paintFeedContentTab,
   stripFeedMixParams,
   subscribeFeedMixPaint,
   type FeedMixPaint,
@@ -481,7 +485,7 @@ function FeedPageInner() {
     return () => sector.removeEventListener('scroll', onScroll)
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
-  const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
+  const uiFeedContentTab = paintedFeedContentTab ?? readPaintedFeedContentTab() ?? feedContentTab
   useFeedTopChromeHide(
     feedLive ? uiFeedContentTab : null,
     feedLive && isMobileViewport === true,
@@ -542,7 +546,10 @@ function FeedPageInner() {
     return () => scroller.removeEventListener('scroll', onScroll)
   }, [feedLive, livePill.active, livePill.dismissActive])
   useEffect(() => {
-    if (paintedFeedContentTab === feedContentTab) setPaintedFeedContentTab(null)
+    if (paintedFeedContentTab === feedContentTab || readPaintedFeedContentTab() === feedContentTab) {
+      setPaintedFeedContentTab(null)
+      paintFeedContentTab(null)
+    }
   }, [feedContentTab, paintedFeedContentTab])
 
   const mountedSectorsRef = useRef<Set<FeedContentTab>>(new Set(['lyrics']))
@@ -562,10 +569,18 @@ function FeedPageInner() {
       ensureSectorMounted(tab)
       setPaintedFeedContentTab(tab)
       if (tab === 'memories') prefetchFeedMemoriesGridFirstPage(feedMemoriesUserKey(user?.id))
-      if (tab === 'echoes') prefetchFeedEchoesSets()
     },
     [ensureSectorMounted, user?.id],
   )
+
+  useEffect(() => {
+    return subscribeFeedContentTabPaint((tab) => {
+      if (!tab) return
+      ensureSectorMounted(tab)
+      setPaintedFeedContentTab(tab)
+      if (tab === 'memories') prefetchFeedMemoriesGridFirstPage(feedMemoriesUserKey(user?.id))
+    })
+  }, [ensureSectorMounted, user?.id])
 
   const selectedVibe = useMemo(() => {
     const raw = searchParams.get('vibe')?.trim()
@@ -737,7 +752,7 @@ function FeedPageInner() {
   }, [posts, user?.id, followingIds, peopleSuggestions])
 
   const memoriesUserKey = feedMemoriesUserKey(user?.id)
-  const { memories: feedMemories } = useFeedMemories(feedLive && sectorMounted('lyrics'), user?.id)
+  const { memories: feedMemories, loading: feedMemoriesLoading } = useFeedMemories(feedLive && sectorMounted('lyrics'), user?.id)
   const {
     memories: feedGridMemories,
     loading: feedGridLoading,
@@ -810,26 +825,10 @@ function FeedPageInner() {
     [resolvedShortsClips],
   )
 
-  const feedGridMemoriesFiltered = useMemo(() => {
-    if (searchParams.get('filter') !== 'listening') return feedGridMemories
-    return feedGridMemories.filter((m) =>
-      inferListeningPeriodType({
-        dateGranularity: m.dateGranularity,
-        dateStart: m.dateStart,
-        dateEnd: m.dateEnd,
-        songCount: m.songCount,
-        photoCount: m.photos.length,
-      }) === 'week',
-    )
-  }, [feedGridMemories, searchParams])
-
-  const [memoryKindFilter, setMemoryKindFilter] = useState<'all' | MemoryTileKind>('all')
+  const [memoryKindFilter, setMemoryKindFilter] = useState<MemoryFilterKind>('all')
   const feedGridMemoriesByKind = useMemo(
-    () =>
-      memoryKindFilter === 'all'
-        ? feedGridMemoriesFiltered
-        : feedGridMemoriesFiltered.filter((m) => memoryTileKind(m) === memoryKindFilter),
-    [feedGridMemoriesFiltered, memoryKindFilter],
+    () => feedGridMemories.filter((m) => memoryMatchesFilter(m, memoryKindFilter)),
+    [feedGridMemories, memoryKindFilter],
   )
 
   const openMemoryId = searchParams.get('openMemory')?.trim() || ''
@@ -842,7 +841,7 @@ function FeedPageInner() {
       el.classList.add('margo-live-new-shine')
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [feedContentTab, openMemoryId, feedGridMemoriesFiltered.length])
+  }, [feedContentTab, openMemoryId, feedGridMemories.length])
 
   const shortsAtParam = searchParams.get('shortsAt')
   const shortsInitialIndex = (() => {
@@ -1517,18 +1516,17 @@ function FeedPageInner() {
             paddingBottom: 'var(--margo-page-padding-bottom)',
           }}
         >
-          {searchParams.get('filter') === 'listening' ? (
-            <div className="margo-feed-memories-filter" style={{ marginBottom: 12 }}>
-              <span className="margo-feed-memories-filter__chip">Listening</span>
-            </div>
-          ) : null}
+          <FeedMemoriesCreateBar
+            avatarUrl={identity?.avatarUrl ?? null}
+            displayName={identity?.displayName || identity?.username || 'You'}
+          />
           <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
             {(
               [
                 ['all', 'All'],
                 ['photo', 'Photos'],
+                ['video', 'Videos'],
                 ['story', 'Stories'],
-                ['listening', 'Listening'],
               ] as const
             ).map(([kind, label]) => (
               <button
@@ -1688,7 +1686,11 @@ function FeedPageInner() {
             if (item.kind === 'memories-row') {
               return (
                 <FeedBlockShell key={item.key} blockName="memories-row" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedMemoriesRow memories={item.memories} hasMore={item.hasMore} />
+                  {feedMemoriesLoading && item.memories.length === 0 ? (
+                    <FeedMemoriesRowSkeleton />
+                  ) : (
+                    <FeedMemoriesRow memories={item.memories} hasMore={item.hasMore} />
+                  )}
                 </FeedBlockShell>
               )
             }

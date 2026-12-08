@@ -34,6 +34,18 @@ function parseFilter(raw: string | null): EchoQuestionFilter {
 export async function GET(request: NextRequest) {
   try {
     const mode = request.nextUrl.searchParams.get('mode')?.trim().toLowerCase()
+    if (mode === 'hub') {
+      const filter = parseFilter(request.nextUrl.searchParams.get('filter'))
+      const [featured, trending, page] = await Promise.all([
+        loadEchoFeaturedQuestion(),
+        loadEchoTrendingQuestions(8),
+        loadEchoQuestionsPage({ filter, cursor: null }),
+      ])
+      const supabase = await createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      const block = await loadEchoFeedBlock(user?.id ?? null)
+      return NextResponse.json({ featured, block, trending, ...page }, { headers: SUCCESS_CACHE })
+    }
     if (mode === 'featured') {
       const featured = await loadEchoFeaturedQuestion()
       const supabase = await createClient()
