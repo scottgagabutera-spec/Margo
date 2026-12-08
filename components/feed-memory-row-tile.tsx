@@ -8,6 +8,7 @@ import { memoryGridCoverSource, memoryFeedRowThumbnailUrl } from '@/lib/memory/f
 import { memoryWordsOnlyBackground } from '@/lib/memory/words-only-palette'
 import type { MemoryPublic } from '@/lib/memory/types'
 import { leaveFeedToMemory } from '@/lib/feed-exit-nav'
+import { MemoryShelfTileMeta } from '@/components/memory-shelf-tile-meta'
 import { MemoryShelfTileOverlays } from '@/components/memory-shelf-tile-overlays'
 import { MemoryTileSongChip } from '@/components/memory-tile-song-chip'
 import { PlayPauseIcon } from '@/components/play-pause-icon'
@@ -74,9 +75,7 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
       <p className="margo-feed-memory-row-tile__title" style={{ fontFamily: uiFont }}>
         {title}
       </p>
-      <p className="margo-feed-memory-row-tile__meta" style={{ fontFamily: uiFont }}>
-        <span className="margo-feed-memory-row-tile__user">@{memory.ownerUsername}</span>
-      </p>
+      <MemoryShelfTileMeta variant="grid" username={memory.ownerUsername} viewCount={memory.viewCount} />
     </button>
   )
 }

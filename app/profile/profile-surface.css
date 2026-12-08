@@ -691,13 +691,8 @@
   line-height: 1.25;
   color: var(--text);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.margo-profile-flow-root .margo-profile-memory-tile__below-user {
-  font-size: 0.68rem;
-  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

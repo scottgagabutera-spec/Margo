@@ -5,6 +5,7 @@ import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons
 import { HeartIcon } from '@/components/heart-icon'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import type { MemoryPublic } from '@/lib/memory/types'
+import { formatCount } from '@/lib/format-count'
 import { toast } from 'sonner'
 
 export function MemoryResonateButton({
@@ -63,15 +64,33 @@ export function MemoryResonateButton({
       {overlay ? (
         <>
           <HeartIcon filled={memory.viewerResonated} size={iconSize} color={memory.viewerResonated ? 'var(--gold)' : 'var(--gold)'} />
-          {compact ? <span className="margo-memory-resonate-btn__overlay-count">{memory.resonateCount}</span> : null}
+          {compact && memory.resonateCount > 0 ? (
+            <span className="margo-memory-resonate-btn__overlay-count margo-count-nums">
+              {formatCount(memory.resonateCount)}
+            </span>
+          ) : null}
         </>
       ) : memory.viewerResonated ? (
         <FeedIconHeartFilled size={iconSize} />
       ) : (
         <FeedIconHeart size={iconSize} />
       )}
-      {!overlay && !compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
-      {!overlay && compact ? <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
+      {!overlay && !compact ? (
+        <span>
+          Resonate
+          {memory.resonateCount > 0 ? (
+            <>
+              {' '}
+              <span className="margo-count-nums">{formatCount(memory.resonateCount)}</span>
+            </>
+          ) : (
+            ''
+          )}
+        </span>
+      ) : null}
+      {!overlay && compact && memory.resonateCount > 0 ? (
+        <span className="margo-count-nums">{formatCount(memory.resonateCount)}</span>
+      ) : null}
     </button>
   )
 }

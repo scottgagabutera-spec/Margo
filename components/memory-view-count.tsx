@@ -1,6 +1,6 @@
 'use client'
 
-import { formatMemoryViewCount } from '@/lib/memory/format-view-count'
+import { formatCount } from '@/lib/format-count'
 import { UI_FONT } from '@/lib/fonts'
 
 const font = UI_FONT
@@ -18,13 +18,26 @@ function EyeIcon() {
   )
 }
 
-export function MemoryViewCount({ count, className = '' }: { count?: number; className?: string }) {
+export function MemoryViewCount({
+  count,
+  className = '',
+  suffix,
+}: {
+  count?: number
+  className?: string
+  /** e.g. "views" on memory detail */
+  suffix?: string
+}) {
   const n = count ?? 0
-  const label = formatMemoryViewCount(n) || '0'
+  const label = formatCount(n)
   return (
-    <span className={`margo-memory-view-count ${className}`.trim()} style={{ fontFamily: font }}>
+    <span
+      className={`margo-memory-view-count margo-count-nums ${className}`.trim()}
+      style={{ fontFamily: font }}
+    >
       <EyeIcon />
       <span>{label}</span>
+      {suffix ? <span className="margo-memory-view-count__suffix">{suffix}</span> : null}
     </span>
   )
 }

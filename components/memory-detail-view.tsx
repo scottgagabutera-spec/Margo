@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AuthorMeta } from '@/components/username-tag'
+import { MargoAvatar } from '@/components/margo-avatar'
+import { formatCount } from '@/lib/format-count'
 import { MemoryDetailPhotoCarousel } from '@/components/memory-detail-photo-carousel'
 import { MemoryDetailVideoPlayer } from '@/components/memory-detail-video-player'
 import { MemoryReplyComposer } from '@/components/memory-reply-composer'
@@ -182,10 +183,6 @@ function MediaWithRail({
 
   return (
     <div className="margo-memory-detail__media-col">
-      <span className="margo-memory-detail__media-views" style={{ fontFamily: font }}>
-        <MemoryViewCount count={memory.viewCount} />
-        <span className="margo-memory-detail__media-views-label">views</span>
-      </span>
       {video ? (
         <MemoryDetailVideoPlayer
           src={video.url}
@@ -234,8 +231,8 @@ function MediaRail({
           <path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12Z" stroke="#fff" strokeWidth="1.75" />
         </svg>
         {replyCount > 0 ? (
-          <span className="margo-memory-detail__rail-count" style={{ fontFamily: font }}>
-            {replyCount}
+          <span className="margo-memory-detail__rail-count margo-count-nums" style={{ fontFamily: font }}>
+            {formatCount(replyCount)}
           </span>
         ) : null}
       </button>
@@ -296,24 +293,34 @@ function DetailPanel({
   return (
     <div className="margo-memory-detail__panel">
       <div className="margo-memory-detail__panel-head">
-        <span className="margo-memory-detail__author-row">
-          <span className="margo-memory-detail__author">
-            <AuthorMeta username={memory.ownerUsername} linkProfile />
-            {memory.ownerIsFoundingCreator ? <FoundingCreatorBadge compact /> : null}
-          </span>
+        <div className="margo-memory-detail__author-row">
+          <MargoAvatar
+            size="sm"
+            imageUrl={memory.ownerAvatarUrl}
+            username={memory.ownerUsername}
+          />
+          <div className="margo-memory-detail__author-text">
+            <p className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
+              {memory.ownerDisplayName || memory.ownerUsername}
+              {memory.ownerIsFoundingCreator ? (
+                <span className="margo-memory-detail__author-badge">
+                  <FoundingCreatorBadge compact />
+                </span>
+              ) : null}
+            </p>
+            <p className="margo-memory-detail__author-handle" style={{ fontFamily: font }}>
+              @{memory.ownerUsername}
+              {dateChip ? ` · ${dateChip}` : ''}
+            </p>
+          </div>
           <Link
             href={`/profile/${memory.ownerUsername}?tab=memories`}
-            className="margo-memory-detail__more-from"
+            className="margo-memory-detail__more-pill"
             style={{ fontFamily: font }}
           >
-            More from them
+            More ›
           </Link>
-        </span>
-        {dateChip ? (
-          <p className="margo-memory-detail__date" style={{ fontFamily: font }}>
-            {dateChip}
-          </p>
-        ) : null}
+        </div>
         {memory.isOwner ? (
           <div className="margo-memory-detail__owner-menu">
             <button type="button" aria-label="Memory options" onClick={onMenuToggle}>
@@ -345,7 +352,11 @@ function DetailPanel({
         {heading}
       </h1>
 
-      <MemoryDetailSongPlayer memory={memory} />
+      <MemoryViewCount count={memory.viewCount} suffix="views" className="margo-memory-detail__views-inline" />
+
+      <div className={isStory ? 'margo-memory-detail-song-wrap margo-memory-detail-song-wrap--story' : 'margo-memory-detail-song-wrap'}>
+        <MemoryDetailSongPlayer memory={memory} />
+      </div>
 
       {isStory ? (
         <StoryBody
@@ -404,27 +415,31 @@ function MemoryRepliesPanel({
   return (
     <div ref={repliesRef} className="margo-memory-detail__replies margo-memory-detail__replies-panel">
       <div className="margo-memory-detail__replies-head">
-        <span className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
-          Replies · {replyTotal}
-        </span>
+        {replyTotal > 0 ? (
+          <span className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
+            {formatCount(replyTotal)} replies
+          </span>
+        ) : (
+          <span className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
+            Replies
+          </span>
+        )}
         {replyTotal > 0 && !expanded ? (
           <button type="button" className="margo-memory-detail__replies-view-all" onClick={onExpand} style={{ fontFamily: font }}>
-            View all
+            View all ›
           </button>
         ) : null}
       </div>
-      {!expanded && preview ? (
+      {replyTotal > 0 && !expanded && preview ? (
         <p className="margo-memory-detail__replies-preview" style={{ fontFamily: font }}>
-          @{preview.actorUsername}: {preview.body}
-        </p>
-      ) : null}
-      {!expanded && replyTotal === 0 ? (
-        <p className="margo-memory-detail__replies-preview margo-memory-detail__replies-preview--empty" style={{ fontFamily: font }}>
-          No replies yet.
+          <MargoAvatar size="xs" imageUrl={preview.actorAvatarUrl} username={preview.actorUsername} />
+          <span>
+            @{preview.actorUsername}: {preview.body}
+          </span>
         </p>
       ) : null}
       {expanded ? <MemoryRepliesList replies={replies} /> : null}
-      <MemoryReplyComposer memoryId={memoryId} onPosted={onPosted} />
+      {replyTotal === 0 ? <MemoryReplyComposer memoryId={memoryId} onPosted={onPosted} /> : null}
     </div>
   )
 }
@@ -478,7 +493,7 @@ function EngageRow({
           style={{ fontFamily: font }}
         >
           {memory.viewerResonated ? <FeedIconHeartFilled size={18} /> : <FeedIconHeart size={18} />}
-          Resonate{memory.resonateCount > 0 ? ` · ${memory.resonateCount}` : ''}
+          Resonate{memory.resonateCount > 0 ? ` · ${formatCount(memory.resonateCount)}` : ''}
         </button>
       ) : (
         <MemoryResonateButton memory={memory} onMemoryChange={onMemoryChange} />

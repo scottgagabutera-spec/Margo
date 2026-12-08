@@ -14613,21 +14613,40 @@ button.margo-feed-shorts-strip__more {
   bottom: 8px;
   z-index: 4;
 }
-.margo-memory-view-count--overlay {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 3;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(7, 6, 10, 0.72);
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 600;
-  gap: 3px;
+.margo-count-nums {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.margo-memory-view-count--overlay svg {
-  color: #fff;
+.margo-shelf-tile__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0 0;
+  min-width: 0;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+.margo-shelf-tile__meta--carousel {
+  justify-content: flex-start;
+}
+.margo-shelf-tile__meta-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.margo-shelf-tile__meta-views {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.margo-shelf-tile__meta--carousel .margo-shelf-tile__meta-views {
+  margin-left: 0;
+}
+.margo-memory-view-count__suffix {
+  margin-left: 2px;
 }
 .margo-feed-memory-grid-tile__heart-hit {
   display: none;
@@ -14785,17 +14804,61 @@ button.margo-feed-shorts-strip__more {
 }
 .margo-memory-detail__author-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   width: 100%;
 }
-.margo-memory-detail__more-from {
-  flex-shrink: 0;
+.margo-memory-detail__author-text {
+  flex: 1;
+  min-width: 0;
+}
+.margo-memory-detail__author-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.margo-memory-detail__author-handle {
+  margin: 2px 0 0;
   font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.margo-memory-detail__author-badge {
+  display: inline-flex;
+}
+.margo-memory-detail__more-pill {
+  flex-shrink: 0;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--gold);
   text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.margo-memory-detail__views-inline {
+  margin: 8px 0 12px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.margo-memory-detail-song-wrap--story .margo-memory-detail-song {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: min(100%, 340px);
+  justify-content: center;
+  background: rgba(7, 6, 10, 0.72);
+  border-left: 2px solid var(--gold);
+  padding-left: 12px;
+}
+.margo-memory-detail__replies-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .margo-memory-detail__replies-panel {
   padding: 12px 14px;

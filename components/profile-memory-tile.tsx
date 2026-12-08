@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { memoryCaptionTitle, memoryDisplayCaption } from '@/lib/memory/display-caption'
 import { memoryGridCoverSource, memoryProfileTileThumbnailUrl } from '@/lib/memory/feed-thumbnail-url'
 import type { MemoryPublic } from '@/lib/memory/types'
+import { MemoryShelfTileMeta } from '@/components/memory-shelf-tile-meta'
 import { MemoryShelfTileOverlays } from '@/components/memory-shelf-tile-overlays'
 import { memoryWordsOnlyBackground, memoryWordsOnlySampleColor } from '@/lib/memory/words-only-palette'
 import { MemoryTileTitle } from '@/components/memory-tile-title'
@@ -129,7 +130,7 @@ export function ProfileMemoryTile({
       </span>
       <span className="margo-profile-memory-tile__below" style={{ fontFamily: uiFont }}>
         <span className="margo-profile-memory-tile__below-title">{title}</span>
-        <span className="margo-profile-memory-tile__below-user">@{memory.ownerUsername}</span>
+        <MemoryShelfTileMeta variant="carousel" viewCount={memory.viewCount} />
       </span>
     </Link>
   )
