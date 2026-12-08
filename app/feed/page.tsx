@@ -41,7 +41,6 @@ import { useDeferredSkeleton } from '@/hooks/useDeferredSkeleton'
 import {
   useFeedMemories,
   useFeedMemoriesGrid,
-  prefetchFeedMemoriesGridFirstPage,
 } from '@/hooks/useFeedMemories'
 import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
@@ -568,9 +567,8 @@ function FeedPageInner() {
     (tab: FeedContentTab) => {
       ensureSectorMounted(tab)
       setPaintedFeedContentTab(tab)
-      if (tab === 'memories') prefetchFeedMemoriesGridFirstPage(feedMemoriesUserKey(user?.id))
     },
-    [ensureSectorMounted, user?.id],
+    [ensureSectorMounted],
   )
 
   useEffect(() => {
@@ -578,9 +576,8 @@ function FeedPageInner() {
       if (!tab) return
       ensureSectorMounted(tab)
       setPaintedFeedContentTab(tab)
-      if (tab === 'memories') prefetchFeedMemoriesGridFirstPage(feedMemoriesUserKey(user?.id))
     })
-  }, [ensureSectorMounted, user?.id])
+  }, [ensureSectorMounted])
 
   const selectedVibe = useMemo(() => {
     const raw = searchParams.get('vibe')?.trim()

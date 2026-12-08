@@ -23,10 +23,12 @@ type FirstPageCache = {
 }
 
 let firstPageCache: FirstPageCache | null = null
+let lyricsMixCache: { userKey: string; memories: MemoryPublic[]; loadedAt: number } | null = null
 const inflight = new Map<string, Promise<FeedMemoriesResponse>>()
 
 export function clearFeedMemoriesFeedCache(): void {
   firstPageCache = null
+  lyricsMixCache = null
   inflight.clear()
 }
 
@@ -35,6 +37,12 @@ export function readFeedMemoriesFirstPageCache(
 ): FirstPageCache | null {
   if (!firstPageCache || firstPageCache.userKey !== userKey) return null
   return firstPageCache
+}
+
+export function readFeedMemoriesLyricsMixCache(userKey: string): MemoryPublic[] | null {
+  if (!lyricsMixCache || lyricsMixCache.userKey !== userKey) return null
+  if (Date.now() - lyricsMixCache.loadedAt > FEED_MEMORIES_STALE_MS) return null
+  return lyricsMixCache.memories
 }
 
 function requestKey(userKey: string, params: URLSearchParams): string {
@@ -77,6 +85,26 @@ export async function fetchFeedMemoriesGridPage(
   mode: 'reset' | 'more',
   cursor: string | null,
 ): Promise<FeedMemoriesResponse> {
+  if (mode === 'reset') {
+    const lyrics = readFeedMemoriesLyricsMixCache(userKey)
+    if (lyrics && lyrics.length >= GRID_PAGE_SIZE) {
+      const slice = lyrics.slice(0, GRID_PAGE_SIZE)
+      const data: FeedMemoriesResponse = {
+        memories: slice,
+        nextCursor: lyrics.length > GRID_PAGE_SIZE ? lyrics[GRID_PAGE_SIZE - 1]?.createdAt ?? null : null,
+        hasMore: lyrics.length > GRID_PAGE_SIZE,
+      }
+      firstPageCache = {
+        userKey,
+        memories: slice,
+        nextCursor: data.nextCursor ?? null,
+        hasMore: !!data.hasMore,
+        loadedAt: Date.now(),
+      }
+      return data
+    }
+  }
+
   const params = new URLSearchParams({ limit: String(GRID_PAGE_SIZE) })
   if (mode === 'more' && cursor) params.set('cursor', cursor)
 
@@ -95,23 +123,25 @@ export async function fetchFeedMemoriesGridPage(
   return data
 }
 
-/** Intent prefetch — first grid page only; shares in-flight with tab open. */
-export function prefetchFeedMemoriesGridFirstPage(userKey: string): void {
-  if (firstPageCache?.userKey === userKey) {
-    const age = Date.now() - firstPageCache.loadedAt
-    if (age < FEED_MEMORIES_STALE_MS) return
-  }
-  const params = new URLSearchParams({ limit: String(GRID_PAGE_SIZE) })
-  const key = requestKey(userKey, params)
-  if (inflight.has(key)) return
-  void fetchFeedMemoriesGridPage(userKey, 'reset', null).catch(() => {
-    /* prefetch best-effort */
-  })
+/** @deprecated Removed intent prefetch — grid reuses lyrics mix cache when available. */
+export function prefetchFeedMemoriesGridFirstPage(_userKey: string): void {
+  /* no-op */
 }
 
 export async function fetchFeedMemoriesLyricsMix(userKey: string): Promise<FeedMemoriesResponse> {
+  const cached = readFeedMemoriesLyricsMixCache(userKey)
+  if (cached?.length) {
+    return { memories: cached, hasMore: cached.length >= LYRICS_MIX_LIMIT }
+  }
+
   const params = new URLSearchParams({ limit: String(LYRICS_MIX_LIMIT) })
-  return fetchFeedMemories(params, userKey)
+  const data = await fetchFeedMemories(params, userKey)
+  lyricsMixCache = {
+    userKey,
+    memories: data.memories || [],
+    loadedAt: Date.now(),
+  }
+  return data
 }
 
 export { GRID_PAGE_SIZE, LYRICS_MIX_LIMIT }

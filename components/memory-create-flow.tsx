@@ -359,6 +359,7 @@ export function MemoryCreateFlow({
       songCount: songs.length,
       resonateCount: 0,
       lyricBackCount: 0,
+      viewCount: 0,
       createdAt: new Date().toISOString(),
       songs: songs.map((s, i) => ({
         id: s.id,

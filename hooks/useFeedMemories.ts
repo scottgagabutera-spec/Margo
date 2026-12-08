@@ -11,6 +11,7 @@ import {
   fetchFeedMemoriesLyricsMix,
   prefetchFeedMemoriesGridFirstPage,
   readFeedMemoriesFirstPageCache,
+  readFeedMemoriesLyricsMixCache,
 } from '@/lib/feed-memories-feed-client'
 
 export { clearFeedMemoriesFeedCache, prefetchFeedMemoriesGridFirstPage }
@@ -18,8 +19,9 @@ export { clearFeedMemoriesFeedCache, prefetchFeedMemoriesGridFirstPage }
 /** First page for Lyrics tab interleave (no infinite scroll). */
 export function useFeedMemories(enabled: boolean, userId: string | null | undefined) {
   const userKey = feedMemoriesUserKey(userId)
-  const [memories, setMemories] = useState<MemoryPublic[]>([])
-  const [loading, setLoading] = useState(false)
+  const initialLyrics = readFeedMemoriesLyricsMixCache(userKey)
+  const [memories, setMemories] = useState<MemoryPublic[]>(() => initialLyrics ?? [])
+  const [loading, setLoading] = useState(() => enabled && !initialLyrics?.length)
   const loadedAtRef = useRef(0)
   const lyricsUserKeyRef = useRef(userKey)
 
@@ -33,6 +35,12 @@ export function useFeedMemories(enabled: boolean, userId: string | null | undefi
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
+    const cached = readFeedMemoriesLyricsMixCache(userKey)
+    if (cached?.length) {
+      setMemories(cached)
+      loadedAtRef.current = Date.now()
+      setLoading(false)
+    }
     const stale = Date.now() - loadedAtRef.current > FEED_MEMORIES_STALE_MS
     if (loadedAtRef.current > 0 && !stale) return
 

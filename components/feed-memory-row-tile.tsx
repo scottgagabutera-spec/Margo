@@ -2,117 +2,85 @@
 
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { memoryCaptionTitle } from '@/lib/memory/display-caption'
 import { memoryGridCoverSource, memoryFeedRowThumbnailUrl } from '@/lib/memory/feed-thumbnail-url'
-import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
-import { memoryTileKind } from '@/lib/memory/memory-tile-kind'
-import type { MemoryPublic } from '@/lib/memory/types'
-import { leaveFeedTo } from '@/lib/feed-exit-nav'
-import { HeartIcon } from '@/components/heart-icon'
 import { memoryWordsOnlyBackground } from '@/lib/memory/words-only-palette'
+import type { MemoryPublic } from '@/lib/memory/types'
+import { leaveFeedToMemory } from '@/lib/feed-exit-nav'
+import { MemoryResonateButton } from '@/components/memory-resonate-button'
+import { MemoryViewCount } from '@/components/memory-view-count'
+import { PlayPauseIcon } from '@/components/play-pause-icon'
+import {
+  memoryKindBadge,
+  memoryPhotoCountLabel,
+  memoryVideoDurationLabel,
+} from '@/lib/memory/tile-labels'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 
 const lyricFont = LYRIC_FONT
 const uiFont = UI_FONT
 
-export function FeedMemoryRowTile({ memory, priority = false }: { memory: MemoryPublic; priority?: boolean }) {
+type MemoryTile = MemoryPublic & { viewCount?: number }
+
+export function FeedMemoryRowTile({ memory: initial, priority = false }: { memory: MemoryTile; priority?: boolean }) {
   const router = useRouter()
-  const kind = memoryTileKind(memory)
+  const [memory, setMemory] = useState(initial)
+  useEffect(() => setMemory(initial), [initial])
+
   const title = memoryCaptionTitle(memory)
-  const { src, isVideo, wordsOnly } = memoryGridCoverSource(memory)
+  const { src, wordsOnly } = memoryGridCoverSource(memory)
   const thumb = wordsOnly ? '' : memoryFeedRowThumbnailUrl(src || memory.coverUrl)
-  const dateChip = formatMemoryDisplayDate({
-    dateGranularity: memory.dateGranularity,
-    dateStart: memory.dateStart,
-    dateEnd: memory.dateEnd,
-    showDatePublicly: memory.showDatePublicly,
-    createdAt: memory.createdAt,
-    songCount: memory.songCount,
-    photoCount: memory.photos.length,
-  })
-  const storyPreview = (memory.story || title).trim().split(/\s+/).slice(0, 12).join(' ')
+  const badge = memoryKindBadge(memory)
+  const duration = memoryVideoDurationLabel(memory)
+  const carousel = memoryPhotoCountLabel(memory)
+  const storyPreview = (memory.story || title).trim()
 
   return (
     <button
       type="button"
       className="margo-feed-memory-row-tile margo-mix-press"
       aria-label={title}
-      onClick={() => leaveFeedTo(router, `/memory/${memory.id}`, 'lyrics')}
+      onClick={() => leaveFeedToMemory(router, memory, 'lyrics')}
     >
-      <MediaSquare
-        kind={kind}
-        thumb={thumb}
-        isVideo={isVideo}
-        wordsOnly={!!wordsOnly}
-        memoryId={memory.id}
-        storyPreview={storyPreview}
-        priority={priority}
-      />
+      <span className="margo-feed-memory-row-tile__media" style={wordsOnly ? { background: memoryWordsOnlyBackground(memory.id) } : undefined}>
+        <span className="margo-memory-kind-chip">{badge}</span>
+        {carousel ? <span className="margo-memory-tile-count-chip">{carousel}</span> : null}
+        {duration ? (
+          <span className="margo-memory-tile-duration-chip">
+            <PlayPauseIcon playing={false} size={10} color="#fff" />
+            <span>{duration}</span>
+          </span>
+        ) : null}
+        <span className="margo-feed-memory-row-tile__resonate-hit" onClick={(e) => e.stopPropagation()}>
+          <MemoryResonateButton memory={memory} onMemoryChange={setMemory} overlay compact />
+        </span>
+        {wordsOnly ? (
+          <p className="margo-feed-memory-row-tile__story" style={{ fontFamily: lyricFont }}>
+            {storyPreview}
+          </p>
+        ) : thumb ? (
+          <Image
+            src={thumb}
+            alt=""
+            fill
+            sizes="180px"
+            className="margo-feed-memory-row-tile__img"
+            priority={priority}
+            loading={priority ? 'eager' : 'lazy'}
+            unoptimized
+          />
+        ) : (
+          <span className="margo-feed-memory-row-tile__placeholder" aria-hidden />
+        )}
+      </span>
       <p className="margo-feed-memory-row-tile__title" style={{ fontFamily: uiFont }}>
         {title}
       </p>
       <p className="margo-feed-memory-row-tile__meta" style={{ fontFamily: uiFont }}>
         <span className="margo-feed-memory-row-tile__user">@{memory.ownerUsername}</span>
-        <span className="margo-feed-memory-row-tile__dot" aria-hidden>
-          ·
-        </span>
-        <span className="margo-feed-memory-row-tile__likes">
-          <HeartIcon filled={memory.viewerResonated} size={12} color="var(--text-muted)" />
-          <span>{memory.resonateCount}</span>
-        </span>
+        <MemoryViewCount count={memory.viewCount} />
       </p>
-      {dateChip ? (
-        <p className="margo-feed-memory-row-tile__date" style={{ fontFamily: uiFont }}>
-          {dateChip}
-        </p>
-      ) : null}
     </button>
-  )
-}
-
-function MediaSquare({
-  kind,
-  thumb,
-  isVideo,
-  wordsOnly,
-  memoryId,
-  storyPreview,
-  priority,
-}: {
-  kind: 'photo' | 'story' | 'listening'
-  thumb: string
-  isVideo: boolean
-  wordsOnly: boolean
-  memoryId: string
-  storyPreview: string
-  priority: boolean
-}) {
-  return (
-    <div
-      className={`margo-feed-memory-row-tile__media margo-feed-memory-row-tile__media--${kind}`}
-      style={wordsOnly ? { background: memoryWordsOnlyBackground(memoryId) } : undefined}
-    >
-      {wordsOnly ? (
-        <p className="margo-feed-memory-row-tile__story" style={{ fontFamily: lyricFont }}>
-          {storyPreview}
-        </p>
-      ) : thumb ? (
-        <Image
-          src={thumb}
-          alt=""
-          fill
-          sizes="200px"
-          className="margo-feed-memory-row-tile__img"
-          priority={priority}
-          loading={priority ? 'eager' : 'lazy'}
-        />
-      ) : (
-        <span className="margo-feed-memory-row-tile__placeholder" aria-hidden />
-      )}
-      <span className="margo-memory-kind-chip">
-        {kind === 'photo' ? 'Photo' : kind === 'story' ? 'Story' : 'Listening'}
-      </span>
-      {isVideo ? <span className="margo-feed-memory-row-tile__video" aria-hidden /> : null}
-    </div>
   )
 }
