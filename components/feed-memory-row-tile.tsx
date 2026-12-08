@@ -10,6 +10,7 @@ import type { MemoryPublic } from '@/lib/memory/types'
 import { leaveFeedToMemory } from '@/lib/feed-exit-nav'
 import { MemoryResonateButton } from '@/components/memory-resonate-button'
 import { MemoryViewCount } from '@/components/memory-view-count'
+import { MemoryTileSongChip } from '@/components/memory-tile-song-chip'
 import { PlayPauseIcon } from '@/components/play-pause-icon'
 import {
   memoryKindBadge,
@@ -21,15 +22,13 @@ import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 const lyricFont = LYRIC_FONT
 const uiFont = UI_FONT
 
-type MemoryTile = MemoryPublic & { viewCount?: number }
-
-export function FeedMemoryRowTile({ memory: initial, priority = false }: { memory: MemoryTile; priority?: boolean }) {
+export function FeedMemoryRowTile({ memory: initial, priority = false }: { memory: MemoryPublic; priority?: boolean }) {
   const router = useRouter()
   const [memory, setMemory] = useState(initial)
   useEffect(() => setMemory(initial), [initial])
 
   const title = memoryCaptionTitle(memory)
-  const { src, wordsOnly } = memoryGridCoverSource(memory)
+  const { src, wordsOnly, isVideo } = memoryGridCoverSource(memory)
   const thumb = wordsOnly ? '' : memoryFeedRowThumbnailUrl(src || memory.coverUrl)
   const badge = memoryKindBadge(memory)
   const duration = memoryVideoDurationLabel(memory)
@@ -43,7 +42,10 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
       aria-label={title}
       onClick={() => leaveFeedToMemory(router, memory, 'lyrics')}
     >
-      <span className="margo-feed-memory-row-tile__media" style={wordsOnly ? { background: memoryWordsOnlyBackground(memory.id) } : undefined}>
+      <span
+        className="margo-feed-memory-row-tile__media"
+        style={wordsOnly ? { background: memoryWordsOnlyBackground(memory.id) } : undefined}
+      >
         <span className="margo-memory-kind-chip">{badge}</span>
         {carousel ? <span className="margo-memory-tile-count-chip">{carousel}</span> : null}
         {duration ? (
@@ -55,6 +57,9 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
         <span className="margo-feed-memory-row-tile__resonate-hit" onClick={(e) => e.stopPropagation()}>
           <MemoryResonateButton memory={memory} onMemoryChange={setMemory} overlay compact />
         </span>
+        <span className="margo-feed-memory-row-tile__song-hit" onClick={(e) => e.stopPropagation()}>
+          <MemoryTileSongChip memory={memory} />
+        </span>
         {wordsOnly ? (
           <p className="margo-feed-memory-row-tile__story" style={{ fontFamily: lyricFont }}>
             {storyPreview}
@@ -63,8 +68,8 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
           <Image
             src={thumb}
             alt=""
-            fill
-            sizes="180px"
+            width={240}
+            height={300}
             className="margo-feed-memory-row-tile__img"
             priority={priority}
             loading={priority ? 'eager' : 'lazy'}
@@ -73,6 +78,11 @@ export function FeedMemoryRowTile({ memory: initial, priority = false }: { memor
         ) : (
           <span className="margo-feed-memory-row-tile__placeholder" aria-hidden />
         )}
+        {isVideo && !thumb ? (
+          <span className="margo-feed-memory-row-tile__play-badge" aria-hidden>
+            <PlayPauseIcon playing={false} size={14} color="#fff" />
+          </span>
+        ) : null}
       </span>
       <p className="margo-feed-memory-row-tile__title" style={{ fontFamily: uiFont }}>
         {title}
