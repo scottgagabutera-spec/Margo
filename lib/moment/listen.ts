@@ -41,6 +41,11 @@ export function appleMusicSearchUrl(song: string, artist: string): string {
   return 'https://music.apple.com/search?term=' + encodeURIComponent(term)
 }
 
+export function geniusSearchUrl(song: string, artist: string): string {
+  const term = [song, artist].filter(Boolean).join(' ')
+  return term ? 'https://genius.com/search?q=' + encodeURIComponent(term) : ''
+}
+
 /** Outbound listen URL for a song that is not playable on Margo. */
 export function resolveExternalListenUrl(input: {
   songTitle?: string | null
@@ -57,7 +62,7 @@ export function resolveExternalListenUrl(input: {
     trimUrl(input.spotifyUrl) ||
     trimUrl(input.youtubeUrl) ||
     trimUrl(input.itunesTrackUrl) ||
-    (title || artist ? appleMusicSearchUrl(title, artist) : null)
+    (title || artist ? geniusSearchUrl(title, artist) || appleMusicSearchUrl(title, artist) : null)
   )
 }
 

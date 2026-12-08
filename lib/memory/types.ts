@@ -25,6 +25,7 @@ export type MemoryPublic = {
   ownerUsername: string
   ownerDisplayName: string
   ownerAvatarUrl: string | null
+  ownerIsFoundingCreator?: boolean
   title: string
   story: string | null
   mood: string | null
@@ -50,6 +51,9 @@ export type MemoryPublic = {
     isLyricOnly: boolean
     artworkUrl: string | null
     audioUrl: string | null
+    appleMusicUrl?: string | null
+    spotifyUrl?: string | null
+    youtubeUrl?: string | null
   }>
   photos: Array<{
     id: string

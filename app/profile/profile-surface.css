@@ -637,8 +637,9 @@
 .margo-profile-flow-root .margo-profile-memory-tile__words-only-title .margo-memory-tile-title {
   font-size: var(--profile-type-btn);
   line-height: 1.25;
+  min-height: calc(1.25em * 3);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -650,8 +651,9 @@
 .margo-profile-flow-root .margo-profile-memory-tile .margo-memory-tile-title {
   font-size: var(--profile-type-btn);
   line-height: 1.25;
+  min-height: calc(1.25em * 3);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

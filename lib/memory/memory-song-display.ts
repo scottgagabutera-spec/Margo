@@ -11,12 +11,15 @@ function externalUrlFromLyricExcerpt(row: MemorySongRow): string | null {
 }
 
 export function memorySongExternalListenUrl(song: MemorySongRow): string | null {
+  if (memorySongPlayableCatalog(song)) return null
   const stored = externalUrlFromLyricExcerpt(song)
   if (stored) return stored
-  if (!song.isLyricOnly) return null
   return resolveExternalListenUrl({
     songTitle: song.songTitle,
     artistName: song.artistName,
+    appleMusicUrl: song.appleMusicUrl,
+    spotifyUrl: song.spotifyUrl,
+    youtubeUrl: song.youtubeUrl,
   })
 }
 
