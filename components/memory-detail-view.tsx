@@ -21,6 +21,7 @@ import type { MemoryReplyRow } from '@/app/api/memories/[id]/replies/route'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 import { openFeedCreate } from '@/lib/feed-mix-nav'
 import { MemoryDetailSongPlayer } from '@/components/memory-tile-song-chip'
+import { FoundingCreatorBadge } from '@/components/founding-creator-badge'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 
 const font = UI_FONT
@@ -256,7 +257,10 @@ function DetailPanel({
   return (
     <div className="margo-memory-detail__panel">
       <div className="margo-memory-detail__panel-head">
-        <AuthorMeta username={memory.ownerUsername} linkProfile />
+        <span className="margo-memory-detail__author">
+          <AuthorMeta username={memory.ownerUsername} linkProfile />
+          {memory.ownerIsFoundingCreator ? <FoundingCreatorBadge compact /> : null}
+        </span>
         {dateChip ? (
           <p className="margo-memory-detail__date" style={{ fontFamily: font }}>
             {dateChip}

@@ -844,6 +844,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   isPrivate={profile.isPrivate}
                   isArtist={profile.isArtist}
                   artistStatus={profile.artistStatus}
+                  isFoundingCreator={profile.isFoundingCreator}
                   onAvatarClick={() => setAvatarLightboxOpen(true)}
                 />
               )}

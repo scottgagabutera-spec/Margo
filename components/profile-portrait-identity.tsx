@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { MargoPortraitAvatar } from '@/components/margo-portrait-avatar'
 import { isMargoBrandUsername } from '@/lib/margo-brand-account'
 import { ArtistBadge, type ArtistStatus } from '@/components/artist-badge'
+import { FoundingCreatorBadge } from '@/components/founding-creator-badge'
 
 type PortraitBaseProps = {
   displayName: string
@@ -78,12 +79,14 @@ export function ProfileIdentityBlock({
   isPrivate,
   isArtist,
   artistStatus,
+  isFoundingCreator,
 }: {
   displayName: string
   username: string
   isPrivate?: boolean
   isArtist?: boolean
   artistStatus?: ArtistStatus
+  isFoundingCreator?: boolean
 }) {
   const brandMark = isMargoBrandUsername(username)
   return (
@@ -97,6 +100,7 @@ export function ProfileIdentityBlock({
       </div>
       <div className="margo-profile-identity__handle-row">
         <p className="margo-profile-identity__handle">@{username}</p>
+        {isFoundingCreator ? <FoundingCreatorBadge compact /> : null}
       </div>
       {brandMark || isArtist ? (
         <div className="margo-profile-identity__role-row" data-testid="profile-role-third-slot">

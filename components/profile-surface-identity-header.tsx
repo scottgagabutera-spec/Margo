@@ -11,6 +11,7 @@ export function ProfileSurfaceIdentityHeader({
   isPrivate,
   isArtist,
   artistStatus,
+  isFoundingCreator,
   onAvatarClick,
   avatarBroken,
   onAvatarError,
@@ -21,6 +22,7 @@ export function ProfileSurfaceIdentityHeader({
   isPrivate?: boolean
   isArtist?: boolean
   artistStatus?: ArtistStatus
+  isFoundingCreator?: boolean
   onAvatarClick?: () => void
   avatarBroken?: boolean
   onAvatarError?: () => void
@@ -62,6 +64,7 @@ export function ProfileSurfaceIdentityHeader({
           isPrivate={isPrivate}
           isArtist={isArtist}
           artistStatus={artistStatus}
+          isFoundingCreator={isFoundingCreator}
         />
       </div>
     </div>

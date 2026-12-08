@@ -166,7 +166,15 @@ export async function assembleMemoriesPublicBatch(
       : Promise.resolve({ data: [] as { memory_id: string }[] }),
   ])
 
-  const ownerMap = new Map<string, { username: string; display_name: string | null; avatar_url: string | null }>()
+  const ownerMap = new Map<
+    string,
+    {
+      username: string
+      display_name: string | null
+      avatar_url: string | null
+      is_founding_creator: boolean
+    }
+  >()
   for (const o of owners || []) {
     if (o.is_admin) continue
     ownerMap.set(o.id as string, {
