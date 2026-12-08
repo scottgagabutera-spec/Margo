@@ -13,6 +13,7 @@ const UPDATES: NotificationType[] = [
   'artist_approved',
   'artist_rejected',
   'system_welcome',
+  'founding_creator',
 ]
 
 export function filterNotifications(list: Notification[], filter: NotificationFilter): Notification[] {

@@ -47,6 +47,7 @@ import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
 import { ProfileSurfaceActionBar } from '@/components/profile-surface-action-bar'
 import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-identity-header'
+import { FoundingCreatorProgressCard } from '@/components/founding-creator-progress-card'
 import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
 import { ProfileBioClamp } from '@/components/profile-bio-clamp'
@@ -868,6 +869,12 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
             <div className="margo-profile-block--stats">
               {renderStats(profile)}
             </div>
+
+            {isOwnProfile && profile.id ? (
+              <div className="margo-profile-block--founding-progress">
+                <FoundingCreatorProgressCard profileId={profile.id} />
+              </div>
+            ) : null}
 
             <div className="margo-profile-block--actions">
               <ProfileSurfaceActionBar

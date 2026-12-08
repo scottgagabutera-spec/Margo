@@ -15,6 +15,7 @@ export type NotificationType =
   | 'warned' | 'frozen' | 'removed' | 'restored'
   | 'artist_submitted' | 'artist_approved' | 'artist_rejected'
   | 'system_welcome'
+  | 'founding_creator'
 
 export type SystemWelcomeNotificationData = {
   kind?: string

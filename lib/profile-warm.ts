@@ -263,6 +263,8 @@ function bundleFromPeekPayload(payload: Record<string, unknown>): WarmProfileBun
       follow_lists_private: p.followListsPrivate ?? p.follow_lists_private,
       artist_links: p.artistLinks ?? p.artist_links,
       who_can_message: p.whoCanMessage ?? p.who_can_message,
+      is_founding_creator: p.isFoundingCreator ?? p.is_founding_creator,
+      founding_creator_since: p.foundingCreatorSince ?? p.founding_creator_since,
     }),
     followerCount: Math.max(0, Number(payload.followerCount) || 0),
     followingCount: Math.max(0, Number(payload.followingCount) || 0),

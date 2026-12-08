@@ -130,6 +130,7 @@ function NotificationRow({
     'removed',
     'restored',
     'system_welcome',
+    'founding_creator',
   ]
   const systemBody = !actor || artistSelfTypes.includes(n.type) || grouped
   const actionText = systemBody ? text : notificationActionFor(n)

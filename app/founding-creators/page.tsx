@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { FoundingCreatorBadge } from '@/components/founding-creator-badge'
-import { MargoPortraitAvatar } from '@/components/margo-portrait-avatar'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,8 +8,6 @@ const PAGE_SIZE = 24
 
 type FounderRow = {
   username: string
-  display_name: string | null
-  avatar_url: string | null
   founding_creator_since: string | null
 }
 
@@ -36,7 +33,7 @@ export default async function FoundingCreatorsPage({
   const supabase = await createClient()
   const { data, count, error } = await supabase
     .from('profiles')
-    .select('username, display_name, avatar_url, founding_creator_since', { count: 'exact' })
+    .select('username, founding_creator_since', { count: 'exact' })
     .eq('is_founding_creator', true)
     .or('is_admin.is.null,is_admin.eq.false')
     .order('founding_creator_since', { ascending: true, nullsFirst: false })
@@ -60,29 +57,17 @@ export default async function FoundingCreatorsPage({
         <p className="margo-founding-creators-page__empty">Founding Creators will appear here soon.</p>
       ) : (
         <ul className="margo-founding-creators-grid">
-          {rows.map((row) => {
-            const display = (row.display_name || row.username || '').trim()
-            const initial = (display || '?').charAt(0).toUpperCase()
-            return (
+          {rows.map((row) => (
               <li key={row.username}>
                 <Link href={`/profile/${row.username}`} className="margo-founding-creators-card margo-mix-press">
-                  <MargoPortraitAvatar
-                    size="profile"
-                    imageUrl={row.avatar_url}
-                    fallbackInitial={initial}
-                    fallbackSeed={row.username}
-                    separationRingColor="var(--bg)"
-                  />
                   <span className="margo-founding-creators-card__meta">
-                    <span className="margo-founding-creators-card__name">{display}</span>
                     <span className="margo-founding-creators-card__handle">@{row.username}</span>
                     <FoundingCreatorBadge compact />
                     <span className="margo-founding-creators-card__since">Since {formatSince(row.founding_creator_since)}</span>
                   </span>
                 </Link>
               </li>
-            )
-          })}
+            ))}
         </ul>
       )}
 

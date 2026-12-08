@@ -15131,5 +15131,67 @@ button.margo-feed-shorts-strip__more {
 .margo-founding-creators-skeleton--line.short {
   width: 48%;
 }
+.margo-profile-block--founding-progress {
+  margin-bottom: 12px;
+}
+.margo-founding-progress-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+}
+.margo-founding-progress-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.margo-founding-progress-card__label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.margo-founding-progress-card__stat {
+  margin: 0 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.margo-founding-progress-card__percent {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.margo-founding-progress-card__detail {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.margo-founding-progress-card__week {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.margo-founding-progress-card__posted {
+  color: var(--gold);
+}
+.margo-founding-progress-card__missed {
+  color: var(--text-muted);
+}
+.margo-founding-progress-card--skeleton .margo-founding-progress-card__sk-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  animation: margo-shimmer 1.1s ease-in-out infinite alternate;
+}
+.margo-founding-progress-card__sk-line--title {
+  height: 18px;
+  width: 55%;
+}
+.margo-founding-progress-card__sk-line--short {
+  width: 40%;
+}
 
 
