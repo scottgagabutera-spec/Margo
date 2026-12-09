@@ -15765,24 +15765,6 @@ button.margo-feed-shorts-strip__more {
 .margo-memory-detail__create-top--mobile-only {
   display: inline-flex;
 }
-.margo-memory-detail__rail-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 13px;
-  border-radius: 19px;
-  background: rgba(11, 11, 16, 0.72);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
-  font-size: 13px;
-  font-weight: 500;
-  color: #fff;
-}
-.margo-memory-detail__rail-pill--icon {
-  width: 38px;
-  padding: 0;
-  justify-content: center;
-}
 .margo-feed-memories-author-more {
   display: block;
   margin: 12px auto 0;

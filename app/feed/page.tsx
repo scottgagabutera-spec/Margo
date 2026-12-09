@@ -123,7 +123,12 @@ import { FeedShortsComingSoon } from '@/components/feed-shorts-coming-soon'
 import { FeedShortsPager } from '@/components/feed-shorts-pager'
 import { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
-import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from '@/lib/feed-content-tab'
+import {
+  applyFeedContentTab,
+  feedUrlPinsContentTab,
+  parseFeedContentTab,
+  type FeedContentTab,
+} from '@/lib/feed-content-tab'
 import { feedListReady } from '@/lib/feed-list-ready'
 import {
   shouldDeferMemoryPromoInsert,
@@ -143,7 +148,6 @@ import {
   parseFeedMixSurface,
   paintFeedMix,
   resolveFeedMixSurface,
-  readPaintedFeedContentTab,
   subscribeFeedContentTabPaint,
   paintFeedContentTab,
   stripFeedMixParams,
@@ -552,9 +556,8 @@ function FeedPageInner() {
     return () => scroller.removeEventListener('scroll', onScroll)
   }, [feedLive, livePill.active, livePill.dismissActive])
   useEffect(() => {
-    if (paintedFeedContentTab === feedContentTab || readPaintedFeedContentTab() === feedContentTab) {
+    if (paintedFeedContentTab === feedContentTab) {
       setPaintedFeedContentTab(null)
-      paintFeedContentTab(null)
     }
   }, [feedContentTab, paintedFeedContentTab])
 
@@ -1336,6 +1339,13 @@ function FeedPageInner() {
     if (feedTabRestoredRef.current && !pending && !viaPop) return
     const snap = readFeedReturnSnapshot()
     if (!snap) return
+    const urlParams = new URLSearchParams(searchParams.toString())
+    const urlTabPinned = feedUrlPinsContentTab(urlParams)
+    if (urlTabPinned && !viaPop && pending && snap.tab !== feedContentTab) {
+      clearFeedReturnPending()
+      feedTabRestoredRef.current = true
+      return
+    }
     const sector = readFeedSubTabScroller(snap.tab)
     const liveY = sector?.scrollTop ?? 0
     if (pending && sector && Math.abs(liveY - snap.y) <= 8) {
@@ -1351,7 +1361,11 @@ function FeedPageInner() {
     }
     clearFeedReturnPending()
     if (snap.tab !== feedContentTab) {
-      const params = applyFeedContentTab(new URLSearchParams(searchParams.toString()), snap.tab)
+      if (urlTabPinned && !viaPop) {
+        feedTabRestoredRef.current = true
+        return
+      }
+      const params = applyFeedContentTab(urlParams, snap.tab)
       if (snap.shortsAt != null && snap.tab === 'shorts') {
         params.set('shortsAt', String(snap.shortsAt))
       }

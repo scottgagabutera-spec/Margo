@@ -15,6 +15,14 @@ export function feedTabQueryValue(tab: FeedContentTab): string | null {
   return null
 }
 
+/** True when the URL intentionally selects a non-default feed sub-tab (deep link, More from @user). */
+export function feedUrlPinsContentTab(params: URLSearchParams): boolean {
+  const tab = params.get('tab')?.trim().toLowerCase()
+  if (tab === 'memories' || tab === 'shorts' || tab === 'echoes') return true
+  if (params.get('by')?.trim()) return true
+  return false
+}
+
 /** Merge tab into existing search params (preserves vibe, etc.). */
 export function applyFeedContentTab(
   params: URLSearchParams,

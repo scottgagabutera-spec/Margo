@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyFeedContentTab, parseFeedContentTab } from './feed-content-tab.ts'
+import { applyFeedContentTab, feedUrlPinsContentTab, parseFeedContentTab } from './feed-content-tab.ts'
 describe('feed navigation rules', () => {
   test('default sub-tab is lyrics when tab param missing', () => {
     assert.equal(parseFeedContentTab(null), 'lyrics')
@@ -25,5 +25,19 @@ describe('feed navigation rules', () => {
     assert.equal(rule(false, false), false)
     assert.equal(rule(true, false), true)
     assert.equal(rule(false, true), true)
+  })
+
+  test('pinned URL tab beats stale return snapshot (not on Back)', () => {
+    assert.equal(feedUrlPinsContentTab(new URLSearchParams('tab=memories&by=scott')), true)
+    assert.equal(feedUrlPinsContentTab(new URLSearchParams('tab=shorts')), true)
+    assert.equal(feedUrlPinsContentTab(new URLSearchParams('vibe=calm')), false)
+    const shouldReplaceWithSnapshot = (
+      viaPop: boolean,
+      pinned: boolean,
+      snapTab: string,
+      urlTab: string,
+    ) => !viaPop && pinned && snapTab !== urlTab ? false : snapTab !== urlTab
+    assert.equal(shouldReplaceWithSnapshot(false, true, 'lyrics', 'memories'), false)
+    assert.equal(shouldReplaceWithSnapshot(true, true, 'lyrics', 'memories'), true)
   })
 })

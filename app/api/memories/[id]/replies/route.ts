@@ -38,10 +38,17 @@ export async function GET(request: NextRequest, ctx: Ctx) {
     .eq('memory_id', id)
     .is('content_removed_at', null)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(limit + 1)
 
   if (cursor) {
-    query = query.lt('created_at', cursor)
+    if (cursor.id) {
+      query = query.or(
+        `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+      )
+    } else {
+      query = query.lt('created_at', cursor.createdAt)
+    }
   }
 
   const { data: rows, error } = await query

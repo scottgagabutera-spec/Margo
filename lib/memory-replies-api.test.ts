@@ -17,10 +17,13 @@ describe('memory replies pagination', () => {
     assert.equal(parseMemoryRepliesLimit('0'), 1)
   })
 
-  it('parses cursor', () => {
+  it('parses composite cursor', () => {
     assert.equal(parseMemoryRepliesCursor(null), null)
     assert.equal(parseMemoryRepliesCursor('  '), null)
-    assert.equal(parseMemoryRepliesCursor('2026-12-08T00:00:00.000Z'), '2026-12-08T00:00:00.000Z')
+    assert.deepEqual(parseMemoryRepliesCursor('2026-12-08T00:00:00.000Z|abc'), {
+      createdAt: '2026-12-08T00:00:00.000Z',
+      id: 'abc',
+    })
   })
 
   it('slices page with hasMore and nextCursor', () => {
@@ -31,7 +34,7 @@ describe('memory replies pagination', () => {
     const { page, hasMore, nextCursor } = sliceMemoryRepliesPage(rows, 20)
     assert.equal(page.length, 20)
     assert.equal(hasMore, true)
-    assert.equal(nextCursor, page[19].created_at)
+    assert.equal(nextCursor, `${page[19].created_at}|${page[19].id}`)
   })
 
   it('singular comment label', () => {
@@ -51,5 +54,7 @@ describe('memories replies GET route', () => {
     assert.match(route, /hasMore/)
     assert.match(route, /nextCursor/)
     assert.match(route, /\.limit\(limit \+ 1\)/)
+    assert.match(route, /order\('id'/)
+    assert.match(route, /id\.lt\./)
   })
 })
