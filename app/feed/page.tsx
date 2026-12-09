@@ -468,6 +468,10 @@ function FeedPageInner() {
     [searchParams],
   )
 
+  useLayoutEffect(() => {
+    paintFeedContentTab(feedContentTab)
+  }, [feedContentTab])
+
   useEffect(() => {
     if (!feedLive) return
     const sector = readFeedSubTabScroller(feedContentTab)
@@ -487,7 +491,7 @@ function FeedPageInner() {
     return () => sector.removeEventListener('scroll', onScroll)
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
-  const uiFeedContentTab = paintedFeedContentTab ?? readPaintedFeedContentTab() ?? feedContentTab
+  const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
   useFeedTopChromeHide(
     feedLive ? uiFeedContentTab : null,
     feedLive && isMobileViewport === true,
@@ -554,7 +558,7 @@ function FeedPageInner() {
     }
   }, [feedContentTab, paintedFeedContentTab])
 
-  const mountedSectorsRef = useRef<Set<FeedContentTab>>(new Set(['lyrics']))
+  const mountedSectorsRef = useRef<Set<FeedContentTab>>(new Set([feedContentTab]))
   const [, setMountedSectorsEpoch] = useState(0)
   const ensureSectorMounted = useCallback((tab: FeedContentTab) => {
     if (mountedSectorsRef.current.has(tab)) return

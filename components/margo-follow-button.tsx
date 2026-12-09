@@ -20,6 +20,7 @@ export type MargoFollowButtonProps = {
   className?: string
   onFollowed?: (profileId: string) => void
   leadingIcon?: ReactNode
+  trailingIcon?: ReactNode
 }
 
 /**
@@ -37,6 +38,7 @@ export function MargoFollowButton({
   className,
   onFollowed,
   leadingIcon,
+  trailingIcon,
 }: MargoFollowButtonProps) {
   const { user } = useAuthGate()
   const [localFollowing, setLocalFollowing] = useState(initialFollowing)
@@ -100,6 +102,7 @@ export function MargoFollowButton({
     >
       {leadingIcon}
       {displayLabel}
+      {trailingIcon}
     </button>
   )
 }

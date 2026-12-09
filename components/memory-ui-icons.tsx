@@ -46,11 +46,23 @@ export function MemoryIconChat({ size = 20, className }: IconProps) {
   )
 }
 
+/** Compose send (up arrow in composer) — not used for share. */
 export function MemoryIconSend({ size = 20, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden {...stroke}>
       <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
       <path d="m21.854 2.147-10.94 10.939" />
+    </svg>
+  )
+}
+
+/** Share tray — box with arrow up (replaces paper-plane for share). */
+export function MemoryIconShareTray({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden {...stroke}>
+      <path d="M12 3v10" />
+      <path d="M8.5 6.5 12 3l3.5 3.5" />
+      <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
     </svg>
   )
 }

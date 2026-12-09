@@ -49,7 +49,8 @@ import { ProfileSurfaceActionBar } from '@/components/profile-surface-action-bar
 import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-identity-header'
 import { MargoFollowButton } from '@/components/margo-follow-button'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
-import { MemoryIconMessage, MemoryIconSend } from '@/components/memory-ui-icons'
+import { MemoryIconMessage, MemoryIconShareTray } from '@/components/memory-ui-icons'
+import { CheckIcon, ChevronDownIcon } from '@/components/icons'
 import { FoundingCreatorProgressCard } from '@/components/founding-creator-progress-card'
 import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
@@ -862,6 +863,16 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                           busy={followBusy}
                           disabled={!socialActionsReady || followBusy || followLabel === 'Requested'}
                           className={`margo-profile-identity-follow${followStatus === 'accepted' ? ' margo-profile-identity-follow--on' : ''}`}
+                          leadingIcon={
+                            user && followStatus === 'accepted' ? (
+                              <CheckIcon size={14} color="currentColor" />
+                            ) : undefined
+                          }
+                          trailingIcon={
+                            user && followStatus === 'accepted' ? (
+                              <ChevronDownIcon size={12} color="currentColor" />
+                            ) : undefined
+                          }
                         />
                         {user ? (
                           <>
@@ -884,7 +895,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                               disabled={shareBusy}
                               onClick={() => { void handleShareProfile() }}
                             >
-                              <MemoryIconSend size={16} />
+                              <MemoryIconShareTray size={16} />
                             </button>
                           </>
                         ) : null}

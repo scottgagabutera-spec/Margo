@@ -3,6 +3,11 @@ import { createClient } from '@/lib/supabase/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { notifyMemoryOwner } from '@/lib/memory/notify-owner'
 import { MEMORY_ROW_SELECT } from '@/lib/memory/columns'
+import {
+  parseMemoryRepliesCursor,
+  parseMemoryRepliesLimit,
+  sliceMemoryRepliesPage,
+} from '@/lib/memory/replies-page'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -21,31 +26,41 @@ export type MemoryReplyRow = {
   actorAvatarUrl: string | null
 }
 
-export async function GET(_request: NextRequest, ctx: Ctx) {
+export async function GET(request: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params
+  const limit = parseMemoryRepliesLimit(request.nextUrl.searchParams.get('limit'))
+  const cursor = parseMemoryRepliesCursor(request.nextUrl.searchParams.get('cursor'))
   const admin = getSupabaseAdmin()
 
-  const { data: rows, error } = await admin
+  let query = admin
     .from('memory_lyric_backs')
     .select('id, kind, body, song_id, song_title, artist_name, lyric_excerpt, created_at, actor_id')
     .eq('memory_id', id)
     .is('content_removed_at', null)
     .order('created_at', { ascending: false })
-    .limit(80)
+    .limit(limit + 1)
+
+  if (cursor) {
+    query = query.lt('created_at', cursor)
+  }
+
+  const { data: rows, error } = await query
 
   if (error) {
     console.error('[memories/replies GET]', error)
-    return NextResponse.json({ replies: [] })
+    return NextResponse.json({ replies: [], hasMore: false, nextCursor: null })
   }
 
-  const songIds = [...new Set((rows || []).map((r) => r.song_id).filter(Boolean))] as string[]
+  const { page: rowPage, hasMore, nextCursor } = sliceMemoryRepliesPage(rows || [], limit)
+
+  const songIds = [...new Set(rowPage.map((r) => r.song_id).filter(Boolean))] as string[]
   const art = new Map<string, string | null>()
   if (songIds.length) {
     const { data: songs } = await admin.from('songs').select('id, artwork_url').in('id', songIds)
     for (const s of songs || []) art.set(s.id as string, (s.artwork_url as string | null) ?? null)
   }
 
-  const actorIds = [...new Set((rows || []).map((r) => r.actor_id as string))]
+  const actorIds = [...new Set(rowPage.map((r) => r.actor_id as string))]
   const profMap = new Map<string, { username: string; avatar_url: string | null }>()
   if (actorIds.length) {
     const { data: profs } = await admin
@@ -61,7 +76,7 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
     }
   }
 
-  const replies: MemoryReplyRow[] = (rows || [])
+  const replies: MemoryReplyRow[] = rowPage
     .map((r) => {
       const prof = profMap.get(r.actor_id as string)
       if (!prof) return null
@@ -82,7 +97,7 @@ export async function GET(_request: NextRequest, ctx: Ctx) {
     })
     .filter(Boolean) as MemoryReplyRow[]
 
-  return NextResponse.json({ replies })
+  return NextResponse.json({ replies, hasMore, nextCursor })
 }
 
 export async function POST(request: NextRequest, ctx: Ctx) {
