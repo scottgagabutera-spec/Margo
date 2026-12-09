@@ -1608,27 +1608,29 @@ function FeedPageInner() {
             displayName={identity?.displayName ?? null}
             username={identity?.username ?? null}
           />
-          <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
-            {(
-              [
-                ['all', 'All'],
-                ['photo', 'Pictures'],
-                ['video', 'Videos'],
-                ['story', 'Stories'],
-              ] as const
-            ).map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                className={`margo-feed-memories-kinds__chip${memoryKindFilter === kind ? ' margo-feed-memories-kinds__chip--active' : ''}`}
-                aria-pressed={memoryKindFilter === kind}
-                onClick={() => setMemoryKindFilter(kind)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="margo-feed-memories-filter-chrome">
+            <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
+              {(
+                [
+                  ['all', 'All'],
+                  ['photo', 'Pictures'],
+                  ['video', 'Videos'],
+                  ['story', 'Stories'],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`margo-feed-memories-kinds__chip${memoryKindFilter === kind ? ' margo-feed-memories-kinds__chip--active' : ''}`}
+                  aria-pressed={memoryKindFilter === kind}
+                  onClick={() => setMemoryKindFilter(kind)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
           </div>
-          {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
           {memoriesByAuthor && authorMemoriesLoading ? (
             <FeedMemoriesGridSkeleton count={4} />
           ) : feedGridShowSkeleton && !memoriesByAuthor ? (

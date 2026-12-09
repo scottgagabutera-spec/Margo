@@ -50,7 +50,11 @@ export function useProfileMemories(profileId: string | null, username: string | 
       if (applyPeek(username)) {
         void refreshProfileSurfaceIfStale(username)
       } else if (profileHasRenderableCache(username)) {
-        setLoading(false)
+        if (!peekProfileCache(username)?.surfaceLoadedAt) {
+          setLoading(true)
+        } else {
+          setLoading(false)
+        }
       }
       void warmProfile(username)
     }

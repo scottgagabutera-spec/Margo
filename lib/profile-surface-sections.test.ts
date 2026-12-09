@@ -26,3 +26,15 @@ test('visitor sees memories while loading', () => {
     true,
   )
 })
+
+test('visitor reserves memories when stat count is known above zero', () => {
+  assert.equal(
+    shouldShowProfileSurfaceSection('memories', {
+      isOwnProfile: false,
+      hasContent: false,
+      loading: false,
+      reserveForCount: 2,
+    }),
+    true,
+  )
+})

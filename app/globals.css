@@ -9855,6 +9855,30 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
   line-height: 1.3;
   pointer-events: none;
 }
+.margo-feed-memories-filter-chrome {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  margin-bottom: 4px;
+}
+.margo-feed-memories-filter-chrome .margo-feed-memories-kinds {
+  margin-bottom: 12px;
+}
+.margo-feed-memories-filter-chrome .margo-feed-memories-author-filter {
+  margin-bottom: 12px;
+}
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed']
+    .margo-feed-subtab-pane[data-margo-feed-subtab='memories'][data-margo-feed-subtab-pane-active='1']
+    .margo-feed-memories-filter-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-bottom: 2px;
+    margin-bottom: 8px;
+    box-shadow: 0 6px 12px color-mix(in srgb, var(--bg) 92%, transparent);
+  }
+}
 .margo-feed-memories-kinds {
   display: flex;
   gap: 8px;

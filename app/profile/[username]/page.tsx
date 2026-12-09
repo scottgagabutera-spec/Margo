@@ -32,7 +32,12 @@ import {
 import { PROFILE_SURFACE_READY } from '@/lib/profile/surface-ready'
 import { resolveMessageEligibility, type FollowStatus } from '@/lib/message-eligibility'
 import { readViewerFollowCache, writeViewerFollowCache } from '@/lib/viewer-follow-cache'
-import { FeedPostSkeletonList, ProfilePageSkeleton, ProfileSurfaceIdentitySkeleton } from '@/components/margo-skeletons'
+import {
+  FeedMemoriesGridSkeleton,
+  FeedPostSkeletonList,
+  ProfilePageSkeleton,
+  ProfileSurfaceIdentitySkeleton,
+} from '@/components/margo-skeletons'
 import { formatProfileStatCount } from '@/lib/format-count'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { resolvePublicArtistCredit } from '@/lib/artist-identity'
@@ -126,23 +131,26 @@ function ProfileStat({
   showDivider,
 }: {
   href?: string
-  count: number | string | null
+  count: number | null
   label: string
   showDivider?: boolean
 }) {
-  const display =
-    typeof count === 'number'
-      ? formatProfileStatCount(count)
-      : count === null
-        ? formatProfileStatCount(null)
-        : (count ?? '—')
   void showDivider
   const style: React.CSSProperties = {
     ...profileStatStyle,
   }
   const inner = (
     <>
-      <span className="margo-profile-stat__value margo-count-nums">{display}</span>
+      {count === null ? (
+        <span
+          className="margo-profile-stat__value margo-profile-stat__value--skeleton margo-skeleton-shimmer"
+          aria-hidden
+        />
+      ) : (
+        <span className="margo-profile-stat__value margo-count-nums">
+          {formatProfileStatCount(count)}
+        </span>
+      )}
       <span className="margo-profile-stat__label">{label}</span>
     </>
   )
@@ -213,11 +221,14 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     !!identity?.username && username.toLowerCase() === identity.username.toLowerCase()
   const postsLive = !isOwnKeepaliveProfile || isTabActive('you')
   const useAuthorScopedPosts = isOwnKeepaliveProfile
-  const { posts: feedPosts } = usePosts({ enabled: postsLive && !useAuthorScopedPosts })
+  const { posts: feedPosts, loading: feedPostsLoading } = usePosts({
+    enabled: postsLive && !useAuthorScopedPosts,
+  })
   const ownAuthorId = isOwnKeepaliveProfile ? (user?.id ?? null) : null
   const {
     posts: authorScopedPosts,
     hasMoreOlder: authorHasMoreOlder,
+    loading: authorPostsLoading,
     loadingOlder: authorLoadingOlder,
     loadOlder: loadAuthorOlder,
     reload: reloadAuthorPosts,
@@ -764,20 +775,51 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     }
   }
 
-  const memoriesVisibleCount = profileMemories.length
+  const surfaceBundle = username ? peekProfileCache(username) : null
+  const favoritesSurfaceLoading = !!profile && !!username && !surfaceBundle?.surfaceLoadedAt
+
+  const memoriesStatCount: number | null = profileMemoriesLoading
+    ? (surfaceBundle?.memories ? surfaceBundle.memories.length : null)
+    : profileMemories.length
+
+  const lyricsStatPending =
+    loading ||
+    (isOwnProfile
+      ? postsCount === null && lyricsTabPosts.length === 0 && authorPostsLoading
+      : feedPostsLoading && ownPosts.length === 0 && postsCount === null)
 
   const lyricsStatCount = profileLyricsStatCount({
     isOwnProfile,
     serverPostsCount: postsCount,
     publicPostsLoaded: ownPosts.length,
     ownerTabCount: lyricsTabPosts.length,
+    pending: lyricsStatPending,
   })
+
+  const artistSongsStatCount: number | null =
+    profile?.isArtist && (loading || artistSongsLoading) && artistSongs.length === 0
+      ? null
+      : artistSongs.length
+
+  const lyricsTabReservePending = useMemo(() => {
+    const hint = lyricsStatCount ?? postsCount
+    if (hint === null || hint <= 0) return false
+    if (lyricsTabPosts.length > 0) return false
+    return useAuthorScopedPosts ? authorPostsLoading : feedPostsLoading
+  }, [
+    lyricsStatCount,
+    postsCount,
+    lyricsTabPosts.length,
+    useAuthorScopedPosts,
+    authorPostsLoading,
+    feedPostsLoading,
+  ])
 
   const renderStats = (p: WarmProfileRow) => (
     <div className="margo-profile-stats">
       {p.isArtist ? (
         <ProfileStat
-          count={artistSongs.length}
+          count={artistSongsStatCount}
           label="songs"
           showDivider
         />
@@ -796,7 +838,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         />
       ) : (
         <ProfileStat
-          count={memoriesVisibleCount}
+          count={memoriesStatCount}
           label="memories"
           showDivider
         />
@@ -1033,6 +1075,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               isOwnProfile,
               hasContent: profileMemories.length > 0,
               loading: profileMemoriesLoading,
+              reserveForCount: memoriesStatCount,
             }) ? (
               <div className="margo-profile-block--memories margo-profile-memories--mobile">
                 <ProfileMemoriesStrip
@@ -1046,6 +1089,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
             {shouldShowProfileSurfaceSection('favorites', {
               isOwnProfile,
               hasContent: favoriteArtists.length > 0 || favoriteSongs.length > 0,
+              loading: favoritesSurfaceLoading,
             }) ? (
               <div className="margo-profile-block--favorites margo-profile-block--favorites--reserve">
                 <ProfileFavoriteArtistsRow
@@ -1100,6 +1144,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               isOwnProfile,
               hasContent: profileMemories.length > 0,
               loading: profileMemoriesLoading,
+              reserveForCount: memoriesStatCount,
             }) ? (
               <div className="margo-profile-block--memories margo-profile-memories--desktop">
                 <ProfileMemoriesStrip
@@ -1228,7 +1273,9 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               ) : (
               <>
               {contentTab === 'memories' ? (
-                profileMemories.length === 0 ? (
+                profileMemoriesLoading && (memoriesStatCount === null || memoriesStatCount > 0) ? (
+                  <FeedMemoriesGridSkeleton count={4} />
+                ) : profileMemories.length === 0 ? (
                   isOwnProfile ? (
                     <MargoCtaButton href="/memories/new" icon={<PlusIcon size={16} color="var(--bg)" />}>
                       Create memory
@@ -1289,7 +1336,9 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   </>
                 )
               ) : contentTab === 'lyrics' ? (
-                lyricsTabPosts.length === 0 ? (
+                lyricsTabReservePending ? (
+                  <FeedPostSkeletonList count={2} />
+                ) : lyricsTabPosts.length === 0 ? (
                   isOwnProfile ? (
                     <MargoCtaButton
                       href="/compose"

@@ -38,8 +38,7 @@ export function formatAnswerCountCompact(count: number, suffix = 'answered'): st
   return `${formatCount(n)} ${suffix}`
 }
 
-/** Profile stat numbers; null/undefined renders placeholder without layout jump when paired with stat value CSS. */
-export function formatProfileStatCount(count: number | null | undefined): string {
-  if (count === null || count === undefined) return '—'
+/** Profile stat numbers (known counts only — use stat skeleton while null). */
+export function formatProfileStatCount(count: number): string {
   return formatCount(count)
 }
