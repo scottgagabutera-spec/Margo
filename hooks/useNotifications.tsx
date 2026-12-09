@@ -1,9 +1,17 @@
 'use client'
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { WELCOME_SERIES_REFRESH_EVENT } from '@/lib/welcome-series/client-sync'
+import {
+  applyReadAtToNotifications,
+  clearSucceededMarkIds,
+  mergeFailedMarkIds,
+  revertReadAtForIds,
+  snapshotReadAt,
+  unreadNotificationIdsForUser,
+} from '@/lib/notifications/read-state'
 
 // Cookie-session client (Phase 4 bridge). Reads/writes notifications under
 // RLS require the JWT from the auth cookie — the old localStorage client 401s.
@@ -143,6 +151,8 @@ interface NotificationsContextValue {
   refetch: () => Promise<void>
   markAllRead: () => Promise<void>
   markNotificationRead: (id: string) => Promise<void>
+  markNotificationsRead: (ids: string[]) => Promise<void>
+  retryFailedNotificationMarksOnInboxOpen: () => void
   acceptFollowRequest: (notification: Notification) => Promise<void>
   declineFollowRequest: (notification: Notification) => Promise<void>
 }
@@ -171,6 +181,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [fetchLimit, setFetchLimit] = useState(NOTIFICATIONS_PAGE_SIZE)
   const [hasMoreNotifications, setHasMoreNotifications] = useState(false)
+  const notificationsRef = useRef(notifications)
+  notificationsRef.current = notifications
+  const failedMarkIdsRef = useRef<string[]>([])
+  const retryInboxOpenRef = useRef(false)
 
   const unreadCount = notifications.filter(n => !n.readAt).length
 
@@ -263,33 +277,66 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     void refetch()
   }, [fetchLimit, authLoading, signedOut, userId, refetch])
 
-  const markNotificationRead = useCallback(async (id: string) => {
-    if (!userId) return
-    const now = new Date().toISOString()
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id && !n.readAt ? { ...n, readAt: now } : n)),
-    )
-    const { error } = await supabase.from('notifications').update({ read_at: now }).eq('id', id)
-    if (error) console.error('Failed to mark notification read:', error)
-  }, [userId])
+  const persistMarkRead = useCallback(
+    async (ids: string[]) => {
+      if (!userId || ids.length === 0) return
+
+      const prev = notificationsRef.current
+      const toMark = unreadNotificationIdsForUser(prev, ids, userId)
+      if (toMark.length === 0) return
+
+      const now = new Date().toISOString()
+      const snap = snapshotReadAt(prev, toMark)
+
+      setNotifications((current) => applyReadAtToNotifications(current, toMark, now))
+
+      const { error } = await supabase
+        .from('notifications')
+        .update({ read_at: now })
+        .eq('recipient_id', userId)
+        .in('id', toMark)
+        .is('read_at', null)
+
+      if (error) {
+        console.error('Failed to mark notifications read:', error)
+        setNotifications((current) => revertReadAtForIds(current, toMark, snap))
+        failedMarkIdsRef.current = mergeFailedMarkIds(failedMarkIdsRef.current, toMark)
+        return
+      }
+
+      failedMarkIdsRef.current = clearSucceededMarkIds(failedMarkIdsRef.current, toMark)
+    },
+    [userId],
+  )
+
+  const markNotificationsRead = useCallback(
+    async (ids: string[]) => {
+      await persistMarkRead(ids)
+    },
+    [persistMarkRead],
+  )
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      await markNotificationsRead([id])
+    },
+    [markNotificationsRead],
+  )
+
+  const retryFailedNotificationMarksOnInboxOpen = useCallback(() => {
+    if (!userId || failedMarkIdsRef.current.length === 0 || retryInboxOpenRef.current) return
+    retryInboxOpenRef.current = true
+    const ids = [...failedMarkIdsRef.current]
+    void persistMarkRead(ids).finally(() => {
+      retryInboxOpenRef.current = false
+    })
+  }, [userId, persistMarkRead])
 
   const markAllRead = useCallback(async () => {
     if (!userId) return
-    const unreadIds = notifications.filter(n => !n.readAt).map(n => n.id)
-    if (unreadIds.length === 0) return
-
-    const now = new Date().toISOString()
-    setNotifications(prev =>
-      prev.map(n => (n.readAt ? n : { ...n, readAt: now }))
-    )
-
-    const { error } = await supabase
-      .from('notifications')
-      .update({ read_at: now })
-      .in('id', unreadIds)
-
-    if (error) console.error('Failed to mark notifications read:', error)
-  }, [userId, notifications])
+    const unreadIds = notificationsRef.current.filter((n) => !n.readAt).map((n) => n.id)
+    await markNotificationsRead(unreadIds)
+  }, [userId, markNotificationsRead])
 
   // Accepting flips the pending follows row to accepted — this also
   // fires the existing notify_on_follow trigger, which inserts a
@@ -339,6 +386,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       refetch,
       markAllRead,
       markNotificationRead,
+      markNotificationsRead,
+      retryFailedNotificationMarksOnInboxOpen,
       acceptFollowRequest,
       declineFollowRequest,
     }}>
