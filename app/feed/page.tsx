@@ -44,6 +44,9 @@ import {
 } from '@/hooks/useFeedMemories'
 import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
+import { FeedMemoriesAuthorFilter } from '@/components/feed-memories-author-filter'
+import { fetchMemoriesByUsernamePage } from '@/lib/feed-memories-by-author'
+import type { MemoryPublic } from '@/lib/memory/types'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
 import { buildFeedPeoplePool } from '@/lib/feed-people-pool'
@@ -120,7 +123,12 @@ import { FeedShortsComingSoon } from '@/components/feed-shorts-coming-soon'
 import { FeedShortsPager } from '@/components/feed-shorts-pager'
 import { isFeedShortsComingSoon } from '@/lib/feed-shorts-enabled'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
-import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from '@/lib/feed-content-tab'
+import {
+  applyFeedContentTab,
+  feedUrlPinsContentTab,
+  parseFeedContentTab,
+  type FeedContentTab,
+} from '@/lib/feed-content-tab'
 import { feedListReady } from '@/lib/feed-list-ready'
 import {
   shouldDeferMemoryPromoInsert,
@@ -140,7 +148,6 @@ import {
   parseFeedMixSurface,
   paintFeedMix,
   resolveFeedMixSurface,
-  readPaintedFeedContentTab,
   subscribeFeedContentTabPaint,
   paintFeedContentTab,
   stripFeedMixParams,
@@ -465,6 +472,10 @@ function FeedPageInner() {
     [searchParams],
   )
 
+  useLayoutEffect(() => {
+    paintFeedContentTab(feedContentTab)
+  }, [feedContentTab])
+
   useEffect(() => {
     if (!feedLive) return
     const sector = readFeedSubTabScroller(feedContentTab)
@@ -484,7 +495,7 @@ function FeedPageInner() {
     return () => sector.removeEventListener('scroll', onScroll)
   }, [feedLive, feedContentTab])
   const [paintedFeedContentTab, setPaintedFeedContentTab] = useState<FeedContentTab | null>(null)
-  const uiFeedContentTab = paintedFeedContentTab ?? readPaintedFeedContentTab() ?? feedContentTab
+  const uiFeedContentTab = paintedFeedContentTab ?? feedContentTab
   useFeedTopChromeHide(
     feedLive ? uiFeedContentTab : null,
     feedLive && isMobileViewport === true,
@@ -545,13 +556,12 @@ function FeedPageInner() {
     return () => scroller.removeEventListener('scroll', onScroll)
   }, [feedLive, livePill.active, livePill.dismissActive])
   useEffect(() => {
-    if (paintedFeedContentTab === feedContentTab || readPaintedFeedContentTab() === feedContentTab) {
+    if (paintedFeedContentTab === feedContentTab) {
       setPaintedFeedContentTab(null)
-      paintFeedContentTab(null)
     }
   }, [feedContentTab, paintedFeedContentTab])
 
-  const mountedSectorsRef = useRef<Set<FeedContentTab>>(new Set(['lyrics']))
+  const mountedSectorsRef = useRef<Set<FeedContentTab>>(new Set([feedContentTab]))
   const [, setMountedSectorsEpoch] = useState(0)
   const ensureSectorMounted = useCallback((tab: FeedContentTab) => {
     if (mountedSectorsRef.current.has(tab)) return
@@ -823,9 +833,52 @@ function FeedPageInner() {
   )
 
   const [memoryKindFilter, setMemoryKindFilter] = useState<MemoryFilterKind>('all')
+  const memoriesByAuthor = (searchParams.get('by') || '').trim().toLowerCase()
+  const [authorMemories, setAuthorMemories] = useState<MemoryPublic[]>([])
+  const [authorMemoriesLoading, setAuthorMemoriesLoading] = useState(false)
+  const [authorMemoriesLoadingMore, setAuthorMemoriesLoadingMore] = useState(false)
+  const [authorHasMore, setAuthorHasMore] = useState(false)
+  const authorCursorRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!memoriesByAuthor) {
+      setAuthorMemories([])
+      setAuthorMemoriesLoading(false)
+      setAuthorHasMore(false)
+      authorCursorRef.current = null
+      return
+    }
+    let cancelled = false
+    setAuthorMemoriesLoading(true)
+    authorCursorRef.current = null
+    void fetchMemoriesByUsernamePage(memoriesByAuthor, null).then((page) => {
+      if (cancelled) return
+      setAuthorMemories(page.memories)
+      setAuthorHasMore(page.hasMore)
+      authorCursorRef.current = page.nextCursor
+      setAuthorMemoriesLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [memoriesByAuthor])
+
+  const loadMoreAuthorMemories = useCallback(() => {
+    if (!memoriesByAuthor || authorMemoriesLoadingMore || !authorHasMore || !authorCursorRef.current) return
+    setAuthorMemoriesLoadingMore(true)
+    const cursor = authorCursorRef.current
+    void fetchMemoriesByUsernamePage(memoriesByAuthor, cursor).then((page) => {
+      setAuthorMemories((prev) => [...prev, ...page.memories])
+      setAuthorHasMore(page.hasMore)
+      authorCursorRef.current = page.nextCursor
+      setAuthorMemoriesLoadingMore(false)
+    })
+  }, [memoriesByAuthor, authorHasMore, authorMemoriesLoadingMore])
+
+  const memoriesForGrid = memoriesByAuthor ? authorMemories : feedGridMemories
   const feedGridMemoriesByKind = useMemo(
-    () => feedGridMemories.filter((m) => memoryMatchesFilter(m, memoryKindFilter)),
-    [feedGridMemories, memoryKindFilter],
+    () => memoriesForGrid.filter((m) => memoryMatchesFilter(m, memoryKindFilter)),
+    [memoriesForGrid, memoryKindFilter],
   )
 
   const openMemoryId = searchParams.get('openMemory')?.trim() || ''
@@ -1286,6 +1339,13 @@ function FeedPageInner() {
     if (feedTabRestoredRef.current && !pending && !viaPop) return
     const snap = readFeedReturnSnapshot()
     if (!snap) return
+    const urlParams = new URLSearchParams(searchParams.toString())
+    const urlTabPinned = feedUrlPinsContentTab(urlParams)
+    if (urlTabPinned && !viaPop && pending && snap.tab !== feedContentTab) {
+      clearFeedReturnPending()
+      feedTabRestoredRef.current = true
+      return
+    }
     const sector = readFeedSubTabScroller(snap.tab)
     const liveY = sector?.scrollTop ?? 0
     if (pending && sector && Math.abs(liveY - snap.y) <= 8) {
@@ -1301,7 +1361,11 @@ function FeedPageInner() {
     }
     clearFeedReturnPending()
     if (snap.tab !== feedContentTab) {
-      const params = applyFeedContentTab(new URLSearchParams(searchParams.toString()), snap.tab)
+      if (urlTabPinned && !viaPop) {
+        feedTabRestoredRef.current = true
+        return
+      }
+      const params = applyFeedContentTab(urlParams, snap.tab)
       if (snap.shortsAt != null && snap.tab === 'shorts') {
         params.set('shortsAt', String(snap.shortsAt))
       }
@@ -1525,7 +1589,7 @@ function FeedPageInner() {
             {(
               [
                 ['all', 'All'],
-                ['photo', 'Photos'],
+                ['photo', 'Pictures'],
                 ['video', 'Videos'],
                 ['story', 'Stories'],
               ] as const
@@ -1541,9 +1605,12 @@ function FeedPageInner() {
               </button>
             ))}
           </div>
-          {feedGridShowSkeleton ? (
+          {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
+          {memoriesByAuthor && authorMemoriesLoading ? (
+            <FeedMemoriesGridSkeleton count={4} />
+          ) : feedGridShowSkeleton && !memoriesByAuthor ? (
             <FeedMemoriesGridSkeleton count={6} />
-          ) : feedGridError ? (
+          ) : feedGridError && !memoriesByAuthor ? (
             <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
               Couldn&apos;t load memories.{' '}
               <button
@@ -1562,7 +1629,7 @@ function FeedPageInner() {
                 Try again
               </button>
             </p>
-          ) : feedGridShowEmpty ? (
+          ) : feedGridShowEmpty && !memoriesByAuthor ? (
             <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center', padding: '48px 0' }}>
               No memories in your feed yet.
             </p>
@@ -1582,8 +1649,18 @@ function FeedPageInner() {
                   <FeedMemoriesGridSkeleton count={3} />
                 </div>
               ) : null}
-              {feedGridHasMore ? (
+              {feedGridHasMore && !memoriesByAuthor ? (
                 <div ref={feedMemoriesSentinelRef} className="margo-feed-memories-grid-sentinel" aria-hidden />
+              ) : null}
+              {memoriesByAuthor && authorHasMore ? (
+                <button
+                  type="button"
+                  className="margo-feed-memories-author-more"
+                  disabled={authorMemoriesLoadingMore}
+                  onClick={() => loadMoreAuthorMemories()}
+                >
+                  {authorMemoriesLoadingMore ? 'Loading…' : 'Load more'}
+                </button>
               ) : null}
             </>
           )}

@@ -47,6 +47,10 @@ import { resolveSignatureMomentSnippet } from '@/lib/signature-snippet'
 import { useLongPress } from '@/hooks/useLongPress'
 import { ProfileSurfaceActionBar } from '@/components/profile-surface-action-bar'
 import { ProfileSurfaceIdentityHeader } from '@/components/profile-surface-identity-header'
+import { MargoFollowButton } from '@/components/margo-follow-button'
+import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
+import { MemoryIconMessage, MemoryIconShareTray } from '@/components/memory-ui-icons'
+import { CheckIcon, ChevronDownIcon } from '@/components/icons'
 import { FoundingCreatorProgressCard } from '@/components/founding-creator-progress-card'
 import { shouldShowProfileSurfaceSection } from '@/lib/profile-surface-sections'
 import { ProfileShellHeader } from '@/components/profile-shell-header'
@@ -847,6 +851,57 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                   artistStatus={profile.artistStatus}
                   isFoundingCreator={profile.isFoundingCreator}
                   onAvatarClick={() => setAvatarLightboxOpen(true)}
+                  actionsSlot={
+                    !isOwnProfile ? (
+                      <>
+                        <MargoFollowButton
+                          profileId={profile.id}
+                          signInReturnTo={`/profile/${profile.username}`}
+                          onToggle={handleVisitorFollowClick}
+                          following={!!user && followStatus === 'accepted'}
+                          label={!user ? 'Follow' : followLabel}
+                          busy={followBusy}
+                          disabled={!socialActionsReady || followBusy || followLabel === 'Requested'}
+                          className={`margo-profile-identity-follow${followStatus === 'accepted' ? ' margo-profile-identity-follow--on' : ''}`}
+                          leadingIcon={
+                            user && followStatus === 'accepted' ? (
+                              <CheckIcon size={14} color="currentColor" />
+                            ) : undefined
+                          }
+                          trailingIcon={
+                            user && followStatus === 'accepted' ? (
+                              <ChevronDownIcon size={12} color="currentColor" />
+                            ) : undefined
+                          }
+                        />
+                        {user ? (
+                          <>
+                            <Link
+                              href={messageEligibility.canOpenThread ? `/messages/${profile.username}` : '#'}
+                              className="margo-profile-glass-ib"
+                              aria-label="Message"
+                              title={messageEligibility.blockedReason || undefined}
+                              aria-disabled={!messageEligibility.canOpenThread}
+                              onClick={(e) => {
+                                if (!messageEligibility.canOpenThread) e.preventDefault()
+                              }}
+                            >
+                              <MemoryIconMessage size={16} />
+                            </Link>
+                            <button
+                              type="button"
+                              className="margo-profile-glass-ib"
+                              aria-label="Share profile"
+                              disabled={shareBusy}
+                              onClick={() => { void handleShareProfile() }}
+                            >
+                              <MemoryIconShareTray size={16} />
+                            </button>
+                          </>
+                        ) : null}
+                      </>
+                    ) : null
+                  }
                 />
               )}
             </div>
@@ -876,26 +931,26 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
               </div>
             ) : null}
 
-            <div className="margo-profile-block--actions">
-              <ProfileSurfaceActionBar
-                isOwnProfile={isOwnProfile}
-                signedOut={!user}
-                showStudio={!!identity?.isArtist}
-                followLabel={followLabel}
-                followAccepted={followStatus === 'accepted'}
-                followBusy={followBusy}
-                profileId={profile.id}
-                signInReturnTo={`/profile/${profile.username}`}
-                onFollow={handleVisitorFollowClick}
-                socialReady={socialActionsReady}
-                messageHref={messageEligibility.canOpenThread ? `/messages/${profile.username}` : undefined}
-                messageDisabled={!messageEligibility.canOpenThread}
-                messageTitle={messageEligibility.blockedReason || undefined}
-                messageUnreadCount={isOwnProfile ? inboxUnread : partnerUnread}
-                onShare={() => { void handleShareProfile() }}
-                shareBusy={shareBusy}
-              />
-            </div>
+            {isOwnProfile ? (
+              <div className="margo-profile-block--actions">
+                <ProfileSurfaceActionBar
+                  isOwnProfile
+                  signedOut={!user}
+                  showStudio={!!identity?.isArtist}
+                  followLabel={followLabel}
+                  followAccepted={followStatus === 'accepted'}
+                  followBusy={followBusy}
+                  profileId={profile.id}
+                  signInReturnTo={`/profile/${profile.username}`}
+                  onFollow={handleVisitorFollowClick}
+                  socialReady={socialActionsReady}
+                  messageHref="/messages"
+                  messageUnreadCount={inboxUnread}
+                  onShare={() => { void handleShareProfile() }}
+                  shareBusy={shareBusy}
+                />
+              </div>
+            ) : null}
 
             <div className="margo-profile-block--signature">
             {profile.signatureLyric ? (
@@ -1194,7 +1249,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                     {memoryLayout === 'grid' ? (
                       <div className="margo-profile-memories-tab__grid">
                         {profileMemories.map((m) => (
-                          <MemoryCard key={m.id} memory={m} variant="profileGrid" />
+                          <MemoryFeedGridTile key={m.id} memory={m} videoPreview={false} />
                         ))}
                       </div>
                     ) : (

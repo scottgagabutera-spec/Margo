@@ -9,7 +9,6 @@ import { useRegisterNavBack } from '@/components/nav-back'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { MARGO_SITE_ORIGIN } from '@/lib/moment/site-origin'
 import { toast } from 'sonner'
-import type { MemoryReplyRow } from '@/app/api/memories/[id]/replies/route'
 import { readStashedMemory, clearStashedMemory } from '@/lib/memory/detail-stash'
 import { claimMemoryViewPost } from '@/lib/memory/view-post-once'
 import { feedReturnFallbackHref } from '@/lib/feed-exit-nav'
@@ -25,7 +24,6 @@ export default function MemoryDetailPage() {
   const [memory, setMemory] = useState<MemoryWithViews | null>(() => (id ? readStashedMemory(id) : null))
   const [loading, setLoading] = useState(() => !(id && readStashedMemory(id)))
   const [error, setError] = useState<string | null>(null)
-  const [replies, setReplies] = useState<MemoryReplyRow[]>([])
   const [resonateBusy, setResonateBusy] = useState(false)
 
   const loadFull = useCallback(async () => {
@@ -45,20 +43,12 @@ export default function MemoryDetailPage() {
     }
   }, [id])
 
-  const loadReplies = useCallback(async () => {
-    if (!id) return
-    const res = await fetch(`/api/memories/${id}/replies`)
-    const data = (await res.json().catch(() => ({}))) as { replies?: MemoryReplyRow[] }
-    setReplies(data.replies || [])
-  }, [id])
-
   useEffect(() => {
-    void loadReplies()
     if (readStashedMemory(id)) {
       return
     }
     void loadFull()
-  }, [id, loadFull, loadReplies])
+  }, [id, loadFull])
 
   useRegisterNavBack({ preferHistory: true, fallbackHref: feedReturnFallbackHref() })
 
@@ -178,9 +168,12 @@ export default function MemoryDetailPage() {
   return (
     <MemoryDetailView
       memory={memory}
-      replies={replies}
       onMemoryChange={setMemory}
-      onRepliesRefresh={() => void loadReplies()}
+      onReplyPosted={() => {
+        setMemory((m) =>
+          m ? { ...m, lyricBackCount: (m.lyricBackCount ?? 0) + 1 } : m,
+        )
+      }}
       onRecordView={recordView}
       onShare={() => void shareMemory()}
       onDelete={() => void deleteMemory()}

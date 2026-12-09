@@ -8,7 +8,7 @@ const listeners = new Set<Listener>()
 
 function pickActive(): string | null {
   let best: string | null = null
-  let bestRatio = 0.45
+  let bestRatio = 0.6
   for (const [id, ratio] of ratios) {
     if (ratio > bestRatio) {
       best = id

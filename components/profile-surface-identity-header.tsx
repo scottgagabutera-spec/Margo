@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { MargoPortraitAvatar } from '@/components/margo-portrait-avatar'
 import { ProfileIdentityBlock } from '@/components/profile-portrait-identity'
 import type { ArtistStatus } from '@/components/artist-badge'
@@ -15,6 +16,7 @@ export function ProfileSurfaceIdentityHeader({
   onAvatarClick,
   avatarBroken,
   onAvatarError,
+  actionsSlot,
 }: {
   displayName: string
   username: string
@@ -26,6 +28,8 @@ export function ProfileSurfaceIdentityHeader({
   onAvatarClick?: () => void
   avatarBroken?: boolean
   onAvatarError?: () => void
+  /** Follow + message + share (signed in) or Follow only (signed out). */
+  actionsSlot?: ReactNode
 }) {
   const hasPhoto = !!avatarUrl?.trim() && !avatarBroken
   const initial = (displayName || username || '?').charAt(0).toUpperCase()
@@ -67,6 +71,7 @@ export function ProfileSurfaceIdentityHeader({
           isFoundingCreator={isFoundingCreator}
         />
       </div>
+      {actionsSlot ? <div className="margo-profile-surface-identity__acts">{actionsSlot}</div> : null}
     </div>
   )
 }

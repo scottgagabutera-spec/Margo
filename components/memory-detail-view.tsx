@@ -3,21 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AuthorMeta } from '@/components/username-tag'
+import { MargoAvatar } from '@/components/margo-avatar'
+import { formatCount } from '@/lib/format-count'
 import { MemoryDetailPhotoCarousel } from '@/components/memory-detail-photo-carousel'
 import { MemoryDetailVideoPlayer } from '@/components/memory-detail-video-player'
-import { MemoryReplyComposer } from '@/components/memory-reply-composer'
-import { MemoryRepliesList } from '@/components/memory-replies-list'
-import { MemoryResonateButton } from '@/components/memory-resonate-button'
+import { MemoryCommentsBoard } from '@/components/memory-comments-board'
 import { MemoryViewCount } from '@/components/memory-view-count'
-import { ReplayIcon } from '@/components/icons'
-import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons'
+import { MemoryIconChat, MemoryIconChevronRight, MemoryIconHeart, MemoryIconShareTray } from '@/components/memory-ui-icons'
 import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
 import { memoryCaptionTitle } from '@/lib/memory/display-caption'
 import { memoryHasVideo } from '@/lib/memory/memory-filter-kind'
 import { memoryKindBadge } from '@/lib/memory/tile-labels'
 import type { MemoryPublic, MemoryVisibility } from '@/lib/memory/types'
-import type { MemoryReplyRow } from '@/app/api/memories/[id]/replies/route'
 import { LYRIC_FONT, UI_FONT } from '@/lib/fonts'
 import { openFeedCreate } from '@/lib/feed-mix-nav'
 import { MemoryDetailSongPlayer } from '@/components/memory-tile-song-chip'
@@ -31,9 +28,8 @@ type MemoryWithViews = MemoryPublic & { viewCount?: number }
 
 export function MemoryDetailView({
   memory: initial,
-  replies,
   onMemoryChange,
-  onRepliesRefresh,
+  onReplyPosted,
   onRecordView,
   onShare,
   onDelete,
@@ -42,9 +38,8 @@ export function MemoryDetailView({
   onToggleResonate,
 }: {
   memory: MemoryWithViews
-  replies: MemoryReplyRow[]
   onMemoryChange: (m: MemoryWithViews) => void
-  onRepliesRefresh: () => void
+  onReplyPosted: () => void
   onRecordView: () => void
   onShare: () => void
   onDelete: () => void
@@ -94,11 +89,18 @@ export function MemoryDetailView({
   })
   const heading = memoryCaptionTitle(memory)
   const story = (memory.story || '').trim()
-  const storyBody = story && story !== heading ? story : story || heading
+  const storyBody = story && story !== heading ? story : ''
   const longStory = storyBody.length > 220
+
+  const onCreateOwn = () => {
+    if (!requireAuth()) return
+    openFeedCreate(router, 'memory')
+  }
 
   return (
     <article className="margo-memory-detail margo-memory-detail--v3">
+      <MemoryDetailToolbar onCreate={onCreateOwn} />
+      {isStory ? <StoryCover memory={memory} onRecordView={recordOnce} /> : null}
       <div className={`margo-memory-detail__layout${isStory ? ' margo-memory-detail__layout--story' : ''}`}>
         {!isStory ? (
           <MediaWithRail
@@ -106,9 +108,11 @@ export function MemoryDetailView({
             video={video}
             hasPhotos={hasPhotos}
             onQualifiedView={recordOnce}
-            onMemoryChange={setMem}
             onShare={onShare}
             onComment={() => repliesRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            resonateBusy={resonateBusy}
+            onToggleResonate={onToggleResonate}
+            memoryLiked={memory.viewerResonated}
           />
         ) : null}
 
@@ -129,17 +133,58 @@ export function MemoryDetailView({
           onDelete={onDelete}
           resonateBusy={resonateBusy}
           onToggleResonate={onToggleResonate}
-          onMemoryChange={setMem}
-          replies={replies}
           repliesRef={repliesRef}
-          onRepliesRefresh={onRepliesRefresh}
-          onCreateOwn={() => {
-            if (!requireAuth()) return
-            openFeedCreate(router, 'memory')
-          }}
+          onReplyPosted={onReplyPosted}
         />
       </div>
     </article>
+  )
+}
+
+function MemoryDetailToolbar({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="margo-memory-detail__toolbar">
+      <span aria-hidden />
+      <button
+        type="button"
+        className="margo-memory-detail__create-top margo-memory-detail__create-top--mobile-only"
+        onClick={onCreate}
+        style={{ fontFamily: font }}
+      >
+        + Create
+      </button>
+    </div>
+  )
+}
+
+function StoryCover({
+  memory,
+  onRecordView,
+}: {
+  memory: MemoryWithViews
+  onRecordView: () => void
+}) {
+  useEffect(() => {
+    onRecordView()
+  }, [onRecordView])
+
+  const cover = memory.coverUrl || memory.photos.find((p) => p.mediaType === 'image')?.url
+  return (
+    <div className="margo-memory-detail__story-hero">
+      <div className="margo-memory-detail__media-views">
+        <MemoryViewCount count={memory.viewCount} />
+      </div>
+      {cover ? (
+        <div
+          className="margo-memory-detail__story-hero-media"
+          style={{ backgroundImage: `url(${cover})` }}
+          role="img"
+          aria-label=""
+        />
+      ) : (
+        <div className="margo-memory-detail__story-hero-media margo-memory-detail__story-hero-media--empty" />
+      )}
+    </div>
   )
 }
 
@@ -148,20 +193,30 @@ function MediaWithRail({
   video,
   hasPhotos,
   onQualifiedView,
-  onMemoryChange,
   onShare,
   onComment,
+  resonateBusy,
+  onToggleResonate,
+  memoryLiked,
 }: {
   memory: MemoryWithViews
   video?: MemoryPublic['photos'][number]
   hasPhotos: boolean
   onQualifiedView: () => void
-  onMemoryChange: (m: MemoryPublic) => void
   onShare: () => void
   onComment: () => void
+  resonateBusy: boolean
+  onToggleResonate: () => void
+  memoryLiked: boolean
 }) {
+  const replyCount = Math.max(memory.lyricBackCount ?? 0, 0)
+  const resonateCount = memory.resonateCount ?? 0
+
   return (
     <div className="margo-memory-detail__media-col">
+      <div className="margo-memory-detail__media-views">
+        <MemoryViewCount count={memory.viewCount} />
+      </div>
       {video ? (
         <MemoryDetailVideoPlayer
           src={video.url}
@@ -176,35 +231,69 @@ function MediaWithRail({
       ) : (
         <div className="margo-memory-detail__media-empty" />
       )}
-      <MediaRail memory={memory} onMemoryChange={onMemoryChange} onShare={onShare} onComment={onComment} />
+      <MediaRail
+        liked={memoryLiked}
+        resonateCount={resonateCount}
+        replyCount={replyCount}
+        resonateBusy={resonateBusy}
+        onToggleResonate={onToggleResonate}
+        onShare={onShare}
+        onComment={onComment}
+      />
     </div>
   )
 }
 
 function MediaRail({
-  memory,
-  onMemoryChange,
+  liked,
+  resonateCount,
+  replyCount,
+  resonateBusy,
+  onToggleResonate,
   onShare,
   onComment,
 }: {
-  memory: MemoryWithViews
-  onMemoryChange: (m: MemoryPublic) => void
+  liked: boolean
+  resonateCount: number
+  replyCount: number
+  resonateBusy: boolean
+  onToggleResonate: () => void
   onShare: () => void
   onComment: () => void
 }) {
   return (
-    <div className="margo-memory-detail__rail">
-      <div className="margo-memory-detail__rail-heart">
-        <MemoryResonateButton memory={memory} onMemoryChange={onMemoryChange} overlay compact />
+    <div className="margo-memory-detail__rail" aria-label="Actions">
+      <div className={`margo-memory-detail__rail-slot${liked ? ' margo-memory-detail__rail-slot--liked' : ''}`}>
+        <button
+          type="button"
+          className="margo-memory-detail__rail-circle"
+          aria-label="Resonate"
+          aria-pressed={liked}
+          disabled={resonateBusy}
+          onClick={onToggleResonate}
+        >
+          <MemoryIconHeart size={22} filled={liked} />
+        </button>
+        <span className="margo-memory-detail__rail-num margo-count-nums" style={{ fontFamily: font }}>
+          {resonateCount > 0 ? formatCount(resonateCount) : '\u00a0'}
+        </span>
       </div>
-      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Replies" onClick={onComment}>
-        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12Z" stroke="#fff" strokeWidth="1.75" />
-        </svg>
-      </button>
-      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Share" onClick={onShare}>
-        <ReplayIcon size={20} color="#fff" />
-      </button>
+      <div className="margo-memory-detail__rail-slot">
+        <button type="button" className="margo-memory-detail__rail-circle" aria-label="Comments" onClick={onComment}>
+          <MemoryIconChat size={22} />
+        </button>
+        <span className="margo-memory-detail__rail-num margo-count-nums" style={{ fontFamily: font }}>
+          {replyCount > 0 ? formatCount(replyCount) : '\u00a0'}
+        </span>
+      </div>
+      <div className="margo-memory-detail__rail-slot">
+        <button type="button" className="margo-memory-detail__rail-circle" aria-label="Share" onClick={onShare}>
+          <MemoryIconShareTray size={22} />
+        </button>
+        <span className="margo-memory-detail__rail-num" aria-hidden>
+          {'\u00a0'}
+        </span>
+      </div>
     </div>
   )
 }
@@ -226,11 +315,8 @@ function DetailPanel({
   onDelete,
   resonateBusy,
   onToggleResonate,
-  onMemoryChange,
-  replies,
   repliesRef,
-  onRepliesRefresh,
-  onCreateOwn,
+  onReplyPosted,
 }: {
   memory: MemoryWithViews
   isStory: boolean
@@ -248,24 +334,55 @@ function DetailPanel({
   onDelete: () => void
   resonateBusy: boolean
   onToggleResonate: () => void
-  onMemoryChange: (m: MemoryPublic) => void
-  replies: MemoryReplyRow[]
   repliesRef: React.RefObject<HTMLDivElement | null>
-  onRepliesRefresh: () => void
-  onCreateOwn: () => void
+  onReplyPosted: () => void
 }) {
+  const replyTotal = memory.lyricBackCount ?? 0
+
   return (
     <div className="margo-memory-detail__panel">
       <div className="margo-memory-detail__panel-head">
-        <span className="margo-memory-detail__author">
-          <AuthorMeta username={memory.ownerUsername} linkProfile />
-          {memory.ownerIsFoundingCreator ? <FoundingCreatorBadge compact /> : null}
-        </span>
-        {dateChip ? (
-          <p className="margo-memory-detail__date" style={{ fontFamily: font }}>
-            {dateChip}
-          </p>
-        ) : null}
+        <div className="margo-memory-detail__author-block">
+          <div className="margo-memory-detail__author-row">
+            <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-avatar" aria-label={`${memory.ownerDisplayName || memory.ownerUsername} profile`}>
+              <MargoAvatar
+                size="sm"
+                imageUrl={memory.ownerAvatarUrl}
+                username={memory.ownerUsername}
+                displayName={memory.ownerDisplayName}
+              />
+            </Link>
+            <div className="margo-memory-detail__author-text">
+              <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
+                {memory.ownerDisplayName || memory.ownerUsername}
+                {memory.ownerIsFoundingCreator ? (
+                  <span className="margo-memory-detail__author-badge">
+                    <FoundingCreatorBadge compact />
+                  </span>
+                ) : null}
+              </Link>
+              <p className="margo-memory-detail__author-handle" style={{ fontFamily: font }}>
+                @{memory.ownerUsername}
+              </p>
+            </div>
+            <Link
+              href={`/feed?tab=memories&by=${encodeURIComponent(memory.ownerUsername)}`}
+              className="margo-memory-detail__more-btn margo-memory-detail__more-btn--desktop"
+              style={{ fontFamily: font }}
+            >
+              <span className="margo-memory-detail__more-btn-text">More from @{memory.ownerUsername}</span>
+              <MemoryIconChevronRight size={14} />
+            </Link>
+          </div>
+          <Link
+            href={`/feed?tab=memories&by=${encodeURIComponent(memory.ownerUsername)}`}
+            className="margo-memory-detail__more-btn margo-memory-detail__more-btn--mobile"
+            style={{ fontFamily: font }}
+          >
+            <span className="margo-memory-detail__more-btn-text">More from @{memory.ownerUsername}</span>
+            <MemoryIconChevronRight size={14} />
+          </Link>
+        </div>
         {memory.isOwner ? (
           <div className="margo-memory-detail__owner-menu">
             <button type="button" aria-label="Memory options" onClick={onMenuToggle}>
@@ -293,13 +410,17 @@ function DetailPanel({
         ) : null}
       </div>
 
-      <h1 className="margo-memory-detail__title" style={{ fontFamily: lyricFont }}>
-        {heading}
-      </h1>
-
-      <MemoryDetailSongPlayer memory={memory} />
-
       {isStory ? (
+        <h1 className="margo-memory-detail__story-title" style={{ fontFamily: lyricFont }}>
+          {heading}
+        </h1>
+      ) : (
+        <h1 className="margo-memory-detail__title" style={{ fontFamily: lyricFont }}>
+          {heading}
+        </h1>
+      )}
+
+      {isStory && storyBody ? (
         <StoryBody
           storyBody={storyBody}
           longStory={longStory}
@@ -308,24 +429,37 @@ function DetailPanel({
         />
       ) : null}
 
-      <EngageRow
-        isStory={isStory}
-        memory={memory}
-        resonateBusy={resonateBusy}
-        onToggleResonate={onToggleResonate}
-        onMemoryChange={onMemoryChange}
-      />
+      {isStory ? (
+        <div className="margo-memory-detail-song-wrap margo-memory-detail-song-wrap--story">
+          <MemoryDetailSongPlayer memory={memory} />
+        </div>
+      ) : (
+        <div className="margo-memory-detail-song-wrap">
+          <MemoryDetailSongPlayer memory={memory} />
+        </div>
+      )}
+
+      {dateChip ? (
+        <p className="margo-memory-detail__date" style={{ fontFamily: font }}>
+          {dateChip}
+        </p>
+      ) : null}
+
+      {isStory ? (
+        <StoryActionBar
+          memory={memory}
+          resonateBusy={resonateBusy}
+          onToggleResonate={onToggleResonate}
+          onShare={onShare}
+          onComment={() => repliesRef.current?.scrollIntoView({ behavior: 'smooth' })}
+        />
+      ) : null}
 
       <hr className="margo-memory-detail__rule" />
 
-      <div ref={repliesRef} className="margo-memory-detail__replies">
-        <MemoryRepliesList replies={replies} />
-        <MemoryReplyComposer memoryId={memory.id} onPosted={onRepliesRefresh} />
+      <div ref={repliesRef}>
+        <MemoryCommentsBoard memoryId={memory.id} replyTotal={replyTotal} onPosted={onReplyPosted} />
       </div>
-
-      <button type="button" className="margo-memory-detail__create-own" onClick={onCreateOwn} style={{ fontFamily: font }}>
-        Create your own memory
-      </button>
     </div>
   )
 }
@@ -343,7 +477,7 @@ function StoryBody({
 }) {
   return (
     <div className={`margo-memory-detail__story-body${storyExpanded ? ' margo-memory-detail__story-body--open' : ''}`}>
-      <p style={{ fontFamily: lyricFont, margin: 0, whiteSpace: 'pre-wrap' }}>
+      <p className="margo-memory-detail__story-prose" style={{ fontFamily: lyricFont, margin: 0, whiteSpace: 'pre-wrap' }}>
         {storyBody}
       </p>
       {longStory && !storyExpanded ? (
@@ -355,36 +489,47 @@ function StoryBody({
   )
 }
 
-function EngageRow({
-  isStory,
+function StoryActionBar({
   memory,
   resonateBusy,
   onToggleResonate,
-  onMemoryChange,
+  onShare,
+  onComment,
 }: {
-  isStory: boolean
   memory: MemoryWithViews
   resonateBusy: boolean
   onToggleResonate: () => void
-  onMemoryChange: (m: MemoryPublic) => void
+  onShare: () => void
+  onComment: () => void
 }) {
+  const liked = memory.viewerResonated
+  const replyCount = memory.lyricBackCount ?? 0
   return (
-    <div className="margo-memory-detail__engage">
-      {isStory ? (
-        <button
-          type="button"
-          className="margo-memory-detail__resonate-gold"
-          disabled={resonateBusy}
-          onClick={onToggleResonate}
-          style={{ fontFamily: font }}
-        >
-          {memory.viewerResonated ? <FeedIconHeartFilled size={18} /> : <FeedIconHeart size={18} />}
-          Resonate{memory.resonateCount > 0 ? ` · ${memory.resonateCount}` : ''}
-        </button>
-      ) : (
-        <MemoryResonateButton memory={memory} onMemoryChange={onMemoryChange} />
-      )}
-      <MemoryViewCount count={memory.viewCount} className="margo-memory-detail__views" />
+    <div className="margo-memory-detail__actbar" role="group" aria-label="Memory actions">
+      <button
+        type="button"
+        className={`margo-memory-detail__actbar-item${liked ? ' margo-memory-detail__actbar-item--liked' : ''}`}
+        disabled={resonateBusy}
+        onClick={onToggleResonate}
+        style={{ fontFamily: font }}
+      >
+        <MemoryIconHeart size={22} filled={liked} />
+        {memory.resonateCount > 0 ? (
+          <span className="margo-count-nums">{formatCount(memory.resonateCount)}</span>
+        ) : null}
+      </button>
+      <button
+        type="button"
+        className="margo-memory-detail__actbar-item"
+        onClick={onComment}
+        style={{ fontFamily: font }}
+      >
+        <MemoryIconChat size={22} />
+        {replyCount > 0 ? <span className="margo-count-nums">{formatCount(replyCount)}</span> : null}
+      </button>
+      <button type="button" className="margo-memory-detail__actbar-item" onClick={onShare} aria-label="Share" style={{ fontFamily: font }}>
+        <MemoryIconShareTray size={22} />
+      </button>
     </div>
   )
 }

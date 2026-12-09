@@ -25,6 +25,8 @@ type Props = {
   messageUnreadCount?: number
   onShare: () => void
   shareBusy?: boolean
+  /** Follow rendered beside the profile name instead. */
+  hideFollow?: boolean
 }
 
 function IconAction({
@@ -94,6 +96,7 @@ export function ProfileSurfaceActionBar(props: Props) {
     messageUnreadCount,
     onShare,
     shareBusy,
+    hideFollow,
   } = props
 
   const isFollowing = followAccepted || followLabel === 'Following'
@@ -101,7 +104,7 @@ export function ProfileSurfaceActionBar(props: Props) {
 
   return (
     <div className="margo-profile-action-row margo-profile-surface-action-row" data-testid="profile-surface-actions">
-      {!isOwnProfile ? (
+      {!isOwnProfile && !hideFollow ? (
         <MargoFollowButton
           profileId={profileId}
           signInReturnTo={signInReturnTo}

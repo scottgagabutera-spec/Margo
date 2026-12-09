@@ -42,7 +42,7 @@ export const HELP_HOME_SUBTITLE = HELP_REPLY_NOTICE
 export const MEMBER_TOPICS: readonly HelpTopic[] = [
   { id: 'get-started', audience: 'members', title: 'Get started', subtitle: 'Sign in, first post', icon: 'compass' },
   { id: 'post-and-share', audience: 'members', title: 'Post and share', subtitle: 'Compose, cards', icon: 'pencil' },
-  { id: 'memories-and-profile', audience: 'members', title: 'Memories and profile', subtitle: 'Photo, bio, memories', icon: 'memories' },
+  { id: 'memories-and-profile', audience: 'members', title: 'Memories and profile', subtitle: 'Pictures, bio, memories', icon: 'memories' },
   { id: 'discover-and-listen', audience: 'members', title: 'Discover and listen', subtitle: 'Search, Shorts, Echoes', icon: 'discover' },
   { id: 'messages-and-alerts', audience: 'members', title: 'Messages and alerts', subtitle: 'Inbox, requests', icon: 'messages' },
   { id: 'account-and-privacy', audience: 'members', title: 'Account and privacy', subtitle: 'Password, delete', icon: 'lock' },

@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons'
-import { HeartIcon } from '@/components/heart-icon'
+import { MemoryIconHeart } from '@/components/memory-ui-icons'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import type { MemoryPublic } from '@/lib/memory/types'
+import { formatCount } from '@/lib/format-count'
 import { toast } from 'sonner'
 
 export function MemoryResonateButton({
@@ -50,28 +50,48 @@ export function MemoryResonateButton({
     }
   }
 
-  const iconSize = overlay ? 18 : compact ? 14 : 18
+  const iconSize = overlay ? 20 : compact ? 14 : 18
+  const liked = memory.viewerResonated
 
   return (
     <button
       type="button"
-      className={`margo-memory-resonate-btn${compact ? ' margo-memory-resonate-btn--compact' : ''}${overlay ? ' margo-memory-resonate-btn--overlay' : ''}${overlay && compact ? ' margo-memory-resonate-btn--overlay-pill' : ''}`}
-      aria-pressed={memory.viewerResonated}
+      className={`margo-memory-resonate-btn${compact ? ' margo-memory-resonate-btn--compact' : ''}${overlay ? ' margo-memory-resonate-btn--overlay' : ''}${overlay && compact ? ' margo-memory-resonate-btn--overlay-pill' : ''}${liked && overlay ? ' margo-memory-resonate-btn--liked' : ''}`}
+      aria-pressed={liked}
       disabled={busy}
       onClick={(e) => void toggle(e)}
     >
       {overlay ? (
         <>
-          <HeartIcon filled={memory.viewerResonated} size={iconSize} color={memory.viewerResonated ? 'var(--gold)' : 'var(--gold)'} />
-          {compact ? <span className="margo-memory-resonate-btn__overlay-count">{memory.resonateCount}</span> : null}
+          <span className={`margo-memory-resonate-btn__heart-wrap${liked ? ' margo-memory-resonate-btn__heart-wrap--fill' : ''}`}>
+            <MemoryIconHeart size={iconSize} filled={liked} />
+          </span>
+          {compact && memory.resonateCount > 0 ? (
+            <span className="margo-memory-resonate-btn__overlay-count margo-count-nums">
+              {formatCount(memory.resonateCount)}
+            </span>
+          ) : liked && compact ? null : null}
         </>
-      ) : memory.viewerResonated ? (
-        <FeedIconHeartFilled size={iconSize} />
       ) : (
-        <FeedIconHeart size={iconSize} />
+        <>
+          <MemoryIconHeart size={iconSize} filled={liked} />
+          {!compact ? (
+            <span>
+              Resonate
+              {memory.resonateCount > 0 ? (
+                <>
+                  {' '}
+                  <span className="margo-count-nums">{formatCount(memory.resonateCount)}</span>
+                </>
+              ) : (
+                ''
+              )}
+            </span>
+          ) : memory.resonateCount > 0 ? (
+            <span className="margo-count-nums">{formatCount(memory.resonateCount)}</span>
+          ) : null}
+        </>
       )}
-      {!overlay && !compact ? <span>Resonate {memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
-      {!overlay && compact ? <span>{memory.resonateCount > 0 ? memory.resonateCount : ''}</span> : null}
     </button>
   )
 }

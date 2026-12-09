@@ -19,9 +19,12 @@ type Mode = 'text' | 'lyric'
 export function MemoryReplyComposer({
   memoryId,
   onPosted,
+  embedded,
 }: {
   memoryId: string
   onPosted: () => void
+  /** Memory detail: no duplicate section label. */
+  embedded?: boolean
 }) {
   const [mode, setMode] = useState<Mode>('text')
   const [text, setText] = useState('')
@@ -81,9 +84,11 @@ export function MemoryReplyComposer({
 
   return (
     <section className="margo-memory-reply-composer">
-      <p className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
-        Replies
-      </p>
+      {!embedded ? (
+        <p className="margo-memory-detail__replies-title" style={{ fontFamily: font }}>
+          Comments
+        </p>
+      ) : null}
       {mode === 'lyric' ? (
         <div className="margo-memory-reply-composer__search" style={{ marginBottom: 8 }}>
           <MargoSearchInput
@@ -119,7 +124,7 @@ export function MemoryReplyComposer({
         <input
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, 500))}
-          placeholder={mode === 'lyric' ? 'Write the lyric line' : 'Write a reply'}
+          placeholder={mode === 'lyric' ? 'Write the lyric line' : 'Add a comment…'}
           className="margo-memory-reply-composer__field"
           style={{ fontFamily: font }}
           onKeyDown={(e) => {

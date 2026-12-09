@@ -10,6 +10,9 @@ import { MEMORY_ROW_SELECT } from '@/lib/memory/columns'
 export async function GET(request: NextRequest) {
   const profileId = request.nextUrl.searchParams.get('profileId')?.trim()
   const username = request.nextUrl.searchParams.get('username')?.trim()
+  const limitRaw = Number.parseInt(request.nextUrl.searchParams.get('limit') || '24', 10)
+  const listLimit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 60) : 24
+  const cursor = request.nextUrl.searchParams.get('cursor')?.trim() || null
   if (!profileId && !username) {
     return NextResponse.json({ error: 'profileId or username required' }, { status: 400 })
   }
@@ -26,27 +29,37 @@ export async function GET(request: NextRequest) {
     ownerId = prof.id as string
   }
 
-  const { data: rows, error } = await supabase
+  let query = supabase
     .from('memories')
     .select(MEMORY_ROW_SELECT)
     .eq('owner_profile_id', ownerId)
     .is('content_removed_at', null)
     .order('created_at', { ascending: false })
-    .limit(60)
+    .limit(listLimit + 1)
+
+  if (cursor) {
+    query = query.lt('created_at', cursor)
+  }
+
+  const { data: rows, error } = await query
 
   if (error) {
     console.error('[memories] list', error)
-    return NextResponse.json({ memories: [] })
+    return NextResponse.json({ memories: [], hasMore: false, nextCursor: null })
   }
 
-  const memories = await assembleMemoriesPublicBatch(rows || [], viewerId)
+  const slice = (rows || []).slice(0, listLimit)
+  const hasMore = (rows || []).length > listLimit
+  const nextCursor = hasMore && slice.length ? (slice[slice.length - 1].created_at as string) : null
+
+  const memories = await assembleMemoriesPublicBatch(slice, viewerId)
 
   const isOwner = viewerId === ownerId
   if (!isOwner) {
     const filtered = memories.filter((m) => m.visibility !== 'only_me')
-    return NextResponse.json({ memories: filtered, isOwner: false })
+    return NextResponse.json({ memories: filtered, isOwner: false, hasMore, nextCursor })
   }
-  return NextResponse.json({ memories, isOwner: true })
+  return NextResponse.json({ memories, isOwner: true, hasMore, nextCursor })
 }
 
 type CreateBody = {

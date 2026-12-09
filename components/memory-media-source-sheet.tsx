@@ -71,7 +71,7 @@ export function MemoryMediaSourceSheet({
   const tiles = [
     {
       id: 'camera',
-      title: 'Take photo',
+      title: 'Take a picture',
       subtitle: 'Open the camera',
       kind: 'photo' as const,
       onSelect: () => cameraRef.current?.click(),
@@ -86,7 +86,7 @@ export function MemoryMediaSourceSheet({
     {
       id: 'gallery',
       title: 'Gallery',
-      subtitle: 'Photos and videos',
+      subtitle: 'Pictures and videos',
       kind: 'gallery' as const,
       onSelect: () => libraryRef.current?.click(),
     },
