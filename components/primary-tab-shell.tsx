@@ -33,7 +33,7 @@ import {
   readFeedReturnSnapshot,
   type FeedReturnSnapshot,
 } from '@/lib/margo-feed-return'
-import { persistFeedReturnBeforeLeave } from '@/lib/margo-feed-return'
+import { clearFeedReturnPending, persistFeedReturnBeforeLeave } from '@/lib/margo-feed-return'
 import { restoreExactElementScroll } from '@/lib/margo-exact-scroll-restore'
 import { writeScrollLive, flushScrollLive } from '@/lib/margo-scroll-live'
 import {
@@ -1100,6 +1100,9 @@ export function PrimaryTabShell({
       flushScrollLive()
       persistActivePrimaryScroll()
       if (leaving === 'feed') persistFeedReturnBeforeLeave()
+    }
+    if (id === 'feed' && leaving !== 'feed' && !readFeedStackPinned()) {
+      clearFeedReturnPending()
     }
   if (id === 'discover' && normalizeTabPath(href) === '/discover') {
     const kept = peekNewestDepthForTab('discover')

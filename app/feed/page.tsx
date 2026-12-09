@@ -86,6 +86,7 @@ import { FeedShortsStrip } from '@/components/feed-shorts-strip'
 import { localDayKey } from '@/lib/feed-memory-card'
 import { feedPromoAnchorIndex } from '@/lib/feed-promo-planner'
 import { armFeedStackLinkCapture } from '@/lib/feed-stack-capture'
+import { readFeedStackPinned } from '@/lib/feed-stack-pin'
 import { feedShortsStripTilesFromClips } from '@/lib/feed-shorts-strip-tiles'
 import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { FeedOceanFooter } from '@/components/feed-ocean-footer'
@@ -1087,6 +1088,7 @@ function FeedPageInner() {
 
   const handleFeedContentTab = (tab: 'lyrics' | 'memories' | 'shorts' | 'echoes') => {
     resetFeedTopChromeHide()
+    clearFeedReturnPending()
     setPaintedFeedContentTab(tab)
     ensureSectorMounted(tab)
     if (tab !== feedContentTab) {
@@ -1118,6 +1120,12 @@ function FeedPageInner() {
   useEffect(() => {
     if (paintedMix === null && !mixFromUrl) paintFeedMix(undefined)
   }, [paintedMix, mixFromUrl])
+
+  useEffect(() => {
+    if (!feedLive || readFeedStackPinned()) return
+    const liveMix = mixSurfaceRaw ?? (paintedMix !== undefined ? paintedMix : null)
+    if (!liveMix) clearFeedReturnPending()
+  }, [feedLive, mixSurfaceRaw, paintedMix])
 
   useRegisterNavBack(null)
 
