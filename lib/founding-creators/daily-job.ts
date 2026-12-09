@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { FOUNDING_CREATOR_MESSAGES } from '@/lib/founding-creators/messages'
+import { deliverFoundingCreatorEvent } from '@/lib/founding-creators/notify'
+import { computeNextFoundingCreatorStatus } from '@/lib/founding-creators/status'
 
 export type FoundingCreatorProgress = {
   weeks_completed: number
@@ -39,36 +41,6 @@ function milestoneKey(percent: number): string | null {
   return null
 }
 
-/** Insert event row first (unique profile_id + event_key); notify only if insert wins. */
-async function recordEventAndNotify(
-  admin: SupabaseClient,
-  profileId: string,
-  eventKey: string,
-  body: string,
-): Promise<'sent' | 'skipped' | 'failed'> {
-  const { error: insErr } = await admin.from('founding_creator_events').insert({
-    profile_id: profileId,
-    event_key: eventKey,
-  })
-  if (insErr) {
-    if (insErr.code === '23505') return 'skipped'
-    console.error('[founding-creators/cron] event insert', eventKey, insErr.message)
-    return 'failed'
-  }
-
-  const { error: nErr } = await admin.from('notifications').insert({
-    recipient_id: profileId,
-    type: 'founding_creator',
-    actor_id: null,
-    data: { kind: eventKey, body },
-  })
-  if (nErr) {
-    console.error('[founding-creators/cron] notification', eventKey, nErr.message)
-    return 'failed'
-  }
-  return 'sent'
-}
-
 export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
   const { data: rows, error } = await admin
     .from('founding_creators')
@@ -92,14 +64,7 @@ export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
     if (progErr || !progRaw) continue
     const prog = progRaw as FoundingCreatorProgress
 
-    let nextStatus = row.status
-    if (row.status === 'active') {
-      if (prog.weeks_completed >= prog.required_weeks) {
-        nextStatus = 'sealed'
-      } else if (prog.term_ended && prog.weeks_completed < prog.required_weeks) {
-        nextStatus = 'lapsed'
-      }
-    }
+    const nextStatus = computeNextFoundingCreatorStatus(row.status, prog)
 
     if (nextStatus !== row.status && row.status !== 'ended') {
       const { error: upErr } = await admin
@@ -120,7 +85,6 @@ export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
 
     const events: Array<{ key: string; body: string }> = []
 
-    // One-time keys: welcome, milestone_*, sealed. Per-month: monthly_YYYY-MM (not a repeat welcome).
     events.push({
       key: 'welcome',
       body: FOUNDING_CREATOR_MESSAGES.welcome,
@@ -160,7 +124,7 @@ export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
     }
 
     for (const ev of events) {
-      const result = await recordEventAndNotify(admin, row.profile_id, ev.key, ev.body)
+      const result = await deliverFoundingCreatorEvent(admin, row.profile_id, ev.key, ev.body)
       if (result === 'sent') notificationsSent += 1
     }
   }

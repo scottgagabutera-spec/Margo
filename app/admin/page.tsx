@@ -1372,20 +1372,110 @@ function FoundingCreatorsOverviewTable() {
     { username: string; status: string; weeks_completed: number | null; last_post_at: string | null; benefits_active: boolean | null }[]
   >([])
   const [loading, setLoading] = useState(true)
+  const [searchUsername, setSearchUsername] = useState('')
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchResult, setSearchResult] = useState<{
+    found: boolean
+    profile?: { id: string; username: string; display_name: string | null }
+    enrollment?: { status: string; joined_at: string; source: string | null; notes: string | null } | null
+  } | null>(null)
+  const [activateSource, setActivateSource] = useState('')
+  const [activateNotes, setActivateNotes] = useState('')
+  const [actionBusy, setActionBusy] = useState(false)
+  const [actionMessage, setActionMessage] = useState<string | null>(null)
+
+  const loadOverview = useCallback(async () => {
+    const res = await adminFetch('/api/admin/founding-creators')
+    const body = await res.json().catch(() => ({}))
+    if (res.ok) setRows(body.rows || [])
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        const res = await adminFetch('/api/admin/founding-creators')
-        const body = await res.json().catch(() => ({}))
-        if (!cancelled && res.ok) setRows(body.rows || [])
+        await loadOverview()
       } finally {
         if (!cancelled) setLoading(false)
       }
     })()
     return () => { cancelled = true }
-  }, [])
+  }, [loadOverview])
+
+  const runSearch = useCallback(async () => {
+    const q = searchUsername.trim().replace(/^@/, '')
+    if (!q) {
+      setSearchResult(null)
+      setActionMessage(null)
+      return
+    }
+    setSearchBusy(true)
+    setActionMessage(null)
+    try {
+      const res = await adminFetch(
+        '/api/admin/founding-creators?username=' + encodeURIComponent(q),
+      )
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSearchResult(null)
+        setActionMessage(typeof body.error === 'string' ? body.error : 'Search failed')
+        return
+      }
+      setSearchResult(body)
+    } finally {
+      setSearchBusy(false)
+    }
+  }, [searchUsername])
+
+  const enrollFounder = useCallback(async () => {
+    const q = searchUsername.trim().replace(/^@/, '')
+    if (!q) return
+    setActionBusy(true)
+    setActionMessage(null)
+    try {
+      const res = await adminFetch('/api/admin/founding-creators', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: q,
+          source: activateSource.trim() || null,
+          notes: activateNotes.trim() || null,
+        }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setActionMessage(typeof body.error === 'string' ? body.error : 'Activate failed')
+        return
+      }
+      setActionMessage(`Activated @${body.username ?? q}`)
+      await loadOverview()
+      await runSearch()
+    } finally {
+      setActionBusy(false)
+    }
+  }, [searchUsername, activateSource, activateNotes, loadOverview, runSearch])
+
+  const endFounder = useCallback(async () => {
+    const q = searchUsername.trim().replace(/^@/, '')
+    if (!q) return
+    setActionBusy(true)
+    setActionMessage(null)
+    try {
+      const res = await adminFetch('/api/admin/founding-creators', {
+        method: 'PATCH',
+        body: JSON.stringify({ username: q }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setActionMessage(typeof body.error === 'string' ? body.error : 'End failed')
+        return
+      }
+      setActionMessage(`Ended @${body.username ?? q}`)
+      await loadOverview()
+      await runSearch()
+    } finally {
+      setActionBusy(false)
+    }
+  }, [searchUsername, loadOverview, runSearch])
 
   const th: CSSProperties = {
     fontFamily: 'var(--font-lora), serif',
@@ -1417,6 +1507,132 @@ function FoundingCreatorsOverviewTable() {
       }}>
         Founding Creators (private)
       </p>
+      <div style={{ ...S.card, marginBottom: '14px', padding: '14px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          <input
+            type="search"
+            placeholder="Search @username"
+            value={searchUsername}
+            onChange={(e) => setSearchUsername(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void runSearch()
+            }}
+            style={{
+              flex: '1 1 140px',
+              minWidth: 140,
+              padding: '8px 10px',
+              borderRadius: 8,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(0,0,0,0.25)',
+              color: 'rgba(255,255,255,0.85)',
+              fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
+              fontSize: '0.78rem',
+            }}
+          />
+          <button
+            type="button"
+            disabled={searchBusy}
+            onClick={() => { void runSearch() }}
+            style={{
+              ...S.btn,
+              opacity: searchBusy ? 0.6 : 1,
+            }}
+          >
+            {searchBusy ? 'Searching…' : 'Search'}
+          </button>
+        </div>
+        {searchResult?.found === false ? (
+          <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.4)', fontSize: '0.75rem', margin: '10px 0 0' }}>
+            No profile for that username.
+          </p>
+        ) : null}
+        {searchResult?.found && searchResult.profile ? (
+          <div style={{ marginTop: '12px' }}>
+            <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.78rem', color: 'rgba(255,255,255,0.8)', margin: 0 }}>
+              @{searchResult.profile.username}
+              {searchResult.profile.display_name ? ` · ${searchResult.profile.display_name}` : ''}
+            </p>
+            <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '6px 0 10px' }}>
+              {searchResult.enrollment
+                ? `Enrolled · status ${searchResult.enrollment.status}`
+                : 'Not enrolled in founding program'}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+              <input
+                type="text"
+                placeholder="Source (optional)"
+                value={activateSource}
+                onChange={(e) => setActivateSource(e.target.value)}
+                style={{
+                  flex: '1 1 120px',
+                  padding: '7px 9px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(0,0,0,0.2)',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: '0.72rem',
+                }}
+              />
+              <input
+                type="text"
+                placeholder="Notes (optional)"
+                value={activateNotes}
+                onChange={(e) => setActivateNotes(e.target.value)}
+                style={{
+                  flex: '2 1 160px',
+                  padding: '7px 9px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(0,0,0,0.2)',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: '0.72rem',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <button
+                type="button"
+                disabled={actionBusy || (searchResult.enrollment != null && searchResult.enrollment.status !== 'ended')}
+                onClick={() => { void enrollFounder() }}
+                style={{
+                  ...S.btn,
+                  opacity:
+                    actionBusy || (searchResult.enrollment != null && searchResult.enrollment.status !== 'ended')
+                      ? 0.5
+                      : 1,
+                }}
+              >
+                Activate
+              </button>
+              <button
+                type="button"
+                disabled={
+                  actionBusy
+                  || !searchResult.enrollment
+                  || searchResult.enrollment.status === 'ended'
+                }
+                onClick={() => { void endFounder() }}
+                style={{
+                  ...S.dangerBtn,
+                  opacity:
+                    actionBusy
+                    || !searchResult.enrollment
+                    || searchResult.enrollment.status === 'ended'
+                      ? 0.5
+                      : 1,
+                }}
+              >
+                End
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {actionMessage ? (
+          <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.72rem', color: 'var(--gold)', margin: '10px 0 0' }}>
+            {actionMessage}
+          </p>
+        ) : null}
+      </div>
       {loading ? (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>Loading founders…</p>
       ) : rows.length === 0 ? (
