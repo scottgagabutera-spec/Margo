@@ -16,7 +16,7 @@ export function ProfileSurfaceIdentityHeader({
   onAvatarClick,
   avatarBroken,
   onAvatarError,
-  followSlot,
+  actionsSlot,
 }: {
   displayName: string
   username: string
@@ -28,8 +28,8 @@ export function ProfileSurfaceIdentityHeader({
   onAvatarClick?: () => void
   avatarBroken?: boolean
   onAvatarError?: () => void
-  /** Visitor Follow control — compact rectangle beside the name. */
-  followSlot?: ReactNode
+  /** Follow + message + share (signed in) or Follow only (signed out). */
+  actionsSlot?: ReactNode
 }) {
   const hasPhoto = !!avatarUrl?.trim() && !avatarBroken
   const initial = (displayName || username || '?').charAt(0).toUpperCase()
@@ -71,7 +71,7 @@ export function ProfileSurfaceIdentityHeader({
           isFoundingCreator={isFoundingCreator}
         />
       </div>
-      {followSlot ? <div className="margo-profile-surface-identity__follow">{followSlot}</div> : null}
+      {actionsSlot ? <div className="margo-profile-surface-identity__acts">{actionsSlot}</div> : null}
     </div>
   )
 }

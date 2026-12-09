@@ -1,6 +1,7 @@
 'use client'
 
 import { PlayPauseIcon } from '@/components/play-pause-icon'
+import { MemoryIconPlay } from '@/components/memory-ui-icons'
 import { PlayingEqualizerBars } from '@/components/playing-equalizer-bars'
 import { compactArtworkUrl } from '@/lib/compact-artwork-url'
 import { playFull, togglePlayPause } from '@/lib/audio-engine'
@@ -63,7 +64,11 @@ function CatalogSongChip({
       <span className="margo-memory-tile-song-chip__label">{song.songTitle}</span>
       <span className="margo-memory-tile-song-chip__transport">
         {playing && !tileOverlay ? <PlayingEqualizerBars size={10} /> : null}
-        <PlayPauseIcon playing={playing} buffering={buffering} size={tileOverlay ? 14 : 12} color="#fff" />
+        {tileOverlay ? (
+          <MemoryIconPlay size={14} />
+        ) : (
+          <PlayPauseIcon playing={playing} buffering={buffering} size={12} color="var(--gold)" />
+        )}
       </span>
     </button>
   )

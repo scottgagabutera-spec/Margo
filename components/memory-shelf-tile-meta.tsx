@@ -6,25 +6,22 @@ import { UI_FONT } from '@/lib/fonts'
 
 const uiFont = UI_FONT
 
-/** Grid footer: avatar + display name (never @handle). Carousel: views in meta only on narrow tiles (CSS). */
 export function MemoryShelfTileMeta({
   variant,
-  displayName,
-  avatarUrl,
   username,
+  avatarUrl,
   viewCount,
 }: {
   variant: 'carousel' | 'grid'
-  displayName?: string
-  avatarUrl?: string | null
   username?: string
+  avatarUrl?: string | null
   viewCount?: number
 }) {
-  if (variant === 'grid') {
+  if (variant === 'grid' && username) {
     return (
       <p className="margo-shelf-tile__by" style={{ fontFamily: uiFont }}>
-        <MargoAvatar size="xs" imageUrl={avatarUrl} username={username} displayName={displayName} />
-        <span className="margo-shelf-tile__by-name">{displayName || username}</span>
+        <MargoAvatar size="xs" imageUrl={avatarUrl} username={username} />
+        <span className="margo-shelf-tile__by-handle">@{username}</span>
       </p>
     )
   }

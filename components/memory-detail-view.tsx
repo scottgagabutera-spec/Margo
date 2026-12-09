@@ -11,8 +11,7 @@ import { MemoryReplyComposer } from '@/components/memory-reply-composer'
 import { MemoryRepliesList } from '@/components/memory-replies-list'
 import { MemoryResonateButton } from '@/components/memory-resonate-button'
 import { MemoryViewCount } from '@/components/memory-view-count'
-import { ReplayIcon } from '@/components/icons'
-import { FeedIconHeart, FeedIconHeartFilled } from '@/components/feed-card-icons'
+import { MemoryIconChat, MemoryIconChevronRight, MemoryIconHeart, MemoryIconSend } from '@/components/memory-ui-icons'
 import { formatMemoryDisplayDate } from '@/lib/memory/date-label'
 import { memoryCaptionTitle } from '@/lib/memory/display-caption'
 import { memoryHasVideo } from '@/lib/memory/memory-filter-kind'
@@ -152,7 +151,7 @@ function MemoryDetailToolbar({ onCreate }: { onCreate: () => void }) {
       <span aria-hidden />
       <button
         type="button"
-        className="margo-memory-detail__create-top"
+        className="margo-memory-detail__create-top margo-memory-detail__create-top--mobile-only"
         onClick={onCreate}
         style={{ fontFamily: font }}
       >
@@ -226,21 +225,19 @@ function MediaRail({
 }) {
   return (
     <div className="margo-memory-detail__rail">
-      <div className="margo-memory-detail__rail-heart">
+      <div className="margo-memory-detail__rail-heart margo-memory-detail__rail-pill">
         <MemoryResonateButton memory={memory} onMemoryChange={onMemoryChange} overlay compact />
       </div>
-      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Comments" onClick={onComment}>
-        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12Z" stroke="#fff" strokeWidth="1.75" />
-        </svg>
+      <button type="button" className="margo-memory-detail__rail-btn margo-memory-detail__rail-pill" aria-label="Comments" onClick={onComment}>
+        <MemoryIconChat size={20} />
         {replyCount > 0 ? (
           <span className="margo-memory-detail__rail-count margo-count-nums" style={{ fontFamily: font }}>
             {formatCount(replyCount)}
           </span>
         ) : null}
       </button>
-      <button type="button" className="margo-memory-detail__rail-btn" aria-label="Share" onClick={onShare}>
-        <ReplayIcon size={20} color="#fff" />
+      <button type="button" className="margo-memory-detail__rail-btn margo-memory-detail__rail-pill margo-memory-detail__rail-pill--icon" aria-label="Share" onClick={onShare}>
+        <MemoryIconSend size={20} />
       </button>
     </div>
   )
@@ -296,32 +293,46 @@ function DetailPanel({
   return (
     <div className="margo-memory-detail__panel">
       <div className="margo-memory-detail__panel-head">
-        <div className="margo-memory-detail__author-row">
-          <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-avatar" aria-label={`${memory.ownerDisplayName || memory.ownerUsername} profile`}>
-            <MargoAvatar
-              size="sm"
-              imageUrl={memory.ownerAvatarUrl}
-              username={memory.ownerUsername}
-              displayName={memory.ownerDisplayName}
-            />
-          </Link>
-          <div className="margo-memory-detail__author-text">
-            <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
-              {memory.ownerDisplayName || memory.ownerUsername}
-              {memory.ownerIsFoundingCreator ? (
-                <span className="margo-memory-detail__author-badge">
-                  <FoundingCreatorBadge compact />
-                </span>
-              ) : null}
+        <div className="margo-memory-detail__author-block">
+          <div className="margo-memory-detail__author-row">
+            <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-avatar" aria-label={`${memory.ownerDisplayName || memory.ownerUsername} profile`}>
+              <MargoAvatar
+                size="sm"
+                imageUrl={memory.ownerAvatarUrl}
+                username={memory.ownerUsername}
+                displayName={memory.ownerDisplayName}
+              />
             </Link>
+            <div className="margo-memory-detail__author-text">
+              <Link href={`/profile/${memory.ownerUsername}`} className="margo-memory-detail__author-name" style={{ fontFamily: font }}>
+                {memory.ownerDisplayName || memory.ownerUsername}
+                {memory.ownerIsFoundingCreator ? (
+                  <span className="margo-memory-detail__author-badge">
+                    <FoundingCreatorBadge compact />
+                  </span>
+                ) : null}
+              </Link>
+              <p className="margo-memory-detail__author-handle" style={{ fontFamily: font }}>
+                @{memory.ownerUsername}
+              </p>
+            </div>
             <Link
               href={`/feed?tab=memories&by=${encodeURIComponent(memory.ownerUsername)}`}
-              className="margo-memory-detail__more-from"
+              className="margo-memory-detail__more-btn margo-memory-detail__more-btn--desktop"
               style={{ fontFamily: font }}
             >
-              More from @{memory.ownerUsername} ›
+              <span className="margo-memory-detail__more-btn-text">More from @{memory.ownerUsername}</span>
+              <MemoryIconChevronRight size={14} />
             </Link>
           </div>
+          <Link
+            href={`/feed?tab=memories&by=${encodeURIComponent(memory.ownerUsername)}`}
+            className="margo-memory-detail__more-btn margo-memory-detail__more-btn--mobile"
+            style={{ fontFamily: font }}
+          >
+            <span className="margo-memory-detail__more-btn-text">More from @{memory.ownerUsername}</span>
+            <MemoryIconChevronRight size={14} />
+          </Link>
         </div>
         {memory.isOwner ? (
           <div className="margo-memory-detail__owner-menu">
@@ -498,7 +509,7 @@ function EngageRow({
           onClick={onToggleResonate}
           style={{ fontFamily: font }}
         >
-          {memory.viewerResonated ? <FeedIconHeartFilled size={18} /> : <FeedIconHeart size={18} />}
+          <MemoryIconHeart size={18} filled={memory.viewerResonated} />
           Resonate{memory.resonateCount > 0 ? ` · ${formatCount(memory.resonateCount)}` : ''}
         </button>
       ) : (

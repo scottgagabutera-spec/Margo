@@ -1,12 +1,30 @@
 import type { MemoryPublic } from '@/lib/memory/types'
 
-const AUTHOR_LIMIT = 24
+const AUTHOR_PAGE = 24
 
-/** One bounded fetch for Memories tab author filter. */
-export async function fetchMemoriesByUsername(username: string): Promise<MemoryPublic[]> {
-  const q = new URLSearchParams({ username, limit: String(AUTHOR_LIMIT) })
+export type AuthorMemoriesPage = {
+  memories: MemoryPublic[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+/** Bounded paginated fetch for Memories tab author filter. */
+export async function fetchMemoriesByUsernamePage(
+  username: string,
+  cursor: string | null,
+): Promise<AuthorMemoriesPage> {
+  const q = new URLSearchParams({ username, limit: String(AUTHOR_PAGE) })
+  if (cursor) q.set('cursor', cursor)
   const res = await fetch(`/api/memories?${q}`)
-  if (!res.ok) return []
-  const data = (await res.json()) as { memories?: MemoryPublic[] }
-  return data.memories ?? []
+  if (!res.ok) return { memories: [], hasMore: false, nextCursor: null }
+  const data = (await res.json()) as {
+    memories?: MemoryPublic[]
+    hasMore?: boolean
+    nextCursor?: string | null
+  }
+  return {
+    memories: data.memories ?? [],
+    hasMore: !!data.hasMore,
+    nextCursor: data.nextCursor ?? null,
+  }
 }

@@ -50,10 +50,8 @@ export function MemoryFeedGridTile({
       </p>
       <MemoryShelfTileMeta
         variant="grid"
-        displayName={memory.ownerDisplayName}
-        avatarUrl={memory.ownerAvatarUrl}
         username={memory.ownerUsername}
-        viewCount={memory.viewCount}
+        avatarUrl={memory.ownerAvatarUrl}
       />
     </button>
   )

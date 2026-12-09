@@ -45,7 +45,7 @@ import {
 import { feedMemoriesUserKey } from '@/lib/feed-memories-feed-client'
 import { MemoryFeedGridTile } from '@/components/memory-feed-grid-tile'
 import { FeedMemoriesAuthorFilter } from '@/components/feed-memories-author-filter'
-import { fetchMemoriesByUsername } from '@/lib/feed-memories-by-author'
+import { fetchMemoriesByUsernamePage } from '@/lib/feed-memories-by-author'
 import type { MemoryPublic } from '@/lib/memory/types'
 import { FeedMemoriesGridSkeleton } from '@/components/margo-skeletons'
 import { buildFeedLyricsRows, type FeedLyricsPeopleSlot, type FeedLyricsPostRow, type FeedLyricsRow } from '@/lib/feed-lyrics-mix'
@@ -829,24 +829,44 @@ function FeedPageInner() {
   const memoriesByAuthor = (searchParams.get('by') || '').trim().toLowerCase()
   const [authorMemories, setAuthorMemories] = useState<MemoryPublic[]>([])
   const [authorMemoriesLoading, setAuthorMemoriesLoading] = useState(false)
+  const [authorMemoriesLoadingMore, setAuthorMemoriesLoadingMore] = useState(false)
+  const [authorHasMore, setAuthorHasMore] = useState(false)
+  const authorCursorRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!memoriesByAuthor) {
       setAuthorMemories([])
       setAuthorMemoriesLoading(false)
+      setAuthorHasMore(false)
+      authorCursorRef.current = null
       return
     }
     let cancelled = false
     setAuthorMemoriesLoading(true)
-    void fetchMemoriesByUsername(memoriesByAuthor).then((list) => {
+    authorCursorRef.current = null
+    void fetchMemoriesByUsernamePage(memoriesByAuthor, null).then((page) => {
       if (cancelled) return
-      setAuthorMemories(list)
+      setAuthorMemories(page.memories)
+      setAuthorHasMore(page.hasMore)
+      authorCursorRef.current = page.nextCursor
       setAuthorMemoriesLoading(false)
     })
     return () => {
       cancelled = true
     }
   }, [memoriesByAuthor])
+
+  const loadMoreAuthorMemories = useCallback(() => {
+    if (!memoriesByAuthor || authorMemoriesLoadingMore || !authorHasMore || !authorCursorRef.current) return
+    setAuthorMemoriesLoadingMore(true)
+    const cursor = authorCursorRef.current
+    void fetchMemoriesByUsernamePage(memoriesByAuthor, cursor).then((page) => {
+      setAuthorMemories((prev) => [...prev, ...page.memories])
+      setAuthorHasMore(page.hasMore)
+      authorCursorRef.current = page.nextCursor
+      setAuthorMemoriesLoadingMore(false)
+    })
+  }, [memoriesByAuthor, authorHasMore, authorMemoriesLoadingMore])
 
   const memoriesForGrid = memoriesByAuthor ? authorMemories : feedGridMemories
   const feedGridMemoriesByKind = useMemo(
@@ -1613,6 +1633,16 @@ function FeedPageInner() {
               ) : null}
               {feedGridHasMore && !memoriesByAuthor ? (
                 <div ref={feedMemoriesSentinelRef} className="margo-feed-memories-grid-sentinel" aria-hidden />
+              ) : null}
+              {memoriesByAuthor && authorHasMore ? (
+                <button
+                  type="button"
+                  className="margo-feed-memories-author-more"
+                  disabled={authorMemoriesLoadingMore}
+                  onClick={() => loadMoreAuthorMemories()}
+                >
+                  {authorMemoriesLoadingMore ? 'Loading…' : 'Load more'}
+                </button>
               ) : null}
             </>
           )}

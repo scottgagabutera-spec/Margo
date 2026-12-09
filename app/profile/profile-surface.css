@@ -601,8 +601,8 @@
   height: var(--profile-fav-avatar);
   flex-shrink: 0;
 }
-.margo-profile-flow-root .margo-profile-memory-tile,
-.margo-profile-flow-root .margo-profile-memory-tile--skeleton {
+.margo-profile-flow-root .margo-profile-memory-tile:not(.margo-profile-memory-tile--shelf):not(.margo-profile-memory-tile--words-only),
+.margo-profile-flow-root .margo-profile-memory-tile--skeleton:not(.margo-profile-memory-tile--shelf) {
   flex: 0 0 var(--profile-memory);
   width: var(--profile-memory);
   height: var(--profile-memory);
@@ -658,8 +658,11 @@
   overflow: hidden;
 }
 .margo-profile-flow-root .margo-profile-memory-tile--shelf {
-  flex: 0 0 132px;
-  width: 132px;
+  flex: 0 0 144px;
+  width: 144px;
+  height: auto;
+  min-height: 0;
+  max-height: none;
 }
 @media (min-width: 900px) {
   .margo-profile-flow-root .margo-profile-memory-tile--shelf {

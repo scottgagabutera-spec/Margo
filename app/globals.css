@@ -15386,7 +15386,7 @@ button.margo-feed-shorts-strip__more {
   border-radius: 14px;
   overflow: hidden;
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
   container-type: inline-size;
 }
 .margo-shelf-tile__img {
@@ -15463,6 +15463,12 @@ button.margo-feed-shorts-strip__more {
   border: none;
 }
 .margo-shelf-tile__heart-pill .margo-memory-resonate-btn__overlay-count {
+  color: #fff;
+}
+.margo-shelf-tile__heart-pill--fill .margo-memory-resonate-btn__heart-wrap {
+  color: var(--gold);
+}
+.margo-memory-resonate-btn__heart-wrap--fill {
   color: var(--gold);
 }
 .margo-shelf-tile__song-hit {
@@ -15518,8 +15524,8 @@ button.margo-feed-shorts-strip__more {
   color: var(--text);
 }
 .margo-shelf-carousel-tile {
-  flex: 0 0 132px;
-  width: 132px;
+  flex: 0 0 144px;
+  width: 144px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -15566,7 +15572,7 @@ button.margo-feed-shorts-strip__more {
   font-weight: 500;
   color: var(--text-muted);
 }
-.margo-shelf-tile__by-name {
+.margo-shelf-tile__by-handle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -15577,7 +15583,7 @@ button.margo-feed-shorts-strip__more {
   display: none;
   margin: 4px 0 0;
 }
-@container (max-width: 127px) {
+@container (max-width: 139px) {
   .margo-shelf-tile__views-pill {
     display: none !important;
   }
@@ -15586,8 +15592,8 @@ button.margo-feed-shorts-strip__more {
   }
 }
 .margo-feed-memory-row-tile {
-  flex: 0 0 132px;
-  width: 132px;
+  flex: 0 0 144px;
+  width: 144px;
 }
 .margo-feed-memories-author-filter {
   display: inline-flex;
@@ -15622,16 +15628,158 @@ button.margo-feed-shorts-strip__more {
   cursor: pointer;
   padding: 0;
 }
-.margo-memory-detail__more-from {
-  display: block;
-  margin-top: 2px;
+.margo-memory-detail__author-block {
+  width: 100%;
+}
+.margo-memory-detail__more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 10px 0 12px;
+  border-radius: 15px;
+  border: 0.5px solid var(--gold);
+  color: var(--gold);
   font-size: 12px;
   font-weight: 500;
-  color: var(--gold);
   text-decoration: none;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.margo-memory-detail__more-btn-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+.margo-memory-detail__more-btn--desktop {
+  display: none;
+}
+.margo-memory-detail__more-btn--mobile {
+  margin-top: 4px;
+  width: 100%;
+  justify-content: space-between;
+}
+.margo-memory-detail__create-top--mobile-only {
+  display: inline-flex;
+}
+.margo-memory-detail__rail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 19px;
+  background: rgba(11, 11, 16, 0.72);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+}
+.margo-memory-detail__rail-pill--icon {
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.margo-feed-memories-author-more {
+  display: block;
+  margin: 12px auto 0;
+  border: 0.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.margo-memory-detail-player__vc {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 14px 12px;
+  background: linear-gradient(to top, rgba(11, 11, 16, 0.85), rgba(11, 11, 16, 0));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+.margo-memory-detail-player--controls-visible .margo-memory-detail-player__vc,
+.margo-memory-detail-player__vc--show,
+.margo-memory-detail-player:focus-within .margo-memory-detail-player__vc {
+  opacity: 1;
+  pointer-events: auto;
+}
+.margo-memory-detail-player__scrub {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: none;
+  padding: 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.margo-memory-detail-player:hover .margo-memory-detail-player__scrub {
+  height: 6px;
+}
+.margo-memory-detail-player__scrub-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--gold);
+  border-radius: 2px;
+}
+.margo-memory-detail-player__scrub-knob {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.margo-memory-detail-player__vr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #fff;
+}
+.margo-memory-detail-player__vr-spacer {
+  flex: 1;
+}
+.margo-memory-detail-player__vbtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 11, 16, 0.72);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.margo-memory-detail-player__fs-top {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 11, 16, 0.72);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
 }
 .margo-memory-detail__author-avatar {
   flex-shrink: 0;
@@ -15669,8 +15817,47 @@ button.margo-feed-shorts-strip__more {
 .margo-profile-surface-identity {
   align-items: center;
 }
-.margo-profile-surface-identity__follow {
+.margo-profile-surface-identity__acts {
+  display: flex;
+  gap: 8px;
   flex: none;
+  align-items: center;
+}
+.margo-profile-glass-ib {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.margo-profile-identity-follow--on {
+  background: transparent !important;
+  color: var(--text) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+@media (min-width: 960px) {
+  .margo-memory-detail__create-top--mobile-only {
+    display: none;
+  }
+  .margo-memory-detail__more-btn--mobile {
+    display: none;
+  }
+  .margo-memory-detail__more-btn--desktop {
+    display: inline-flex;
+    flex: none;
+  }
+  .margo-memory-detail__author-row {
+    flex-wrap: nowrap;
+  }
 }
 @media (min-width: 900px) {
   .margo-shelf-carousel-tile,

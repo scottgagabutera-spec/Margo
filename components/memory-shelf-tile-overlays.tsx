@@ -4,17 +4,10 @@ import type { MemoryPublic } from '@/lib/memory/types'
 import { MemoryResonateButton } from '@/components/memory-resonate-button'
 import { MemoryViewCount } from '@/components/memory-view-count'
 import { memoryKindChipLabel, memoryKindChipShowsPlay } from '@/lib/memory/tile-kind-chip-label'
+import { MemoryIconPlay } from '@/components/memory-ui-icons'
 import { UI_FONT } from '@/lib/fonts'
 
 const uiFont = UI_FONT
-
-function TilePlayIcon() {
-  return (
-    <svg width={10} height={10} viewBox="0 0 24 24" aria-hidden className="margo-shelf-tile__chip-play">
-      <path d="M7 4l13 8-13 8z" fill="currentColor" />
-    </svg>
-  )
-}
 
 export function MemoryShelfTileOverlays({
   memory,
@@ -31,14 +24,14 @@ export function MemoryShelfTileOverlays({
   return (
     <>
       <span className="margo-memory-kind-chip margo-shelf-tile__chip" style={{ fontFamily: uiFont }}>
-        {showPlay ? <TilePlayIcon /> : null}
+        {showPlay ? <MemoryIconPlay size={10} className="margo-shelf-tile__chip-play" /> : null}
         {chip}
       </span>
       <span className="margo-shelf-tile__stats">
-        <MemoryViewCount count={memory.viewCount} className="margo-shelf-tile__pill margo-shelf-tile__views-pill" />
+        <MemoryViewCount count={memory.viewCount} className="margo-shelf-tile__pill margo-shelf-tile__views-pill" iconSize={14} />
         {onMemoryChange ? (
           <span
-            className="margo-shelf-tile__pill margo-shelf-tile__heart-pill"
+            className={`margo-shelf-tile__pill margo-shelf-tile__heart-pill${memory.viewerResonated ? ' margo-shelf-tile__heart-pill--fill' : ''}`}
             onClick={resonateStopPropagation ? (e) => e.stopPropagation() : undefined}
             onKeyDown={resonateStopPropagation ? (e) => e.stopPropagation() : undefined}
             role="presentation"
