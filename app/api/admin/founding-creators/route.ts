@@ -3,6 +3,7 @@ import { assertAdmin } from '@/lib/admin-auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { FOUNDING_CREATOR_MESSAGES } from '@/lib/founding-creators/messages'
 import { deliverFoundingCreatorEvent } from '@/lib/founding-creators/notify'
+import { sendFoundingWelcomeMessage } from '@/lib/founding-creators/welcome-message'
 
 function normalizeUsername(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
@@ -164,24 +165,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: enrollError.message }, { status: 500 })
   }
 
-  const welcome = await deliverFoundingCreatorEvent(
-    admin,
-    profile.id,
-    'welcome',
-    FOUNDING_CREATOR_MESSAGES.welcome,
-  )
-
-  if (welcome === 'failed') {
-    return NextResponse.json(
-      { error: 'Enrolled but welcome notification could not be sent' },
-      { status: 500 },
+  const welcomeMessage = await sendFoundingWelcomeMessage(admin, profile.id)
+  let welcomeChannel: string = welcomeMessage
+  if (welcomeMessage === 'no_system_sender' || welcomeMessage === 'failed') {
+    const welcome = await deliverFoundingCreatorEvent(
+      admin,
+      profile.id,
+      'welcome',
+      FOUNDING_CREATOR_MESSAGES.welcome,
     )
+    welcomeChannel = welcome
+    if (welcome === 'failed') {
+      return NextResponse.json(
+        { error: 'Enrolled but welcome could not be delivered' },
+        { status: 500 },
+      )
+    }
   }
 
   return NextResponse.json({
     ok: true,
     username: profile.username,
-    welcome,
+    welcome: welcomeChannel,
   })
 }
 

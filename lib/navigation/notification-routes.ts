@@ -1,4 +1,5 @@
 import { welcomeSeriesCopy, welcomeSeriesKindFromData } from '@/lib/welcome-series/copy'
+import { foundingCreatorNotificationHref } from '@/lib/navigation/founding-creator-notification-href'
 
 /**
  * Minimal fields required to resolve a notification tap destination.
@@ -11,11 +12,19 @@ export interface NotificationRouteInput {
   data?: { kind?: string } | null
 }
 
+export type NotificationHrefOptions = {
+  /** Signed-in viewer username — used for self-directed system notices. */
+  viewerUsername?: string | null
+}
+
 /**
  * Canonical in-app destination for a notification row.
  * Shared routing intent for web (Next.js Link) and future native navigation.
  */
-export function notificationHref(n: NotificationRouteInput): string {
+export function notificationHref(
+  n: NotificationRouteInput,
+  opts?: NotificationHrefOptions,
+): string {
   switch (n.type) {
     case 'message':
       return n.actor ? `/messages/${n.actor.username}` : '/messages'
@@ -38,6 +47,8 @@ export function notificationHref(n: NotificationRouteInput): string {
       const kind = welcomeSeriesKindFromData(n.data)
       return kind ? welcomeSeriesCopy(kind).href : '/feed'
     }
+    case 'founding_creator':
+      return foundingCreatorNotificationHref(opts?.viewerUsername)
     case 'warned':
     case 'frozen':
     case 'removed':

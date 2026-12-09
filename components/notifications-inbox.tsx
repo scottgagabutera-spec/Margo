@@ -122,10 +122,11 @@ function NotificationRow({
 }) {
   const router = useRouter()
   const { markNotificationRead } = useNotifications()
+  const { identity } = useIdentity()
   const unread = !n.readAt
   const actor = n.actor
   const brandMark = actor?.username ? isMargoBrandUsername(actor.username) : false
-  const href = notificationHref(n)
+  const href = notificationHref(n, { viewerUsername: identity?.username })
   const postSelected = n.postId && selectedPostId === n.postId
   const artistSelfTypes: Notification['type'][] = [
     'artist_submitted',

@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
+import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
 
 const supabase = createClient()
 
@@ -331,7 +332,13 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages', filter: `recipient_id=eq.${userId}` },
-        () => { if (active) void refetch() }
+        (payload) => {
+          if (!active) return
+          if (payload.eventType === 'INSERT') {
+            dispatchFoundingProgramChanged()
+          }
+          void refetch()
+        }
       )
       .on(
         'postgres_changes',

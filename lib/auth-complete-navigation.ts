@@ -1,4 +1,5 @@
 import { sanitizeAuthReturnPath } from '@/lib/auth-return'
+import { clearFeedReturnPending, clearMargoReturn } from '@/lib/margo-feed-return'
 
 /**
  * Full document navigation after auth/terms completion.
@@ -7,6 +8,11 @@ import { sanitizeAuthReturnPath } from '@/lib/auth-return'
  */
 export function completeAuthNavigation(returnTo?: string | null) {
   if (typeof window === 'undefined') return
-  const safe = sanitizeAuthReturnPath(returnTo) || '/feed'
+  const explicit = sanitizeAuthReturnPath(returnTo)
+  if (!explicit) {
+    clearMargoReturn()
+    clearFeedReturnPending()
+  }
+  const safe = explicit || '/feed'
   window.location.assign(safe)
 }
