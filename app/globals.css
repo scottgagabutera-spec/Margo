@@ -5220,6 +5220,7 @@ html[data-margo-hub-open="1"] {
 html[data-margo-hub-open="1"] .margo-hub-sheet {
   top: 0;
   z-index: 48;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
 }
 
 .margo-hub-sheet {
