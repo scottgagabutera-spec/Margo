@@ -127,7 +127,7 @@
     "test:use-deferred-skeleton": "node --experimental-strip-types --test hooks/useDeferredSkeleton.test.ts",
     "test:feed-lyrics-snapshot": "node --experimental-strip-types --test lib/feed-lyrics-snapshot.test.ts",
     "test:card-in-place-menu": "node --experimental-strip-types --test lib/card-in-place-menu.test.ts",
-    "test:founding-creators": "node --experimental-strip-types --test lib/founding-creators/status.test.ts lib/founding-creators/notify.test.ts lib/founding-creators/welcome-message.test.ts lib/navigation/founding-creator-notification-href.test.ts"
+    "test:founding-creators": "node --experimental-strip-types --test lib/founding-creators/status.test.ts lib/founding-creators/notify.test.ts lib/founding-creators/welcome-message.test.ts lib/founding-creators/welcome-activation.test.ts lib/founding-creators/normalize-progress.test.ts lib/messaging/conversation-accepted.test.ts lib/notifications/founding-welcome-read-sync.test.ts lib/hub/notification-unread-count.test.ts lib/navigation/founding-creator-notification-href.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1136.0",

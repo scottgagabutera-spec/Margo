@@ -15,6 +15,7 @@ export async function deliverFoundingCreatorEvent(
   profileId: string,
   eventKey: string,
   body: string,
+  messageId?: string | null,
 ): Promise<DeliverFoundingCreatorEventResult> {
   const { error: insErr } = await admin.from('founding_creator_events').insert({
     profile_id: profileId,
@@ -42,11 +43,17 @@ export async function deliverFoundingCreatorEvent(
   }
   if (existing?.id) return 'skipped'
 
+  const payload: { kind: string; body: string; message_id?: string } = {
+    kind: eventKey,
+    body,
+  }
+  if (messageId) payload.message_id = messageId
+
   const { error: nErr } = await admin.from('notifications').insert({
     recipient_id: profileId,
     type: 'founding_creator',
     actor_id: null,
-    data: { kind: eventKey, body },
+    data: payload,
   })
   if (nErr) {
     console.error('[founding-creators/notify] notification insert', eventKey, nErr.message)

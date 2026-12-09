@@ -5,10 +5,13 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { useUnreadMessagesCount } from '@/hooks/useUnreadMessagesCount'
 import { useIdentity } from '@/hooks/useIdentity'
 import {
-  hubHasActivity,
   resolveHubTiles,
   type ResolvedHubTile,
 } from '@/lib/hub/tiles'
+import {
+  hubHasUnreadFromCounts,
+  hubNotificationsUnreadCount,
+} from '@/lib/hub/notification-unread-count'
 
 export function useHubSurfaces(signedIn: boolean): {
   tiles: ResolvedHubTile[]
@@ -19,7 +22,7 @@ export function useHubSurfaces(signedIn: boolean): {
   const messagesUnread = useUnreadMessagesCount()
 
   const notificationsUnread = signedIn
-    ? notifications.filter((n) => !n.readAt && n.type !== 'message').length
+    ? hubNotificationsUnreadCount(notifications)
     : 0
 
   return useMemo(() => {
@@ -33,7 +36,7 @@ export function useHubSurfaces(signedIn: boolean): {
     })
     return {
       tiles,
-      hasActivity: signedIn && hubHasActivity(tiles),
+      hasActivity: signedIn && hubHasUnreadFromCounts(messagesUnread, notificationsUnread),
     }
   }, [signedIn, identity?.isArtist, messagesUnread, notificationsUnread])
 }

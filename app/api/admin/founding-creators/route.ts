@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { assertAdmin } from '@/lib/admin-auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { FOUNDING_CREATOR_MESSAGES } from '@/lib/founding-creators/messages'
-import { deliverFoundingCreatorEvent } from '@/lib/founding-creators/notify'
-import { sendFoundingWelcomeMessage } from '@/lib/founding-creators/welcome-message'
+import { deliverFoundingWelcomeActivation } from '@/lib/founding-creators/welcome-activation'
 
 function normalizeUsername(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
@@ -165,28 +163,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: enrollError.message }, { status: 500 })
   }
 
-  const welcomeMessage = await sendFoundingWelcomeMessage(admin, profile.id)
-  let welcomeChannel: string = welcomeMessage
-  if (welcomeMessage === 'no_system_sender' || welcomeMessage === 'failed') {
-    const welcome = await deliverFoundingCreatorEvent(
-      admin,
-      profile.id,
-      'welcome',
-      FOUNDING_CREATOR_MESSAGES.welcome,
+  const welcome = await deliverFoundingWelcomeActivation(admin, profile.id)
+  const notificationOk =
+    welcome.notification === 'sent'
+    || welcome.notification === 'skipped'
+    || welcome.notification === 'pending'
+  if (!notificationOk) {
+    return NextResponse.json(
+      { error: 'Enrolled but founding welcome notification could not be delivered' },
+      { status: 500 },
     )
-    welcomeChannel = welcome
-    if (welcome === 'failed') {
-      return NextResponse.json(
-        { error: 'Enrolled but welcome could not be delivered' },
-        { status: 500 },
-      )
-    }
   }
 
   return NextResponse.json({
     ok: true,
     username: profile.username,
-    welcome: welcomeChannel,
+    welcome: {
+      notification: welcome.notification,
+      message: welcome.message,
+      messageId: welcome.messageId,
+    },
   })
 }
 

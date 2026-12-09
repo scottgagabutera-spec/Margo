@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { FOUNDING_CREATOR_MESSAGES } from '@/lib/founding-creators/messages'
 import { deliverFoundingCreatorEvent } from '@/lib/founding-creators/notify'
+import { deliverFoundingWelcomeActivation } from '@/lib/founding-creators/welcome-activation'
 import { computeNextFoundingCreatorStatus } from '@/lib/founding-creators/status'
 
 export type FoundingCreatorProgress = {
@@ -83,12 +84,10 @@ export async function runFoundingCreatorsDailyJob(admin: SupabaseClient) {
       continue
     }
 
-    const events: Array<{ key: string; body: string }> = []
+    const welcome = await deliverFoundingWelcomeActivation(admin, row.profile_id)
+    if (welcome.notification === 'sent') notificationsSent += 1
 
-    events.push({
-      key: 'welcome',
-      body: FOUNDING_CREATOR_MESSAGES.welcome,
-    })
+    const events: Array<{ key: string; body: string }> = []
 
     const mk = milestoneKey(prog.percent)
     if (mk) {

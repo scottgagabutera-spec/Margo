@@ -14,6 +14,7 @@ import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
 import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
+import { isConversationAccepted } from '@/lib/messaging/conversation-accepted'
 
 const supabase = createClient()
 
@@ -133,7 +134,7 @@ async function buildConversationsFromMessages(
           senderId: last.sender_id,
         },
         unreadCount,
-        accepted: mutual || iHaveReplied,
+        accepted: isConversationAccepted(mutual, iHaveReplied, profile?.username || ''),
       }
     })
   )
