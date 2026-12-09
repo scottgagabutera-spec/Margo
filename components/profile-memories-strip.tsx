@@ -34,7 +34,9 @@ export function ProfileMemoriesStrip({
             {isOwnProfile ? (
               <div className="margo-profile-memory-tile margo-profile-memory-tile--skeleton" aria-hidden />
             ) : null}
-            <div className="margo-profile-memory-tile margo-profile-memory-tile--skeleton" aria-hidden />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="margo-profile-memory-tile margo-profile-memory-tile--skeleton" aria-hidden />
+            ))}
           </>
         ) : (
           <>

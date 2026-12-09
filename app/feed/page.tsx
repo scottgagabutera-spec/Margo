@@ -54,6 +54,8 @@ import { FeedMemoriesRow } from '@/components/feed-memories-row'
 import { FeedMemoriesRowSkeleton } from '@/components/feed-memories-row-skeleton'
 import { FeedMemoriesCreateBar } from '@/components/feed-memories-create-bar'
 import { FeedEchoesSlimCard } from '@/components/feed-echoes-slim-card'
+import { FeedEchoesSlimSkeleton } from '@/components/feed-echoes-slim-skeleton'
+import { FeedShortsStripSkeleton } from '@/components/feed-shorts-strip-skeleton'
 import { FeedEchoesTab } from '@/components/feed-echoes-tab'
 import { FeedBlockShell } from '@/components/feed-block-shell'
 import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
@@ -789,20 +791,34 @@ function FeedPageInner() {
 
   const [ownMemoryCount, setOwnMemoryCount] = useState<number | null>(null)
   const [echoesBlock, setEchoesBlock] = useState<EchoFeedBlockSnapshot | null>(null)
+  const [echoesBlockReady, setEchoesBlockReady] = useState(false)
 
   useEffect(() => {
-    if (!feedLive) return
+    if (!feedLive) {
+      setEchoesBlock(null)
+      setEchoesBlockReady(false)
+      return
+    }
     let active = true
+    setEchoesBlockReady(false)
     void fetch('/api/echoes/feed-block')
       .then((r) => r.json())
       .then((data: { block?: EchoFeedBlockSnapshot | null }) => {
-        if (active) setEchoesBlock(data.block ?? null)
+        if (!active) return
+        setEchoesBlock(data.block ?? null)
       })
       .catch(() => {
         if (active) setEchoesBlock(null)
       })
+      .finally(() => {
+        if (active) setEchoesBlockReady(true)
+      })
     return () => { active = false }
   }, [feedLive])
+
+  const echoesBlockPending = feedLive && !echoesBlockReady
+  const shortsStripPending =
+    !isFeedShortsComingSoon() && feedLive && resolvedShortsLoading && !resolvedShortsMeetsMinimum
 
   useEffect(() => {
     if (!user?.id) {
@@ -1166,8 +1182,11 @@ function FeedPageInner() {
       signedIn: !!user?.id,
       promoAnchor,
       shortsStripAvailable:
-        !isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
+        shortsStripPending
+        || (!isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0),
+      shortsStripPending,
       echoesBlock,
+      echoesBlockPending,
       memoryPromoBlocks: includeMemoryPromoBlocks,
     })
   }, [
@@ -1180,8 +1199,12 @@ function FeedPageInner() {
     includeMemoryPromoBlocks,
     user?.id,
     resolvedShortsMeetsMinimum,
+    resolvedShortsLoading,
     shortsStripTiles.length,
+    shortsStripPending,
     echoesBlock,
+    echoesBlockPending,
+    feedLive,
   ])
 
   const feedTabRestoredRef = useRef(false)
@@ -1775,7 +1798,11 @@ function FeedPageInner() {
             if (item.kind === 'echoes-ask') {
               return (
                 <FeedBlockShell key={item.key} blockName="echoes-ask" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedEchoesSlimCard block={item.block} signedIn={!!user?.id} />
+                  {item.pending || !item.block ? (
+                    <FeedEchoesSlimSkeleton />
+                  ) : (
+                    <FeedEchoesSlimCard block={item.block} signedIn={!!user?.id} />
+                  )}
                 </FeedBlockShell>
               )
             }
@@ -1800,7 +1827,11 @@ function FeedPageInner() {
             if (item.kind === 'shorts-strip') {
               return (
                 <FeedBlockShell key={item.key} blockName="shorts-strip" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedShortsStrip tiles={shortsStripTiles} />
+                  {shortsStripPending && shortsStripTiles.length === 0 ? (
+                    <FeedShortsStripSkeleton />
+                  ) : (
+                    <FeedShortsStrip tiles={shortsStripTiles} />
+                  )}
                 </FeedBlockShell>
               )
             }

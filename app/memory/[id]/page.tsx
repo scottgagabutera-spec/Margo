@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { MemoryDetailView } from '@/components/memory-detail-view'
 import { MemoryDetailPageSkeleton } from '@/components/margo-skeletons'
+import { useDelayedSkeleton } from '@/hooks/useDelayedSkeleton'
 import type { MemoryPublic, MemoryVisibility } from '@/lib/memory/types'
 import { useRegisterNavBack } from '@/components/nav-back'
 import { useAuthGate } from '@/components/supabase-auth-provider'
@@ -25,6 +26,7 @@ export default function MemoryDetailPage() {
   const [loading, setLoading] = useState(() => !(id && readStashedMemory(id)))
   const [error, setError] = useState<string | null>(null)
   const [resonateBusy, setResonateBusy] = useState(false)
+  const showPageSkeleton = useDelayedSkeleton(loading && !memory)
 
   const loadFull = useCallback(async () => {
     if (!id) return
@@ -153,8 +155,19 @@ export default function MemoryDetailPage() {
     }
   }
 
-  if (loading && !memory) {
+  if (showPageSkeleton) {
     return <MemoryDetailPageSkeleton />
+  }
+
+  if (!memory && loading) {
+    return (
+      <div
+        className="margo-memory-detail-page"
+        style={{ minHeight: '100dvh', background: 'var(--bg)' }}
+        aria-busy="true"
+        aria-label="Loading memory"
+      />
+    )
   }
 
   if ((error && !memory) || !memory) {
@@ -166,6 +179,7 @@ export default function MemoryDetailPage() {
   }
 
   return (
+    <div className="margo-memory-detail-page margo-memory-detail-page--enter">
     <MemoryDetailView
       memory={memory}
       onMemoryChange={setMemory}
@@ -181,5 +195,6 @@ export default function MemoryDetailPage() {
       resonateBusy={resonateBusy}
       onToggleResonate={() => void toggleResonate()}
     />
+    </div>
   )
 }

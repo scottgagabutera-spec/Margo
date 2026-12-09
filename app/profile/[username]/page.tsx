@@ -33,6 +33,7 @@ import { PROFILE_SURFACE_READY } from '@/lib/profile/surface-ready'
 import { resolveMessageEligibility, type FollowStatus } from '@/lib/message-eligibility'
 import { readViewerFollowCache, writeViewerFollowCache } from '@/lib/viewer-follow-cache'
 import { FeedPostSkeletonList, ProfilePageSkeleton, ProfileSurfaceIdentitySkeleton } from '@/components/margo-skeletons'
+import { formatProfileStatCount } from '@/lib/format-count'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
 import { resolvePublicArtistCredit } from '@/lib/artist-identity'
 import { PendingNavLink } from '@/components/pending-nav-link'
@@ -129,14 +130,19 @@ function ProfileStat({
   label: string
   showDivider?: boolean
 }) {
-  const display = typeof count === 'number' ? count.toLocaleString() : (count ?? '—')
+  const display =
+    typeof count === 'number'
+      ? formatProfileStatCount(count)
+      : count === null
+        ? formatProfileStatCount(null)
+        : (count ?? '—')
   void showDivider
   const style: React.CSSProperties = {
     ...profileStatStyle,
   }
   const inner = (
     <>
-      <span className="margo-profile-stat__value">{display}</span>
+      <span className="margo-profile-stat__value margo-count-nums">{display}</span>
       <span className="margo-profile-stat__label">{label}</span>
     </>
   )
