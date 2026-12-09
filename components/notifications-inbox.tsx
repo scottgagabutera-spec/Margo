@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNotificationVisibleReadMark } from '@/hooks/useNotificationVisibleReadMark'
 import { useRouter } from 'next/navigation'
 import { SignInLink } from '@/components/signin-link'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -33,8 +34,10 @@ const FILTERS: { id: NotificationFilter; label: string }[] = [
 
 function SystemWelcomeNotificationRow({
   n,
+  bindRow,
 }: {
   n: Notification
+  bindRow: (id: string, unread: boolean) => (el: HTMLButtonElement | null) => void
 }) {
   const router = useRouter()
   const { markNotificationRead } = useNotifications()
@@ -48,6 +51,7 @@ function SystemWelcomeNotificationRow({
 
   return (
     <button
+      ref={bindRow(n.id, unread)}
       type="button"
       onClick={() => {
         void markNotificationRead(n.id)
@@ -106,6 +110,7 @@ function NotificationRow({
   desktop,
   selectedPostId,
   onOpenDesktop,
+  bindRow,
 }: {
   n: Notification
   text: string
@@ -113,6 +118,7 @@ function NotificationRow({
   desktop: boolean
   selectedPostId: string | null
   onOpenDesktop: (n: Notification) => void
+  bindRow: (id: string, unread: boolean) => (el: HTMLButtonElement | null) => void
 }) {
   const router = useRouter()
   const { markNotificationRead } = useNotifications()
@@ -146,6 +152,7 @@ function NotificationRow({
 
   return (
     <button
+      ref={bindRow(n.id, unread)}
       type="button"
       onClick={openContent}
       className={unread && !postSelected ? 'margo-signal-unread-surface' : undefined}
@@ -228,12 +235,26 @@ export function NotificationsInbox({
     notifications,
     loading,
     markAllRead,
+    markNotificationsRead,
+    retryFailedNotificationMarksOnInboxOpen,
     unreadCount,
     hasMoreNotifications,
     loadMoreNotifications,
   } = useNotifications()
   const [filter, setFilter] = useState<NotificationFilter>('all')
   const isSignedIn = !!user && !user.isAnonymous
+
+  const { bindNotificationRow } = useNotificationVisibleReadMark(
+    isSignedIn && !loading,
+    (ids) => {
+      void markNotificationsRead(ids)
+    },
+  )
+
+  useEffect(() => {
+    if (!isSignedIn) return
+    retryFailedNotificationMarksOnInboxOpen()
+  }, [isSignedIn, retryFailedNotificationMarksOnInboxOpen])
 
   const filtered = useMemo(
     () => filterNotifications(notifications, filter),
@@ -348,6 +369,7 @@ export function NotificationsInbox({
                 <SystemWelcomeNotificationRow
                   key={row.notification.id}
                   n={row.notification}
+                  bindRow={bindNotificationRow}
                 />
               )
             }
@@ -361,6 +383,7 @@ export function NotificationsInbox({
                 desktop={desktop}
                 selectedPostId={selectedPostId}
                 onOpenDesktop={(n) => onSelectPost?.(n.postId)}
+                bindRow={bindNotificationRow}
               />
             )
           })}
