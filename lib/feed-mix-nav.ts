@@ -1,7 +1,7 @@
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { alignFeedPrimaryFrozenScroll } from '@/components/primary-tab-shell'
 import { applyFeedContentTab, parseFeedContentTab, type FeedContentTab } from './feed-content-tab.ts'
-import { persistFeedReturnBeforeLeave } from './margo-feed-return.ts'
+import { clearFeedReturnPending, persistFeedReturnBeforeLeave } from './margo-feed-return.ts'
 import {
   captureFeedSubTabScroll,
   readFeedSubTabScrollY,
@@ -187,6 +187,9 @@ export function openFeedEchoesPerson(router: AppRouterInstance, setId: string, p
 export function closeFeedMix() {
   paintFeedMix(null)
   if (typeof window === 'undefined') return
+  if (window.location.pathname.split('?')[0] === '/feed') {
+    clearFeedReturnPending()
+  }
   if (window.history.length > 1) {
     window.history.back()
     return

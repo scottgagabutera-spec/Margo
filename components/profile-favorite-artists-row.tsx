@@ -80,8 +80,6 @@ export function ProfileFavoriteArtistsRow({
   const searchActive = inlineSearch === chip
   const search = useProfileFavoritesSearch(chip, searchActive)
 
-  if (!isOwnProfile && favorites.length === 0 && favoriteSongs.length === 0) return null
-
   const chipIds = (['artists', 'songs', 'albums'] as const).filter((id) => {
     if (id === 'songs') return songsReady
     if (id === 'albums') return albumsReady
@@ -276,6 +274,10 @@ export function ProfileFavoriteArtistsRow({
       : chip === 'songs'
         ? 'Search for a song'
         : 'Search for an album'
+
+  if (!isOwnProfile && favorites.length === 0 && favoriteSongs.length === 0) {
+    return null
+  }
 
   return (
     <div className="margo-profile-favorites" ref={panelRef}>

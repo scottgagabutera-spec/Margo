@@ -5211,6 +5211,18 @@ html[data-margo-hub-sheet-flush-top] .margo-hub-sheet {
   top: 0;
 }
 
+html[data-margo-hub-open="1"] [data-margo-primary-tab] {
+  visibility: hidden !important;
+}
+html[data-margo-hub-open="1"] {
+  overflow: hidden;
+}
+html[data-margo-hub-open="1"] .margo-hub-sheet {
+  top: 0;
+  z-index: 48;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+
 .margo-hub-sheet {
   position: fixed;
   top: var(--nav-height, 72px);
@@ -7550,20 +7562,43 @@ html, body {
 .margo-feed-skeleton-block {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(90deg, #1b1b24 25%, #272733 50%, #1b1b24 75%);
-  background-size: 200% 100%;
-  animation: margo-feed-skeleton-shimmer 1.4s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 0%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 38%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 78%, var(--bg)) 46%,
+    rgba(232, 197, 71, 0.14) 50%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 78%, var(--bg)) 54%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 62%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 100%
+  );
+  background-size: 220% 100%;
+  animation: margo-feed-skeleton-shimmer 1.5s ease-in-out infinite;
 }
 @keyframes margo-feed-skeleton-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -200% 0; }
+  0% { background-position: 110% 0; }
+  100% { background-position: -110% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .margo-skeleton-shimmer,
   .margo-feed-skeleton-block {
     animation: none;
-    background: color-mix(in srgb, var(--border) 55%, transparent);
+    background: color-mix(in srgb, var(--border) 42%, var(--surface));
   }
+}
+.margo-feed-people-strip--skeleton .margo-feed-people-strip__portrait {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+}
+.margo-feed-people-strip--skeleton .margo-feed-people-strip__handle {
+  display: block;
+  width: 56px;
+  height: 10px;
+  border-radius: 4px;
+  border: none;
 }
 
 /* Full-surface auth / boot / tab paint — layout-matched shimmer (no logo ring) */
@@ -9843,6 +9878,30 @@ html[data-margo-sheet-open="1"] .mp-feed-orb {
   line-height: 1.3;
   pointer-events: none;
 }
+.margo-feed-memories-filter-chrome {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  margin-bottom: 4px;
+}
+.margo-feed-memories-filter-chrome .margo-feed-memories-kinds {
+  margin-bottom: 12px;
+}
+.margo-feed-memories-filter-chrome .margo-feed-memories-author-filter {
+  margin-bottom: 12px;
+}
+@media (max-width: 639px) {
+  html[data-margo-mobile-chrome-surface='feed']
+    .margo-feed-subtab-pane[data-margo-feed-subtab='memories'][data-margo-feed-subtab-pane-active='1']
+    .margo-feed-memories-filter-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-bottom: 2px;
+    margin-bottom: 8px;
+    box-shadow: 0 6px 12px color-mix(in srgb, var(--bg) 92%, transparent);
+  }
+}
 .margo-feed-memories-kinds {
   display: flex;
   gap: 8px;
@@ -11024,6 +11083,15 @@ button.margo-feed-memory-card__action:active:not(:disabled) {
 }
 .margo-feed-block-shell {
   margin-bottom: 14px;
+}
+.margo-feed-block-shell[data-feed-block='echoes-ask'] {
+  min-height: 104px;
+}
+.margo-feed-block-shell[data-feed-block='shorts-strip'] {
+  min-height: calc(120px + 3.25rem);
+}
+.margo-feed-block-shell[data-feed-block='memories-row'] {
+  min-height: 156px;
 }
 .margo-feed-memories-row__head .margo-section-header__title {
   text-transform: none;
@@ -14043,6 +14111,102 @@ button.margo-feed-shorts-strip__more {
   margin: 0;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-label,
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-question,
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-avatars,
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-count,
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-plus,
+.margo-feed-shorts-strip__tile--skeleton {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  animation: margoSkeletonPulse 1.4s ease-in-out infinite;
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-label {
+  display: block;
+  width: 52px;
+  height: 10px;
+  margin: 0 0 10px;
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-question {
+  display: block;
+  width: 92%;
+  max-width: 280px;
+  height: 18px;
+  margin: 0 0 12px;
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-avatars {
+  display: inline-block;
+  width: 56px;
+  height: 24px;
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-count {
+  display: inline-block;
+  width: 72px;
+  height: 12px;
+}
+.margo-feed-echoes-slim--skeleton .margo-feed-echoes-slim__sk-plus {
+  display: block;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.margo-feed-shorts-strip--skeleton .margo-feed-shorts-strip__tile--skeleton {
+  aspect-ratio: 9 / 16;
+  min-height: 120px;
+  max-height: 168px;
+  border-radius: 12px;
+}
+.margo-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 2px;
+}
+.margo-avatar-stack > * {
+  margin-left: -7px;
+  border: 1.5px solid var(--bg);
+  border-radius: 50%;
+}
+.margo-avatar-stack > *:first-child {
+  margin-left: 0;
+}
+.margo-avatar-stack__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--bg);
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+@keyframes margoSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@keyframes margoMemoryDetailEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.margo-memory-detail-page--enter {
+  animation: margoMemoryDetailEnter 220ms ease-out;
 }
 .margo-feed-echoes-slim__plus {
   flex: 0 0 48px;

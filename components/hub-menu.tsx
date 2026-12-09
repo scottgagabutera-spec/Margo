@@ -590,6 +590,26 @@ export function HubProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event('margo:hub-overlay-open'))
   }, [open])
 
+  useEffect(() => {
+    if (!open) {
+      document.documentElement.removeAttribute('data-margo-hub-open')
+      document.documentElement.style.removeProperty('overflow')
+      return
+    }
+    const mobile = !window.matchMedia('(min-width: 640px)').matches
+    if (!mobile) {
+      document.documentElement.removeAttribute('data-margo-hub-open')
+      document.documentElement.style.removeProperty('overflow')
+      return
+    }
+    document.documentElement.setAttribute('data-margo-hub-open', '1')
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.documentElement.removeAttribute('data-margo-hub-open')
+      document.documentElement.style.removeProperty('overflow')
+    }
+  }, [open])
+
   const hubScrollDismiss = isHubPrimaryScrollSurface(pathname)
 
   useEffect(() => {

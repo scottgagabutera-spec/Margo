@@ -40,6 +40,6 @@ test('top songs count people not repeats', () => {
 })
 
 test('answer count formats thousands', () => {
-  assert.equal(formatAnswerCount(10000), '10,000 answers')
+  assert.equal(formatAnswerCount(10000), '10K answers')
   assert.equal(formatAnswerCount(1), '1 answer')
 })

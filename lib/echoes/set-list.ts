@@ -1,4 +1,5 @@
 import type { EchoAnswerRow } from './types.ts'
+import { formatAnswerCountCompact, formatAnswerCountLabel } from '../format-count.ts'
 
 export const ECHO_SET_PAGE_ROWS = 24
 export const ECHO_SET_FETCH_ROWS = 120
@@ -33,11 +34,9 @@ export function topEchoSongs(rows: EchoAnswerRow[], limit = 3): { title: string;
 }
 
 export function formatAnswerCount(count: number): string {
-  return `${count.toLocaleString('en-US')} ${count === 1 ? 'answer' : 'answers'}`
+  return formatAnswerCountLabel(count)
 }
 
 export function formatAnswerCountShort(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-  if (count >= 1000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`
-  return String(count)
+  return formatAnswerCountCompact(count, '')
 }

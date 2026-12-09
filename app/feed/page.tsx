@@ -54,6 +54,8 @@ import { FeedMemoriesRow } from '@/components/feed-memories-row'
 import { FeedMemoriesRowSkeleton } from '@/components/feed-memories-row-skeleton'
 import { FeedMemoriesCreateBar } from '@/components/feed-memories-create-bar'
 import { FeedEchoesSlimCard } from '@/components/feed-echoes-slim-card'
+import { FeedEchoesSlimSkeleton } from '@/components/feed-echoes-slim-skeleton'
+import { FeedShortsStripSkeleton } from '@/components/feed-shorts-strip-skeleton'
 import { FeedEchoesTab } from '@/components/feed-echoes-tab'
 import { FeedBlockShell } from '@/components/feed-block-shell'
 import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
@@ -78,11 +80,13 @@ import {
 } from '@/lib/feed-subtab-scroll'
 import { writeScrollLive } from '@/lib/margo-scroll-live'
 import { FeedPeopleStrip } from '@/components/feed-people-strip'
+import { FeedPeopleStripSkeleton } from '@/components/feed-people-strip-skeleton'
 import { FeedMemoryPromoCard } from '@/components/feed-memory-promo-card'
 import { FeedShortsStrip } from '@/components/feed-shorts-strip'
 import { localDayKey } from '@/lib/feed-memory-card'
 import { feedPromoAnchorIndex } from '@/lib/feed-promo-planner'
 import { armFeedStackLinkCapture } from '@/lib/feed-stack-capture'
+import { readFeedStackPinned } from '@/lib/feed-stack-pin'
 import { feedShortsStripTilesFromClips } from '@/lib/feed-shorts-strip-tiles'
 import type { LyricMoment } from '@/lib/lyric-moments-board'
 import { FeedOceanFooter } from '@/components/feed-ocean-footer'
@@ -707,13 +711,16 @@ function FeedPageInner() {
   }, [feedItems])
 
   const [peopleSuggestions, setPeopleSuggestions] = useState<FeedLyricsPeopleSlot[]>([])
+  const [peopleSuggestionsLoading, setPeopleSuggestionsLoading] = useState(false)
 
   useEffect(() => {
     if (!user?.id || !feedLive) {
       setPeopleSuggestions([])
+      setPeopleSuggestionsLoading(false)
       return
     }
     let active = true
+    setPeopleSuggestionsLoading(true)
     void (async () => {
       const { data, error } = await supabase
         .from('profiles')
@@ -722,17 +729,20 @@ function FeedPageInner() {
         .neq('id', user.id)
         .order('created_at', { ascending: false })
         .limit(32)
-      if (!active || error) return
-      setPeopleSuggestions(
-        (data || [])
-          .filter((row) => row.username)
-          .map((row) => ({
-            id: row.id as string,
-            username: row.username as string,
-            displayName: (row.display_name as string) || (row.username as string),
-            avatarUrl: (row.avatar_url as string) || null,
-          })),
-      )
+      if (!active) return
+      if (!error) {
+        setPeopleSuggestions(
+          (data || [])
+            .filter((row) => row.username)
+            .map((row) => ({
+              id: row.id as string,
+              username: row.username as string,
+              displayName: (row.display_name as string) || (row.username as string),
+              avatarUrl: (row.avatar_url as string) || null,
+            })),
+        )
+      }
+      setPeopleSuggestionsLoading(false)
     })()
     return () => { active = false }
   }, [user?.id, feedLive])
@@ -759,7 +769,10 @@ function FeedPageInner() {
   }, [posts, user?.id, followingIds, peopleSuggestions])
 
   const memoriesUserKey = feedMemoriesUserKey(user?.id)
-  const { memories: feedMemories, loading: feedMemoriesLoading } = useFeedMemories(feedLive && sectorMounted('lyrics'), user?.id)
+  const { memories: feedMemories, loading: feedMemoriesLoading } = useFeedMemories(
+    feedLive && sectorShown('lyrics'),
+    user?.id,
+  )
   const {
     memories: feedGridMemories,
     loading: feedGridLoading,
@@ -789,20 +802,38 @@ function FeedPageInner() {
 
   const [ownMemoryCount, setOwnMemoryCount] = useState<number | null>(null)
   const [echoesBlock, setEchoesBlock] = useState<EchoFeedBlockSnapshot | null>(null)
+  const [echoesBlockReady, setEchoesBlockReady] = useState(false)
 
   useEffect(() => {
-    if (!feedLive) return
+    if (!feedLive) {
+      setEchoesBlock(null)
+      setEchoesBlockReady(false)
+      return
+    }
     let active = true
+    setEchoesBlockReady(false)
     void fetch('/api/echoes/feed-block')
       .then((r) => r.json())
       .then((data: { block?: EchoFeedBlockSnapshot | null }) => {
-        if (active) setEchoesBlock(data.block ?? null)
+        if (!active) return
+        setEchoesBlock(data.block ?? null)
       })
       .catch(() => {
         if (active) setEchoesBlock(null)
       })
+      .finally(() => {
+        if (active) setEchoesBlockReady(true)
+      })
     return () => { active = false }
   }, [feedLive])
+
+  const echoesBlockPending = feedLive && !echoesBlockReady
+  const shortsStripPending =
+    !isFeedShortsComingSoon() && feedLive && resolvedShortsLoading && !resolvedShortsMeetsMinimum
+  const memoriesRowPending =
+    feedLive && sectorShown('lyrics') && feedMemoriesLoading && feedMemories.length === 0
+  const peopleStripPending =
+    !!user?.id && feedLive && peopleSuggestionsLoading && peoplePool.length === 0
 
   useEffect(() => {
     if (!user?.id) {
@@ -1057,6 +1088,7 @@ function FeedPageInner() {
 
   const handleFeedContentTab = (tab: 'lyrics' | 'memories' | 'shorts' | 'echoes') => {
     resetFeedTopChromeHide()
+    clearFeedReturnPending()
     setPaintedFeedContentTab(tab)
     ensureSectorMounted(tab)
     if (tab !== feedContentTab) {
@@ -1088,6 +1120,12 @@ function FeedPageInner() {
   useEffect(() => {
     if (paintedMix === null && !mixFromUrl) paintFeedMix(undefined)
   }, [paintedMix, mixFromUrl])
+
+  useEffect(() => {
+    if (!feedLive || readFeedStackPinned()) return
+    const liveMix = mixSurfaceRaw ?? (paintedMix !== undefined ? paintedMix : null)
+    if (!liveMix) clearFeedReturnPending()
+  }, [feedLive, mixSurfaceRaw, paintedMix])
 
   useRegisterNavBack(null)
 
@@ -1132,7 +1170,6 @@ function FeedPageInner() {
   })
   const bodyWantsSkeleton = (coldFeedSkeleton || welcomeGatePending)
     && !hasOnScreenPosts
-  const showFeedSkeleton = useDeferredSkeleton(bodyWantsSkeleton)
 
   const [deferPromoInsert, setDeferPromoInsert] = useState(false)
   useEffect(() => {
@@ -1150,6 +1187,9 @@ function FeedPageInner() {
       setDeferPromoInsert(true)
     }
   }, [listReady, lyricPostRows.length, user?.id, ownMemoryCount])
+
+  const showFeedSkeleton = useDeferredSkeleton(bodyWantsSkeleton)
+
   const includeMemoryPromoBlocks = shouldIncludeMemoryPromoBlocks({
     signedIn: !!user?.id,
     ownMemoryCount,
@@ -1166,8 +1206,13 @@ function FeedPageInner() {
       signedIn: !!user?.id,
       promoAnchor,
       shortsStripAvailable:
-        !isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0,
+        shortsStripPending
+        || (!isFeedShortsComingSoon() && resolvedShortsMeetsMinimum && shortsStripTiles.length > 0),
+      shortsStripPending,
       echoesBlock,
+      echoesBlockPending,
+      memoriesRowPending,
+      peopleStripPending,
       memoryPromoBlocks: includeMemoryPromoBlocks,
     })
   }, [
@@ -1180,8 +1225,14 @@ function FeedPageInner() {
     includeMemoryPromoBlocks,
     user?.id,
     resolvedShortsMeetsMinimum,
+    resolvedShortsLoading,
     shortsStripTiles.length,
+    shortsStripPending,
     echoesBlock,
+    echoesBlockPending,
+    memoriesRowPending,
+    peopleStripPending,
+    feedLive,
   ])
 
   const feedTabRestoredRef = useRef(false)
@@ -1585,27 +1636,29 @@ function FeedPageInner() {
             displayName={identity?.displayName ?? null}
             username={identity?.username ?? null}
           />
-          <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
-            {(
-              [
-                ['all', 'All'],
-                ['photo', 'Pictures'],
-                ['video', 'Videos'],
-                ['story', 'Stories'],
-              ] as const
-            ).map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                className={`margo-feed-memories-kinds__chip${memoryKindFilter === kind ? ' margo-feed-memories-kinds__chip--active' : ''}`}
-                aria-pressed={memoryKindFilter === kind}
-                onClick={() => setMemoryKindFilter(kind)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="margo-feed-memories-filter-chrome">
+            <div className="margo-feed-memories-kinds" role="group" aria-label="Memory type">
+              {(
+                [
+                  ['all', 'All'],
+                  ['photo', 'Pictures'],
+                  ['video', 'Videos'],
+                  ['story', 'Stories'],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`margo-feed-memories-kinds__chip${memoryKindFilter === kind ? ' margo-feed-memories-kinds__chip--active' : ''}`}
+                  aria-pressed={memoryKindFilter === kind}
+                  onClick={() => setMemoryKindFilter(kind)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
           </div>
-          {memoriesByAuthor ? <FeedMemoriesAuthorFilter username={memoriesByAuthor} /> : null}
           {memoriesByAuthor && authorMemoriesLoading ? (
             <FeedMemoriesGridSkeleton count={4} />
           ) : feedGridShowSkeleton && !memoriesByAuthor ? (
@@ -1764,7 +1817,7 @@ function FeedPageInner() {
             if (item.kind === 'memories-row') {
               return (
                 <FeedBlockShell key={item.key} blockName="memories-row" planKey={item.planKey} className="margo-feed-block-shell">
-                  {feedMemoriesLoading && item.memories.length === 0 ? (
+                  {item.pending || (feedMemoriesLoading && item.memories.length === 0) ? (
                     <FeedMemoriesRowSkeleton />
                   ) : (
                     <FeedMemoriesRow memories={item.memories} hasMore={item.hasMore} />
@@ -1775,18 +1828,26 @@ function FeedPageInner() {
             if (item.kind === 'echoes-ask') {
               return (
                 <FeedBlockShell key={item.key} blockName="echoes-ask" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedEchoesSlimCard block={item.block} signedIn={!!user?.id} />
+                  {item.pending || !item.block ? (
+                    <FeedEchoesSlimSkeleton />
+                  ) : (
+                    <FeedEchoesSlimCard block={item.block} signedIn={!!user?.id} />
+                  )}
                 </FeedBlockShell>
               )
             }
             if (item.kind === 'people') {
               return (
                 <FeedBlockShell key={item.key} blockName="people" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedPeopleStrip
-                    people={item.people}
-                    followingIds={followingIds}
-                    onFollowed={(id) => setFollowedFromStrip((prev) => new Set(prev).add(id))}
-                  />
+                  {item.pending ? (
+                    <FeedPeopleStripSkeleton />
+                  ) : (
+                    <FeedPeopleStrip
+                      people={item.people}
+                      followingIds={followingIds}
+                      onFollowed={(id) => setFollowedFromStrip((prev) => new Set(prev).add(id))}
+                    />
+                  )}
                 </FeedBlockShell>
               )
             }
@@ -1800,7 +1861,11 @@ function FeedPageInner() {
             if (item.kind === 'shorts-strip') {
               return (
                 <FeedBlockShell key={item.key} blockName="shorts-strip" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedShortsStrip tiles={shortsStripTiles} />
+                  {shortsStripPending && shortsStripTiles.length === 0 ? (
+                    <FeedShortsStripSkeleton />
+                  ) : (
+                    <FeedShortsStrip tiles={shortsStripTiles} />
+                  )}
                 </FeedBlockShell>
               )
             }

@@ -493,6 +493,37 @@ export function EditProfilePageSkeleton() {
   )
 }
 
+/** Visitor open: real profile flow shell with identity + stat placeholders (not full-screen blackout). */
+export function ProfileVisitorShellSkeleton() {
+  const statLabels = ['posts', 'fans', 'following', 'lyrics'] as const
+  return (
+    <div className="margo-profile-flow-root">
+      <div className="margo-profile-page" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+        <div className="margo-profile-shell">
+          <div className="margo-profile-shell__left">
+            <div className="margo-profile-block--identity-surface">
+              <ProfileSurfaceIdentitySkeleton />
+            </div>
+            <div className="margo-profile-block--stats">
+              <div className="margo-profile-stats" aria-busy="true" aria-label="Loading profile stats">
+                {statLabels.map((label) => (
+                  <span key={label} className="margo-profile-stat">
+                    <span
+                      className="margo-profile-stat__value margo-profile-stat__value--skeleton margo-skeleton-shimmer"
+                      aria-hidden
+                    />
+                    <span className="margo-profile-stat__label">{label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** Identity row while visitor social flags resolve (same 64 avatar + name stack). */
 export function ProfileSurfaceIdentitySkeleton() {
   return (

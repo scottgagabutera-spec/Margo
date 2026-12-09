@@ -25,3 +25,26 @@ test('owner lyrics stat prefers server count when present', () => {
     15,
   )
 })
+
+test('pending lyrics stat returns null instead of zero while bundle loads', () => {
+  assert.equal(
+    profileLyricsStatCount({
+      isOwnProfile: true,
+      serverPostsCount: null,
+      publicPostsLoaded: 0,
+      ownerTabCount: 0,
+      pending: true,
+    }),
+    null,
+  )
+  assert.equal(
+    profileLyricsStatCount({
+      isOwnProfile: false,
+      serverPostsCount: 3,
+      publicPostsLoaded: 0,
+      ownerTabCount: 0,
+      pending: true,
+    }),
+    3,
+  )
+})

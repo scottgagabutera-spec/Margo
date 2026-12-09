@@ -3,9 +3,9 @@
 import type { MouseEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { PlusIcon } from '@/components/icons'
-import { MargoAvatar } from '@/components/margo-avatar'
+import { MargoAvatarStack } from '@/components/margo-avatar-stack'
 import type { EchoFeedBlockSnapshot } from '@/lib/echoes/types'
-import { formatAnswerCountShort } from '@/lib/echoes/set-list'
+import { formatAnswerCountCompact } from '@/lib/format-count'
 import { openFeedEchoesAnswer, openFeedEchoesSet } from '@/lib/feed-mix-nav'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { UI_FONT } from '@/lib/fonts'
@@ -21,7 +21,7 @@ export function FeedEchoesSlimCard({
 }) {
   const router = useRouter()
   const { requireAuth } = useAuthGate()
-  const avatars =
+  const avatarUrls =
     block.avatarUrls.length > 0
       ? block.avatarUrls
       : block.preview.map((p) => p.avatarUrl).filter((u): u is string => !!u)
@@ -53,13 +53,13 @@ export function FeedEchoesSlimCard({
           {block.title || 'What are you listening to?'}
         </p>
         <div className="margo-feed-echoes-slim__proof">
-          <span className="margo-feed-echoes-slim__avatars" aria-hidden>
-            {avatars.slice(0, 3).map((url, i) => (
-              <MargoAvatar key={`${url}-${i}`} size="xs" imageUrl={url} displayName="Member" />
-            ))}
-          </span>
+          <MargoAvatarStack
+            className="margo-feed-echoes-slim__avatars"
+            imageUrls={avatarUrls}
+            totalCount={block.answerCount}
+          />
           <span className="margo-feed-echoes-slim__count" style={{ fontFamily: font }}>
-            {formatAnswerCountShort(block.answerCount)} answered
+            {formatAnswerCountCompact(block.answerCount, 'answered')}
           </span>
         </div>
       </button>

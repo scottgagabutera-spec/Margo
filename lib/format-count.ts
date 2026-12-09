@@ -16,3 +16,29 @@ export function formatCount(count: number): string {
   }
   return `${Math.round(n / 1_000_000)}M`
 }
+
+/** Hub tiles, notification badges — integers only, capped at 99+. */
+export function formatCountBadge(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return ''
+  const n = Math.floor(count)
+  if (n > 99) return '99+'
+  return String(n)
+}
+
+/** Echoes surfaces: count + "answer(s)" with shared compact numerals. */
+export function formatAnswerCountLabel(count: number): string {
+  const n = Math.max(0, Math.floor(count))
+  return `${formatCount(n)} ${n === 1 ? 'answer' : 'answers'}`
+}
+
+/** Echoes slim card / feed strip (e.g. "1.2K answered"). */
+export function formatAnswerCountCompact(count: number, suffix = 'answered'): string {
+  const n = Math.max(0, Math.floor(count))
+  if (!suffix) return formatCount(n)
+  return `${formatCount(n)} ${suffix}`
+}
+
+/** Profile stat numbers (known counts only — use stat skeleton while null). */
+export function formatProfileStatCount(count: number): string {
+  return formatCount(count)
+}
