@@ -7562,20 +7562,43 @@ html, body {
 .margo-feed-skeleton-block {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(90deg, #1b1b24 25%, #272733 50%, #1b1b24 75%);
-  background-size: 200% 100%;
-  animation: margo-feed-skeleton-shimmer 1.4s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 0%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 38%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 78%, var(--bg)) 46%,
+    rgba(232, 197, 71, 0.14) 50%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 78%, var(--bg)) 54%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 62%,
+    color-mix(in srgb, var(--surface-elevated, var(--surface)) 88%, var(--bg)) 100%
+  );
+  background-size: 220% 100%;
+  animation: margo-feed-skeleton-shimmer 1.5s ease-in-out infinite;
 }
 @keyframes margo-feed-skeleton-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -200% 0; }
+  0% { background-position: 110% 0; }
+  100% { background-position: -110% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .margo-skeleton-shimmer,
   .margo-feed-skeleton-block {
     animation: none;
-    background: color-mix(in srgb, var(--border) 55%, transparent);
+    background: color-mix(in srgb, var(--border) 42%, var(--surface));
   }
+}
+.margo-feed-people-strip--skeleton .margo-feed-people-strip__portrait {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+}
+.margo-feed-people-strip--skeleton .margo-feed-people-strip__handle {
+  display: block;
+  width: 56px;
+  height: 10px;
+  border-radius: 4px;
+  border: none;
 }
 
 /* Full-surface auth / boot / tab paint — layout-matched shimmer (no logo ring) */

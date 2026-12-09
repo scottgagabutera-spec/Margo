@@ -20,6 +20,7 @@ test('formatCountBadge caps hub unread at 99+', () => {
   assert.equal(formatCountBadge(0), '')
   assert.equal(formatCountBadge(24), '24')
   assert.equal(formatCountBadge(100), '99+')
+  assert.equal(formatCountBadge(999), '99+')
 })
 
 test('formatProfileStatCount compact numerals', () => {

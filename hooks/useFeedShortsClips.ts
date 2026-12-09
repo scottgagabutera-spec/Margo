@@ -34,7 +34,7 @@ export function useFeedShortsClips(options: { enabled: boolean }) {
   })
   const { songs, loading: songsLoading } = useSongs({ enabled: options.enabled })
   const [disabledSongIds, setDisabledSongIds] = useState<Set<string>>(() => new Set())
-  const [disabledLoaded, setDisabledLoaded] = useState(false)
+  const [disabledLoaded, setDisabledLoaded] = useState(true)
 
   useEffect(() => {
     if (!options.enabled) return

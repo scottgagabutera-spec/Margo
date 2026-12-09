@@ -80,6 +80,7 @@ import {
 } from '@/lib/feed-subtab-scroll'
 import { writeScrollLive } from '@/lib/margo-scroll-live'
 import { FeedPeopleStrip } from '@/components/feed-people-strip'
+import { FeedPeopleStripSkeleton } from '@/components/feed-people-strip-skeleton'
 import { FeedMemoryPromoCard } from '@/components/feed-memory-promo-card'
 import { FeedShortsStrip } from '@/components/feed-shorts-strip'
 import { localDayKey } from '@/lib/feed-memory-card'
@@ -709,13 +710,16 @@ function FeedPageInner() {
   }, [feedItems])
 
   const [peopleSuggestions, setPeopleSuggestions] = useState<FeedLyricsPeopleSlot[]>([])
+  const [peopleSuggestionsLoading, setPeopleSuggestionsLoading] = useState(false)
 
   useEffect(() => {
     if (!user?.id || !feedLive) {
       setPeopleSuggestions([])
+      setPeopleSuggestionsLoading(false)
       return
     }
     let active = true
+    setPeopleSuggestionsLoading(true)
     void (async () => {
       const { data, error } = await supabase
         .from('profiles')
@@ -724,17 +728,20 @@ function FeedPageInner() {
         .neq('id', user.id)
         .order('created_at', { ascending: false })
         .limit(32)
-      if (!active || error) return
-      setPeopleSuggestions(
-        (data || [])
-          .filter((row) => row.username)
-          .map((row) => ({
-            id: row.id as string,
-            username: row.username as string,
-            displayName: (row.display_name as string) || (row.username as string),
-            avatarUrl: (row.avatar_url as string) || null,
-          })),
-      )
+      if (!active) return
+      if (!error) {
+        setPeopleSuggestions(
+          (data || [])
+            .filter((row) => row.username)
+            .map((row) => ({
+              id: row.id as string,
+              username: row.username as string,
+              displayName: (row.display_name as string) || (row.username as string),
+              avatarUrl: (row.avatar_url as string) || null,
+            })),
+        )
+      }
+      setPeopleSuggestionsLoading(false)
     })()
     return () => { active = false }
   }, [user?.id, feedLive])
@@ -761,7 +768,10 @@ function FeedPageInner() {
   }, [posts, user?.id, followingIds, peopleSuggestions])
 
   const memoriesUserKey = feedMemoriesUserKey(user?.id)
-  const { memories: feedMemories, loading: feedMemoriesLoading } = useFeedMemories(feedLive && sectorMounted('lyrics'), user?.id)
+  const { memories: feedMemories, loading: feedMemoriesLoading } = useFeedMemories(
+    feedLive && sectorShown('lyrics'),
+    user?.id,
+  )
   const {
     memories: feedGridMemories,
     loading: feedGridLoading,
@@ -819,6 +829,10 @@ function FeedPageInner() {
   const echoesBlockPending = feedLive && !echoesBlockReady
   const shortsStripPending =
     !isFeedShortsComingSoon() && feedLive && resolvedShortsLoading && !resolvedShortsMeetsMinimum
+  const memoriesRowPending =
+    feedLive && sectorShown('lyrics') && feedMemoriesLoading && feedMemories.length === 0
+  const peopleStripPending =
+    !!user?.id && feedLive && peopleSuggestionsLoading && peoplePool.length === 0
 
   useEffect(() => {
     if (!user?.id) {
@@ -1148,7 +1162,6 @@ function FeedPageInner() {
   })
   const bodyWantsSkeleton = (coldFeedSkeleton || welcomeGatePending)
     && !hasOnScreenPosts
-  const showFeedSkeleton = useDeferredSkeleton(bodyWantsSkeleton)
 
   const [deferPromoInsert, setDeferPromoInsert] = useState(false)
   useEffect(() => {
@@ -1166,6 +1179,9 @@ function FeedPageInner() {
       setDeferPromoInsert(true)
     }
   }, [listReady, lyricPostRows.length, user?.id, ownMemoryCount])
+
+  const showFeedSkeleton = useDeferredSkeleton(bodyWantsSkeleton)
+
   const includeMemoryPromoBlocks = shouldIncludeMemoryPromoBlocks({
     signedIn: !!user?.id,
     ownMemoryCount,
@@ -1187,6 +1203,8 @@ function FeedPageInner() {
       shortsStripPending,
       echoesBlock,
       echoesBlockPending,
+      memoriesRowPending,
+      peopleStripPending,
       memoryPromoBlocks: includeMemoryPromoBlocks,
     })
   }, [
@@ -1204,6 +1222,8 @@ function FeedPageInner() {
     shortsStripPending,
     echoesBlock,
     echoesBlockPending,
+    memoriesRowPending,
+    peopleStripPending,
     feedLive,
   ])
 
@@ -1789,7 +1809,7 @@ function FeedPageInner() {
             if (item.kind === 'memories-row') {
               return (
                 <FeedBlockShell key={item.key} blockName="memories-row" planKey={item.planKey} className="margo-feed-block-shell">
-                  {feedMemoriesLoading && item.memories.length === 0 ? (
+                  {item.pending || (feedMemoriesLoading && item.memories.length === 0) ? (
                     <FeedMemoriesRowSkeleton />
                   ) : (
                     <FeedMemoriesRow memories={item.memories} hasMore={item.hasMore} />
@@ -1811,11 +1831,15 @@ function FeedPageInner() {
             if (item.kind === 'people') {
               return (
                 <FeedBlockShell key={item.key} blockName="people" planKey={item.planKey} className="margo-feed-block-shell">
-                  <FeedPeopleStrip
-                    people={item.people}
-                    followingIds={followingIds}
-                    onFollowed={(id) => setFollowedFromStrip((prev) => new Set(prev).add(id))}
-                  />
+                  {item.pending ? (
+                    <FeedPeopleStripSkeleton />
+                  ) : (
+                    <FeedPeopleStrip
+                      people={item.people}
+                      followingIds={followingIds}
+                      onFollowed={(id) => setFollowedFromStrip((prev) => new Set(prev).add(id))}
+                    />
+                  )}
                 </FeedBlockShell>
               )
             }

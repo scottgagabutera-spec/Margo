@@ -14,7 +14,12 @@ export function shouldShowProfileSurfaceSection(
   if (opts.isOwnProfile) return true
   if (opts.reserveForCount != null && opts.reserveForCount > 0) return true
   if (opts.loading) {
-    return section === 'memories' || section === 'favorites'
+    return (
+      section === 'memories'
+      || section === 'favorites'
+      || section === 'signature'
+      || section === 'songsPreview'
+    )
   }
   return opts.hasContent
 }

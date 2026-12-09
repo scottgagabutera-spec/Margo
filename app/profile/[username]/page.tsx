@@ -35,8 +35,8 @@ import { readViewerFollowCache, writeViewerFollowCache } from '@/lib/viewer-foll
 import {
   FeedMemoriesGridSkeleton,
   FeedPostSkeletonList,
-  ProfilePageSkeleton,
   ProfileSurfaceIdentitySkeleton,
+  ProfileVisitorShellSkeleton,
 } from '@/components/margo-skeletons'
 import { formatProfileStatCount } from '@/lib/format-count'
 import { MargoPaneErrorBoundary } from '@/components/margo-pane-error-boundary'
@@ -864,7 +864,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
         .discog-row::-webkit-scrollbar { display: none; }
       `}</style>
 
-      {shouldShowProfileVisitorSkeleton(profile, notFound) && <ProfilePageSkeleton />}
+      {shouldShowProfileVisitorSkeleton(profile, notFound) ? <ProfileVisitorShellSkeleton /> : null}
 
       {!loading && notFound ? (
         <p className="margo-sr-only">Founding Listener — profile not available.</p>
