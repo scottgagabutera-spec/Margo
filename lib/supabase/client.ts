@@ -137,6 +137,13 @@ export async function signOutBrowser() {
     /* profile cache optional */
   }
   try {
+    const { clearMargoReturn, clearFeedReturnPending } = await import('@/lib/margo-feed-return')
+    clearMargoReturn()
+    clearFeedReturnPending()
+  } catch {
+    /* optional */
+  }
+  try {
     const { clearAllPageResumes } = await import('@/lib/margo-page-resume')
     const { clearDiscoverDepth } = await import('@/lib/margo-discover-depth')
     const { clearSearchUnderlayFreeze } = await import('@/lib/margo-search-underlay')

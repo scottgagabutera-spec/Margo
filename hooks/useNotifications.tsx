@@ -12,6 +12,7 @@ import {
   snapshotReadAt,
   unreadNotificationIdsForUser,
 } from '@/lib/notifications/read-state'
+import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
 
 // Cookie-session client (Phase 4 bridge). Reads/writes notifications under
 // RLS require the JWT from the auth cookie — the old localStorage client 401s.
@@ -93,6 +94,17 @@ async function loadActorMap(actorIds: string[]): Promise<Map<string, ActorIdenti
     })
   }
   return map
+}
+
+function isNotificationRow(raw: unknown): raw is NotificationRow {
+  if (!raw || typeof raw !== 'object') return false
+  const r = raw as NotificationRow
+  return (
+    typeof r.id === 'string'
+    && typeof r.recipient_id === 'string'
+    && typeof r.type === 'string'
+    && typeof r.created_at === 'string'
+  )
 }
 
 function mapRow(row: NotificationRow, actors: Map<string, ActorIdentity>): Notification {
@@ -250,16 +262,40 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
             return
           }
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const id = (payload.new as { id?: string } | null)?.id
+            const rawNew = payload.new
+            if (isNotificationRow(rawNew) && rawNew.recipient_id === userId) {
+              const quick = mapRow(rawNew, new Map())
+              if (active) {
+                setNotifications((prev) => {
+                  const without = prev.filter((n) => n.id !== quick.id)
+                  return [quick, ...without].sort(
+                    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+                  )
+                })
+                if (quick.type === 'founding_creator') {
+                  dispatchFoundingProgramChanged()
+                  void import('@/lib/profile-warm').then(({ clearProfileWarmCache }) => {
+                    clearProfileWarmCache()
+                  })
+                }
+              }
+            }
+            const id = (rawNew as { id?: string } | null)?.id
             if (!id) return
             const mapped = await fetchOneNotificationMapped(id)
-            if (!mapped || !active) return
+            if (!mapped || !active) {
+              if (active) void refetch()
+              return
+            }
             setNotifications((prev) => {
               const without = prev.filter((n) => n.id !== mapped.id)
               return [mapped, ...without].sort(
                 (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
               )
             })
+            if (mapped.type === 'founding_creator') {
+              dispatchFoundingProgramChanged()
+            }
           }
         }
       )

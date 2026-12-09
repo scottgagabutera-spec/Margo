@@ -22,6 +22,7 @@ import { TYPE, UI_FONT, LYRIC_FONT } from '@/lib/fonts'
 import { ProfileLinksRow } from '@/components/profile-links-row'
 import { ProfileImageLightbox } from '@/components/profile-image-lightbox'
 import {
+  clearProfileWarmCache,
   fetchProfilePeek,
   patchProfileSurface,
   peekProfileCache,
@@ -82,6 +83,7 @@ import { useMargoPageResume } from '@/hooks/useMargoPageResume'
 import { profileResumeKey } from '@/lib/margo-page-resume'
 import { partnerUnreadForProfileUsername } from '@/lib/profile-partner-unread'
 import { shouldShowProfileVisitorSkeleton } from '@/lib/profile-visitor-paint'
+import { MARGO_FOUNDING_PROGRAM_CHANGED_EVENT } from '@/lib/founding-creators/program-live'
 
 const supabase = createClient()
 
@@ -236,6 +238,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
   const posts = useAuthorScopedPosts ? authorScopedPosts : feedPosts
   const cached = username ? peekProfileCache(username) : null
   const [profile, setProfile] = useState<ProfileData | null>(cached?.profile ?? null)
+  const [foundingProgramLive, setFoundingProgramLive] = useState(false)
   const [loading, setLoading] = useState(
     () => !(username && profileHasRenderableCache(username)),
   )
@@ -370,6 +373,22 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
     })
     return () => { active = false }
   }, [username])
+
+  const isOwnProfileEarly =
+    !!identity?.username && username.toLowerCase() === identity.username.toLowerCase()
+
+  useEffect(() => {
+    if (!isOwnProfileEarly || !username) return
+    const onFounding = () => {
+      setFoundingProgramLive(true)
+      clearProfileWarmCache()
+      void warmProfile(username).then((bundle) => {
+        if (bundle?.profile) setProfile(bundle.profile)
+      })
+    }
+    window.addEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+    return () => window.removeEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+  }, [isOwnProfileEarly, username])
 
   useEffect(() => {
     const onSurface = (e: Event) => {
@@ -975,7 +994,10 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
 
             {isOwnProfile && profile.id ? (
               <div className="margo-profile-block--founding-progress">
-                <FoundingCreatorProgressCard profileId={profile.id} />
+                <FoundingCreatorProgressCard
+                  profileId={profile.id}
+                  enabled={!!profile.isFoundingCreator || foundingProgramLive}
+                />
               </div>
             ) : null}
 

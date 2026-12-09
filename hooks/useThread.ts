@@ -6,6 +6,7 @@ import { useMessaging } from '@/hooks/useMessaging'
 import { isPartnerUuid } from '@/lib/messages/partner-key'
 import { resolveMessageEligibility, type FollowStatus } from '@/lib/message-eligibility'
 import { resolveThreadPartner } from '@/lib/resolve-thread-partner'
+import { markMessageNotificationsReadForMessageIds } from '@/lib/notifications/founding-welcome-read-sync'
 
 const supabase = createClient()
 
@@ -81,6 +82,7 @@ export function useThread(partnerKey: string) {
       // Optimistic badge/inbox clear; Realtime reload on MessagingProvider confirms.
       clearUnreadForPartner(other.id)
       await supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds)
+      void markMessageNotificationsReadForMessageIds(supabase, uid, unreadIds)
     }
   }, [clearUnreadForPartner])
 

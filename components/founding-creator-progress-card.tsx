@@ -1,42 +1,57 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { FoundingCreatorBadge } from '@/components/founding-creator-badge'
+import { MARGO_FOUNDING_PROGRAM_CHANGED_EVENT } from '@/lib/founding-creators/program-live'
+import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
+import {
+  normalizeFoundingCreatorProgress,
+  type FoundingCreatorProgressView,
+} from '@/lib/founding-creators/normalize-progress'
 
-type Progress = {
-  weeks_completed: number
-  required_weeks: number
-  percent: number
-  program_week: number
-  term_weeks: number
-  posted_this_week: boolean
-}
-
-export function FoundingCreatorProgressCard({ profileId }: { profileId: string }) {
+export function FoundingCreatorProgressCard({
+  profileId,
+  enabled,
+}: {
+  profileId: string
+  enabled: boolean
+}) {
   const [loading, setLoading] = useState(true)
-  const [progress, setProgress] = useState<Progress | null>(null)
+  const [progress, setProgress] = useState<FoundingCreatorProgressView | null>(null)
+
+  const loadProgress = useCallback(async () => {
+    if (!enabled) {
+      setProgress(null)
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    const supabase = createClient()
+    const { data, error } = await supabase.rpc('founding_creator_progress', {
+      p_profile_id: profileId,
+    })
+    if (error) {
+      setProgress(null)
+    } else {
+      setProgress(normalizeFoundingCreatorProgress(data))
+    }
+    setLoading(false)
+  }, [profileId, enabled])
 
   useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      setLoading(true)
-      const supabase = createClient()
-      const { data, error } = await supabase.rpc('founding_creator_progress', {
-        p_profile_id: profileId,
-      })
-      if (cancelled) return
-      if (error || !data) {
-        setProgress(null)
-      } else {
-        setProgress(data as Progress)
-      }
-      setLoading(false)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [profileId])
+    void loadProgress()
+  }, [loadProgress])
+
+  useForegroundCatchup(loadProgress, enabled)
+
+  useEffect(() => {
+    const onChange = () => { void loadProgress() }
+    window.addEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onChange)
+    return () => window.removeEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onChange)
+  }, [loadProgress])
+
+  if (!enabled) return null
 
   if (loading) {
     return (
