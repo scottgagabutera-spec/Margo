@@ -7,7 +7,12 @@ import { isMargoBrandUsername } from '../margo-brand-account.ts'
 export function isConversationAccepted(
   mutualFollow: boolean,
   viewerHasReplied: boolean,
-  otherUsername: string,
+  otherUsername: string | null | undefined,
+  otherUserId?: string | null,
+  brandPartnerIds?: ReadonlySet<string> | null,
 ): boolean {
-  return mutualFollow || viewerHasReplied || isMargoBrandUsername(otherUsername)
+  if (mutualFollow || viewerHasReplied) return true
+  if (isMargoBrandUsername(otherUsername)) return true
+  if (otherUserId && brandPartnerIds?.has(otherUserId)) return true
+  return false
 }

@@ -15,6 +15,7 @@ import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
 import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
 import { isConversationAccepted } from '@/lib/messaging/conversation-accepted'
+import { buildBrandPartnerIdSet } from '@/lib/messaging/brand-partner-ids'
 
 const supabase = createClient()
 
@@ -110,6 +111,11 @@ async function buildConversationsFromMessages(
   ])
 
   const profileMap = new Map((profiles || []).map(p => [p.id, p]))
+  const brandPartnerIds = buildBrandPartnerIdSet(
+  (profiles || []).map((p) => ({ id: p.id, username: p.username })),
+    msgs,
+    uid,
+  )
   const iFollow = new Set((followsOut || []).filter(f => f.status === 'accepted').map(f => f.followee_id))
   const followsMe = new Set((followsIn || []).filter(f => f.status === 'accepted').map(f => f.follower_id))
 
@@ -134,7 +140,13 @@ async function buildConversationsFromMessages(
           senderId: last.sender_id,
         },
         unreadCount,
-        accepted: isConversationAccepted(mutual, iHaveReplied, profile?.username || ''),
+        accepted: isConversationAccepted(
+          mutual,
+          iHaveReplied,
+          profile?.username,
+          otherId,
+          brandPartnerIds,
+        ),
       }
     })
   )
