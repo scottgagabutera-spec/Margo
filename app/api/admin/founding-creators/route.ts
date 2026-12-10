@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { assertAdmin } from '@/lib/admin-auth'
-import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { formatFoundingAdminDeliveryMessage } from '@/lib/founding-creators/admin-delivery-response'
 import {
   deliverFoundingFirstActivation,
   deliverFoundingProgramEnded,
   deliverFoundingReactivation,
+  deliverActiveCycleRedelivery,
   isFoundingDeliveryOk,
+  isFoundingDeliveryAlreadyDelivered,
 } from '@/lib/founding-creators/lifecycle-delivery'
+import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
 function normalizeUsername(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const trimmed = raw.trim().replace(/^@/, '')
   return trimmed.length > 0 ? trimmed : null
+}
+
+function deliveryPayload(delivery: Awaited<ReturnType<typeof deliverFoundingFirstActivation>>) {
+  return {
+    notification: delivery.notification,
+    message: delivery.message,
+    messageId: delivery.messageId,
+    eventKey: delivery.eventKey,
+  }
 }
 
 /** Service-role snapshot of founding_creators_overview for /admin. */
@@ -124,7 +136,7 @@ export async function POST(request: NextRequest) {
 
   const { data: existing, error: existingErr } = await admin
     .from('founding_creators')
-    .select('status')
+    .select('status, joined_at')
     .eq('profile_id', profile.id)
     .maybeSingle()
 
@@ -133,18 +145,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: existingErr.message }, { status: 500 })
   }
 
-  if (existing && existing.status !== 'ended') {
-    return NextResponse.json(
-      { error: 'Profile is already in the founding program' },
-      { status: 409 },
-    )
-  }
+  let lifecycle: 'first_activation' | 'reactivation' = 'first_activation'
+  let delivery: Awaited<ReturnType<typeof deliverFoundingFirstActivation>>
 
-  const isReactivation = existing?.status === 'ended'
-  const joinedAt = new Date().toISOString()
-  let enrollError: { message: string } | null = null
-
-  if (isReactivation) {
+  if (!existing) {
+    const joinedAt = new Date().toISOString()
+    const { error } = await admin.from('founding_creators').insert({
+      profile_id: profile.id,
+      status: 'active',
+      source,
+      notes,
+      joined_at: joinedAt,
+    })
+    if (error) {
+      console.error('[admin/founding-creators] POST enroll', error.message)
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    delivery = await deliverFoundingFirstActivation(admin, profile.id, joinedAt)
+  } else if (existing.status === 'ended') {
+    lifecycle = 'reactivation'
+    const joinedAt = new Date().toISOString()
     const { error } = await admin
       .from('founding_creators')
       .update({
@@ -154,35 +174,26 @@ export async function POST(request: NextRequest) {
         joined_at: joinedAt,
       })
       .eq('profile_id', profile.id)
-    enrollError = error
+    if (error) {
+      console.error('[admin/founding-creators] POST reactivate', error.message)
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    delivery = await deliverFoundingReactivation(admin, profile.id, joinedAt)
   } else {
-    const { error } = await admin.from('founding_creators').insert({
-      profile_id: profile.id,
-      status: 'active',
-      source,
-      notes,
-      joined_at: joinedAt,
-    })
-    enrollError = error
+    const joinedAt = existing.joined_at as string
+    const redeliver = await deliverActiveCycleRedelivery(admin, profile.id, joinedAt)
+    lifecycle = redeliver.lifecycle
+    delivery = redeliver.result
   }
 
-  if (enrollError) {
-    console.error('[admin/founding-creators] POST enroll', enrollError.message)
-    return NextResponse.json({ error: enrollError.message }, { status: 500 })
-  }
-
-  const delivery = isReactivation
-    ? await deliverFoundingReactivation(admin, profile.id, joinedAt)
-    : await deliverFoundingFirstActivation(admin, profile.id)
-
+  const formatted = formatFoundingAdminDeliveryMessage(lifecycle, delivery)
   if (!isFoundingDeliveryOk(delivery)) {
     return NextResponse.json(
       {
-        error: isReactivation
-          ? 'Reactivated enrollment saved but reactivation message could not be delivered'
-          : 'Enrolled but founding welcome could not be delivered',
-        lifecycle: isReactivation ? 'reactivation' : 'first_activation',
-        delivery,
+        error: formatted.message,
+        lifecycle,
+        delivery: deliveryPayload(delivery),
+        complete: false,
       },
       { status: 500 },
     )
@@ -190,14 +201,12 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    complete: true,
+    alreadyDelivered: isFoundingDeliveryAlreadyDelivered(delivery),
+    message: formatted.message,
     username: profile.username,
-    lifecycle: isReactivation ? 'reactivation' : 'first_activation',
-    delivery: {
-      notification: delivery.notification,
-      message: delivery.message,
-      messageId: delivery.messageId,
-      eventKey: delivery.eventKey,
-    },
+    lifecycle,
+    delivery: deliveryPayload(delivery),
   })
 }
 
@@ -231,34 +240,43 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   }
 
-  const endedAt = new Date().toISOString()
-
-  const { data: updated, error } = await admin
+  const { data: enrollment, error: enrollErr } = await admin
     .from('founding_creators')
-    .update({ status: 'ended' })
+    .select('status, joined_at')
     .eq('profile_id', profile.id)
-    .neq('status', 'ended')
-    .select('profile_id, status')
     .maybeSingle()
 
-  if (error) {
-    console.error('[admin/founding-creators] PATCH', error.message)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  if (enrollErr) {
+    console.error('[admin/founding-creators] PATCH enrollment', enrollErr.message)
+    return NextResponse.json({ error: enrollErr.message }, { status: 500 })
   }
-  if (!updated) {
-    return NextResponse.json(
-      { error: 'No active founding enrollment for this profile' },
-      { status: 404 },
-    )
+  if (!enrollment) {
+    return NextResponse.json({ error: 'No founding enrollment for this profile' }, { status: 404 })
   }
 
-  const delivery = await deliverFoundingProgramEnded(admin, profile.id, endedAt)
+  const cycleJoinedAt = enrollment.joined_at as string
+
+  if (enrollment.status !== 'ended') {
+    const { error } = await admin
+      .from('founding_creators')
+      .update({ status: 'ended' })
+      .eq('profile_id', profile.id)
+    if (error) {
+      console.error('[admin/founding-creators] PATCH', error.message)
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+  }
+
+  const delivery = await deliverFoundingProgramEnded(admin, profile.id, cycleJoinedAt)
+  const formatted = formatFoundingAdminDeliveryMessage('ended', delivery)
+
   if (!isFoundingDeliveryOk(delivery)) {
     return NextResponse.json(
       {
-        error: 'Membership ended in the database but end notification could not be delivered',
+        error: formatted.message,
         lifecycle: 'ended',
-        delivery,
+        delivery: deliveryPayload(delivery),
+        complete: false,
       },
       { status: 500 },
     )
@@ -266,14 +284,12 @@ export async function PATCH(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    complete: true,
+    alreadyDelivered: isFoundingDeliveryAlreadyDelivered(delivery),
+    message: formatted.message,
     username: profile.username,
     status: 'ended',
     lifecycle: 'ended',
-    delivery: {
-      notification: delivery.notification,
-      message: delivery.message,
-      messageId: delivery.messageId,
-      eventKey: delivery.eventKey,
-    },
+    delivery: deliveryPayload(delivery),
   })
 }

@@ -5,18 +5,20 @@ import {
   deliverFoundingFirstActivation,
   deliverFoundingProgramEnded,
   deliverFoundingReactivation,
+  isFoundingDeliveryOk,
 } from './lifecycle-delivery.ts'
 import { foundingCycleEventKey } from './lifecycle-event-keys.ts'
+import { formatFoundingAdminDeliveryMessage } from './admin-delivery-response.ts'
 
 type Row = Record<string, unknown>
 
 const BRAND_ID = '063d94b6-9460-43b3-9c4a-91fa8fe9f635'
 
-function buildMockAdmin() {
+function buildMockAdmin(opts?: { failFoundingNotificationInsert?: boolean }) {
   const events: Row[] = []
   const notifications: Row[] = []
   const messages: Row[] = []
-  let messageAlertRead = false
+  let foundingNotifInsertFails = opts?.failFoundingNotificationInsert ?? false
 
   const admin = {
     from(table: string) {
@@ -39,6 +41,20 @@ function buildMockAdmin() {
       }
       if (table === 'founding_creator_events') {
         return {
+          select(_cols?: string) {
+            return {
+              eq(_f: string, val: unknown) {
+                this._eqVal = val
+                return this
+              },
+              async maybeSingle() {
+                const hit = events.find(
+                  (e) => e.profile_id === this._eqVal || e.event_key === this._eqVal,
+                )
+                return { data: hit ? { event_key: hit.event_key } : null, error: null }
+              },
+            }
+          },
           insert: async (row: Row) => {
             const dup = events.some(
               (e) => e.profile_id === row.profile_id && e.event_key === row.event_key,
@@ -51,12 +67,16 @@ function buildMockAdmin() {
       }
       if (table === 'messages') {
         const api = {
-          _filters: [] as Row[],
-          select() {
+          _filters: [] as { f: string; v: unknown; op?: string }[],
+          select(_cols?: string) {
             return api
           },
           eq(f: string, v: unknown) {
             api._filters.push({ f, v })
+            return api
+          },
+          gte(f: string, v: unknown) {
+            api._filters.push({ f, v, op: 'gte' })
             return api
           },
           order() {
@@ -67,13 +87,19 @@ function buildMockAdmin() {
           },
           async maybeSingle() {
             const hit = messages.find((m) =>
-              api._filters.every(({ f, v }) => (m as Row)[f] === v),
+              api._filters.every(({ f, v, op }) => {
+                if (op === 'gte') {
+                  return new Date(m.created_at as string).getTime() >= new Date(v as string).getTime()
+                }
+                return (m as Row)[f] === v
+              }),
             )
             return { data: hit ? { id: hit.id } : null, error: null }
           },
           insert(row: Row) {
             const id = `msg-${messages.length + 1}`
-            messages.push({ ...row, id })
+            const created_at = (row.created_at as string) || new Date().toISOString()
+            messages.push({ ...row, id, created_at })
             notifications.push({
               id: `n-msg-${id}`,
               recipient_id: row.recipient_id,
@@ -102,6 +128,7 @@ function buildMockAdmin() {
           eq(field: string, val: unknown) {
             if (field === 'recipient_id') query._recipient = val as string
             if (field === 'type') query._type = val as string
+            if (field === 'id') query._id = val as string
             return query
           },
           filter(_col: string, _op: string, val: string) {
@@ -114,6 +141,7 @@ function buildMockAdmin() {
           async maybeSingle() {
             const hit = notifications.find((n) => {
               const data = n.data as Row | undefined
+              if (query._id) return n.id === query._id
               return (
                 n.recipient_id === query._recipient
                 && n.type === query._type
@@ -126,9 +154,12 @@ function buildMockAdmin() {
             return query
           },
           insert: async (row: Row) => {
+            if (row.type === 'founding_creator' && foundingNotifInsertFails) {
+              foundingNotifInsertFails = false
+              return { error: { message: 'simulated notification failure' } }
+            }
             const id = `n-${notifications.length + 1}`
             notifications.push({ ...row, id })
-            if (row.type === 'message') messageAlertRead = false
             return { error: null }
           },
           update(payload: Row) {
@@ -144,17 +175,6 @@ function buildMockAdmin() {
                   return state
                 },
                 is() {
-                  for (const n of notifications) {
-                    if (
-                      n.type === state.type
-                      && n.recipient_id === state.recipient_id
-                      && (!state.message_id || n.message_id === state.message_id)
-                      && !n.read_at
-                    ) {
-                      n.read_at = payload.read_at
-                      if (state.type === 'message') messageAlertRead = true
-                    }
-                  }
                   return { error: null }
                 },
               }
@@ -174,8 +194,10 @@ function buildMockAdmin() {
       }
       throw new Error(`unexpected ${table}`)
     },
+    events,
+    notifications,
+    messages,
   }
-
   return {
     admin: admin as unknown as import('@supabase/supabase-js').SupabaseClient,
     events,
@@ -185,59 +207,94 @@ function buildMockAdmin() {
 }
 
 describe('founding lifecycle delivery', () => {
-  test('first activation creates one welcome notification and one DM', async () => {
-    const { admin, notifications, messages } = buildMockAdmin()
-    const result = await deliverFoundingFirstActivation(admin, 'member-1')
-    assert.equal(result.notification, 'sent')
-    assert.equal(result.message, 'sent')
-    assert.equal(messages.length, 1)
-    assert.equal(messages[0]!.body, FOUNDING_CREATOR_MESSAGES.welcome)
-    assert.equal(
-      notifications.filter((n) => n.type === 'founding_creator').length,
-      1,
-    )
+  test('end key is program_ended_<joined_at> and stable on retry', async () => {
+    const { admin, messages } = buildMockAdmin()
+    const joinedAt = '2026-12-10T12:00:00.000Z'
+    const expectedKey = foundingCycleEventKey('program_ended', joinedAt)
+    const first = await deliverFoundingProgramEnded(admin, 'member-1', joinedAt)
+    const second = await deliverFoundingProgramEnded(admin, 'member-1', joinedAt)
+    assert.equal(first.eventKey, expectedKey)
+    assert.equal(second.eventKey, expectedKey)
+    assert.equal(first.messageId, second.messageId)
+    assert.equal(messages.filter((m) => m.body === FOUNDING_CREATOR_MESSAGES.program_ended).length, 1)
   })
 
-  test('ending membership creates end notification and DM', async () => {
-    const { admin, notifications, messages } = buildMockAdmin()
-    const endedAt = '2026-12-10T12:00:00.000Z'
-    const result = await deliverFoundingProgramEnded(admin, 'member-1', endedAt)
-    assert.equal(result.eventKey, foundingCycleEventKey('program_ended', endedAt))
-    assert.equal(result.notification, 'sent')
-    assert.equal(result.message, 'sent')
-    assert.equal(messages[0]!.body, FOUNDING_CREATOR_MESSAGES.program_ended)
-    assert.equal(notifications.length, 2)
-  })
-
-  test('reactivation creates new notification and DM without duplicating welcome', async () => {
-    const { admin, notifications, messages, events } = buildMockAdmin()
-    await deliverFoundingFirstActivation(admin, 'member-1')
-    const joinedAt = '2026-12-11T08:00:00.000Z'
-    const re = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
-    assert.equal(re.notification, 'sent')
-    assert.equal(re.message, 'sent')
-    assert.equal(messages.length, 2)
-    assert.equal(messages[1]!.body, FOUNDING_CREATOR_MESSAGES.reactivated)
+  test('next end cycle after reactivate uses a different message_id', async () => {
+    const { admin, messages } = buildMockAdmin()
+    const joinedA = '2026-12-01T08:00:00.000Z'
+    const joinedB = '2026-12-15T08:00:00.000Z'
+    messages.push({
+      id: 'old-end',
+      sender_id: BRAND_ID,
+      recipient_id: 'member-1',
+      body: FOUNDING_CREATOR_MESSAGES.program_ended,
+      created_at: '2026-12-02T00:00:00.000Z',
+    })
+    const endB = await deliverFoundingProgramEnded(admin, 'member-1', joinedB)
+    assert.notEqual(endB.messageId, 'old-end')
     assert.equal(
-      notifications.filter((n) => n.type === 'founding_creator').length,
+      messages.filter((m) => m.body === FOUNDING_CREATOR_MESSAGES.program_ended).length,
       2,
     )
-    assert.equal(events.filter((e) => e.event_key === 'welcome').length, 1)
-    assert.ok(events.some((e) => String(e.event_key).startsWith('reactivated_')))
   })
 
-  test('retrying the same cycle does not duplicate delivery', async () => {
-    const { admin, notifications, messages } = buildMockAdmin()
-    const joinedAt = '2026-12-11T08:00:00.000Z'
+  test('DM succeeds and notification fails: retry adds notification without second DM', async () => {
+    const { admin, notifications, messages } = buildMockAdmin({
+      failFoundingNotificationInsert: true,
+    })
+    const joinedAt = '2020-01-01T08:00:00.000Z'
     const first = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
-    const second = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
-    assert.equal(first.notification, 'sent')
-    assert.equal(second.notification, 'skipped')
-    assert.equal(second.message, 'skipped')
+    assert.equal(first.message, 'sent')
+    assert.equal(first.notification, 'pending')
+    assert.equal(isFoundingDeliveryOk(first), false)
     assert.equal(messages.length, 1)
-    assert.equal(
-      notifications.filter((n) => n.type === 'founding_creator').length,
-      1,
-    )
+    assert.equal(notifications.filter((n) => n.type === 'founding_creator').length, 0)
+
+    const second = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
+    assert.equal(second.message, 'skipped')
+    assert.equal(second.messageId, first.messageId)
+    assert.equal(second.notification, 'sent')
+    assert.equal(isFoundingDeliveryOk(second), true)
+    assert.equal(messages.length, 1)
+    assert.equal(notifications.filter((n) => n.type === 'founding_creator').length, 1)
+  })
+
+  test('pending is not treated as success', () => {
+    const result = {
+      notification: 'pending' as const,
+      message: 'sent' as const,
+      messageId: 'm1',
+      eventKey: 'reactivated_x',
+    }
+    assert.equal(isFoundingDeliveryOk(result), false)
+    const formatted = formatFoundingAdminDeliveryMessage('reactivation', result)
+    assert.equal(formatted.complete, false)
+    assert.match(formatted.message, /incomplete/i)
+  })
+
+  test('one channel skipped while other pending reports incomplete', () => {
+    const result = {
+      notification: 'pending' as const,
+      message: 'skipped' as const,
+      messageId: 'm1',
+      eventKey: 'x',
+    }
+    assert.equal(isFoundingDeliveryOk(result), false)
+    const formatted = formatFoundingAdminDeliveryMessage('ended', result)
+    assert.equal(formatted.complete, false)
+    assert.match(formatted.message, /Notification: pending/)
+    assert.match(formatted.message, /DM: skipped/)
+  })
+
+  test('reactivated key stays distinct from welcome and program_ended', async () => {
+    const { admin } = buildMockAdmin()
+    const joinedAt = '2026-12-11T08:00:00.000Z'
+    const welcome = await deliverFoundingFirstActivation(admin, 'member-1', joinedAt)
+    const re = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
+    const endKey = foundingCycleEventKey('program_ended', joinedAt)
+    assert.equal(welcome.eventKey, 'welcome')
+    assert.equal(re.eventKey, foundingCycleEventKey('reactivated', joinedAt))
+    assert.notEqual(re.eventKey, welcome.eventKey)
+    assert.notEqual(re.eventKey, endKey)
   })
 })

@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { OFFICIAL_MESSAGING_SENDER_PROFILE_IDS } from '../messaging/official-sender-profile-ids.ts'
 import { isMargoBrandUsername } from '../margo-brand-account.ts'
 import { FOUNDING_CREATOR_MESSAGES } from './messages.ts'
-import { deliverFoundingCreatorEvent } from './notify.ts'
 import { foundingCycleEventKey } from './lifecycle-event-keys.ts'
 
 export type WelcomeChannelStatus = 'sent' | 'skipped' | 'failed' | 'pending' | 'no_system_sender'
@@ -36,6 +35,20 @@ type FoundingNotificationData = {
   kind?: string
   body?: string
   message_id?: string
+}
+
+function channelComplete(status: WelcomeChannelStatus): boolean {
+  return status === 'sent' || status === 'skipped'
+}
+
+export function isFoundingDeliveryOk(result: FoundingLifecycleDeliveryResult): boolean {
+  return channelComplete(result.notification) && channelComplete(result.message)
+}
+
+export function isFoundingDeliveryAlreadyDelivered(
+  result: FoundingLifecycleDeliveryResult,
+): boolean {
+  return result.notification === 'skipped' && result.message === 'skipped'
 }
 
 async function reserveEventKey(
@@ -79,21 +92,44 @@ async function findLifecycleNotification(
   }
 }
 
-async function findLifecycleMessage(
+async function findLifecycleMessageForCycle(
   admin: SupabaseClient,
   profileId: string,
   senderId: string,
   body: string,
+  cycleAnchorIso: string | null,
+  linkedMessageId?: string | null,
 ): Promise<{ id: string } | null> {
-  const { data, error } = await admin
+  if (linkedMessageId) {
+    const { data, error } = await admin
+      .from('messages')
+      .select('id')
+      .eq('id', linkedMessageId)
+      .eq('recipient_id', profileId)
+      .maybeSingle()
+    if (error) {
+      console.error('[founding-creators/lifecycle-delivery] linked message lookup', error.message)
+      return null
+    }
+    if (data?.id) return { id: data.id as string }
+  }
+
+  let query = admin
     .from('messages')
-    .select('id')
+    .select('id, created_at')
     .eq('recipient_id', profileId)
     .eq('sender_id', senderId)
     .eq('body', body)
+
+  if (cycleAnchorIso) {
+    query = query.gte('created_at', cycleAnchorIso)
+  }
+
+  const { data, error } = await query
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
+
   if (error) {
     console.error('[founding-creators/lifecycle-delivery] message lookup', error.message)
     return null
@@ -122,75 +158,125 @@ async function patchNotificationMessageLink(
     .eq('id', notificationId)
 }
 
-async function deliverFoundingLifecycleChannels(
+async function insertFoundingNotificationIfMissing(
   admin: SupabaseClient,
   profileId: string,
   eventKey: string,
   body: string,
+  messageId: string | null,
+): Promise<WelcomeChannelStatus> {
+  const existing = await findLifecycleNotification(admin, profileId, eventKey)
+  if (existing?.id) {
+    if (messageId) {
+      await patchNotificationMessageLink(
+        admin,
+        existing.id,
+        eventKey,
+        existing.data,
+        body,
+        messageId,
+      )
+    }
+    return 'skipped'
+  }
+
+  const payload: { kind: string; body: string; message_id?: string } = {
+    kind: eventKey,
+    body,
+  }
+  if (messageId) payload.message_id = messageId
+
+  const { error } = await admin.from('notifications').insert({
+    recipient_id: profileId,
+    type: 'founding_creator',
+    actor_id: null,
+    data: payload,
+  })
+  if (error) {
+    console.error('[founding-creators/lifecycle-delivery] notification insert', eventKey, error.message)
+    return 'pending'
+  }
+  return 'sent'
+}
+
+type LifecycleDeliverArgs = {
+  eventKey: string
+  body: string
+  /** Inclusive lower bound for cycle-scoped DM dedupe (omit for lifetime welcome only). */
+  cycleAnchorIso: string | null
+}
+
+async function deliverFoundingLifecycleChannels(
+  admin: SupabaseClient,
+  profileId: string,
+  args: LifecycleDeliverArgs,
 ): Promise<FoundingLifecycleDeliveryResult> {
+  const { eventKey, body, cycleAnchorIso } = args
+
   const eventState = await reserveEventKey(admin, profileId, eventKey)
   if (eventState === 'failed') {
     return { notification: 'failed', message: 'failed', messageId: null, eventKey }
   }
 
   const senderId = await resolveOfficialMessagingSenderId(admin)
-  const [existingNotification, existingMessage] = await Promise.all([
-    findLifecycleNotification(admin, profileId, eventKey),
-    senderId ? findLifecycleMessage(admin, profileId, senderId, body) : Promise.resolve(null),
-  ])
+  const existingNotification = await findLifecycleNotification(admin, profileId, eventKey)
+  const linkedId = existingNotification?.data?.message_id ?? null
 
-  let messageId = existingMessage?.id ?? null
-  let messageStatus: WelcomeChannelStatus = messageId ? 'skipped' : 'no_system_sender'
+  let messageId: string | null = null
+  let messageStatus: WelcomeChannelStatus = 'no_system_sender'
 
-  if (!messageId && senderId) {
-    const { data: inserted, error } = await admin
-      .from('messages')
-      .insert({
-        sender_id: senderId,
-        recipient_id: profileId,
-        body,
-      })
-      .select('id')
-      .maybeSingle()
-    if (error) {
-      const again = await findLifecycleMessage(admin, profileId, senderId, body)
-      if (again?.id) {
-        messageId = again.id
-        messageStatus = 'skipped'
-      } else {
-        console.error('[founding-creators/lifecycle-delivery] message insert', error.message)
-        messageStatus = 'failed'
-      }
-    } else if (inserted?.id) {
-      messageId = inserted.id as string
-      messageStatus = 'sent'
-    }
-  }
-
-  let notificationStatus: WelcomeChannelStatus
-
-  if (existingNotification) {
-    if (messageId) {
-      await patchNotificationMessageLink(
-        admin,
-        existingNotification.id,
-        eventKey,
-        existingNotification.data,
-        body,
-        messageId,
-      )
-    }
-    notificationStatus = 'skipped'
-  } else {
-    const delivered = await deliverFoundingCreatorEvent(
+  if (senderId) {
+    const existingMessage = await findLifecycleMessageForCycle(
       admin,
       profileId,
-      eventKey,
+      senderId,
       body,
-      messageId,
+      cycleAnchorIso,
+      linkedId,
     )
-    notificationStatus = delivered
+    if (existingMessage?.id) {
+      messageId = existingMessage.id
+      messageStatus = 'skipped'
+    } else {
+      const { data: inserted, error } = await admin
+        .from('messages')
+        .insert({
+          sender_id: senderId,
+          recipient_id: profileId,
+          body,
+        })
+        .select('id')
+        .maybeSingle()
+      if (error) {
+        const again = await findLifecycleMessageForCycle(
+          admin,
+          profileId,
+          senderId,
+          body,
+          cycleAnchorIso,
+          linkedId,
+        )
+        if (again?.id) {
+          messageId = again.id
+          messageStatus = 'skipped'
+        } else {
+          console.error('[founding-creators/lifecycle-delivery] message insert', error.message)
+          messageStatus = 'failed'
+        }
+      } else if (inserted?.id) {
+        messageId = inserted.id as string
+        messageStatus = 'sent'
+      }
+    }
   }
+
+  const notificationStatus = await insertFoundingNotificationIfMissing(
+    admin,
+    profileId,
+    eventKey,
+    body,
+    messageId,
+  )
 
   if (messageId) {
     await markMessageAlertReadForDm(admin, profileId, messageId)
@@ -208,52 +294,69 @@ async function deliverFoundingLifecycleChannels(
 export async function deliverFoundingFirstActivation(
   admin: SupabaseClient,
   profileId: string,
+  cycleJoinedAtIso?: string | null,
 ): Promise<FoundingLifecycleDeliveryResult> {
-  return deliverFoundingLifecycleChannels(
-    admin,
-    profileId,
-    FOUNDING_WELCOME_EVENT_KEY,
-    FOUNDING_CREATOR_MESSAGES.welcome,
-  )
+  return deliverFoundingLifecycleChannels(admin, profileId, {
+    eventKey: FOUNDING_WELCOME_EVENT_KEY,
+    body: FOUNDING_CREATOR_MESSAGES.welcome,
+    cycleAnchorIso: cycleJoinedAtIso ?? null,
+  })
 }
 
-/** After admin ends membership — one end notification + DM for this cycle. */
+/** End of active cycle — keyed to the cycle's persisted joined_at. */
 export async function deliverFoundingProgramEnded(
   admin: SupabaseClient,
   profileId: string,
-  endedAtIso: string,
+  cycleJoinedAtIso: string,
 ): Promise<FoundingLifecycleDeliveryResult> {
-  const eventKey = foundingCycleEventKey('program_ended', endedAtIso)
-  return deliverFoundingLifecycleChannels(
-    admin,
-    profileId,
+  const eventKey = foundingCycleEventKey('program_ended', cycleJoinedAtIso)
+  return deliverFoundingLifecycleChannels(admin, profileId, {
     eventKey,
-    FOUNDING_CREATOR_MESSAGES.program_ended,
-  )
+    body: FOUNDING_CREATOR_MESSAGES.program_ended,
+    cycleAnchorIso: cycleJoinedAtIso,
+  })
 }
 
-/** Reactivation after `ended` — new notification + DM keyed to this `joined_at`. */
+/** Reactivation — keyed to the new persisted joined_at. */
 export async function deliverFoundingReactivation(
   admin: SupabaseClient,
   profileId: string,
   joinedAtIso: string,
 ): Promise<FoundingLifecycleDeliveryResult> {
   const eventKey = foundingCycleEventKey('reactivated', joinedAtIso)
-  return deliverFoundingLifecycleChannels(
-    admin,
-    profileId,
+  return deliverFoundingLifecycleChannels(admin, profileId, {
     eventKey,
-    FOUNDING_CREATOR_MESSAGES.reactivated,
-  )
+    body: FOUNDING_CREATOR_MESSAGES.reactivated,
+    cycleAnchorIso: joinedAtIso,
+  })
 }
 
-export function isFoundingDeliveryOk(result: FoundingLifecycleDeliveryResult): boolean {
-  const notifOk =
-    result.notification === 'sent'
-    || result.notification === 'skipped'
-    || result.notification === 'pending'
-  const msgOk = result.message === 'sent' || result.message === 'skipped'
-  return notifOk && msgOk
+export async function deliverActiveCycleRedelivery(
+  admin: SupabaseClient,
+  profileId: string,
+  joinedAtIso: string,
+): Promise<{ result: FoundingLifecycleDeliveryResult; lifecycle: 'first_activation' | 'reactivation' }> {
+  const reactivationKey = foundingCycleEventKey('reactivated', joinedAtIso)
+  const { data: reactivationEvent } = await admin
+    .from('founding_creator_events')
+    .select('event_key')
+    .eq('profile_id', profileId)
+    .eq('event_key', reactivationKey)
+    .maybeSingle()
+
+  if (reactivationEvent?.event_key) {
+    const result = await deliverFoundingReactivation(admin, profileId, joinedAtIso)
+    return { result, lifecycle: 'reactivation' }
+  }
+
+  const existingReactivationNotif = await findLifecycleNotification(admin, profileId, reactivationKey)
+  if (existingReactivationNotif) {
+    const result = await deliverFoundingReactivation(admin, profileId, joinedAtIso)
+    return { result, lifecycle: 'reactivation' }
+  }
+
+  const result = await deliverFoundingFirstActivation(admin, profileId, joinedAtIso)
+  return { result, lifecycle: 'first_activation' }
 }
 
 /** Resolve official sender id from fixed profile ids first (authoritative for trust). */

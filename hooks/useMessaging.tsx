@@ -13,10 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
-import {
-  dispatchFoundingProgramChanged,
-  MARGO_FOUNDING_PROGRAM_CHANGED_EVENT,
-} from '@/lib/founding-creators/program-live'
+import { MARGO_FOUNDING_PROGRAM_CHANGED_EVENT } from '@/lib/founding-creators/program-live'
 import { officialMessagingPartnerConversation } from '@/lib/messaging/official-sender-partner'
 import { isConversationAccepted } from '@/lib/messaging/conversation-accepted'
 import { buildBrandPartnerIdSet } from '@/lib/messaging/brand-partner-ids'
@@ -359,12 +356,8 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages', filter: `recipient_id=eq.${userId}` },
-        (payload) => {
-          if (!active) return
-          if (payload.eventType === 'INSERT') {
-            dispatchFoundingProgramChanged()
-          }
-          void refetch()
+        () => {
+          if (active) void refetch()
         }
       )
       .on(

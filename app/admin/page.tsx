@@ -1451,15 +1451,13 @@ function FoundingCreatorsOverviewTable() {
         setActionMessage(typeof body.error === 'string' ? body.error : 'Activate failed')
         return
       }
-      const lifecycle = body.lifecycle === 'reactivation' ? 'Reactivated' : 'Activated'
-      const note = body.delivery?.notification === 'skipped' && body.delivery?.message === 'skipped'
-        ? ' (already delivered for this cycle)'
-        : ''
-      const dm =
-        body.delivery?.message === 'sent' || body.delivery?.message === 'skipped'
-          ? ' Hub message queued.'
-          : ''
-      setActionMessage(`${lifecycle} @${body.username ?? q}${note}.${dm}`)
+      setActionMessage(
+        typeof body.message === 'string'
+          ? body.message
+          : typeof body.error === 'string'
+            ? body.error
+            : `Activate failed for @${body.username ?? q}`,
+      )
       await loadOverview()
       await runSearch()
     } finally {
@@ -1535,13 +1533,13 @@ function FoundingCreatorsOverviewTable() {
         setActionMessage(typeof body.error === 'string' ? body.error : 'End failed')
         return
       }
-      const endNote =
-        body.delivery?.notification === 'sent' || body.delivery?.message === 'sent'
-          ? ' End notification and DM sent.'
-          : body.delivery
-            ? ' Saved; check delivery status if Hub is quiet.'
-            : ''
-      setActionMessage(`Ended Founding membership for @${body.username ?? q}.${endNote}`)
+      setActionMessage(
+        typeof body.message === 'string'
+          ? body.message
+          : typeof body.error === 'string'
+            ? body.error
+            : `End failed for @${body.username ?? q}`,
+      )
       await loadOverview()
       await runSearch()
     } finally {
@@ -1664,34 +1662,22 @@ function FoundingCreatorsOverviewTable() {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
-                disabled={actionBusy || (searchResult.enrollment != null && searchResult.enrollment.status !== 'ended')}
+                disabled={actionBusy || !searchResult?.profile}
                 onClick={() => { void enrollFounder() }}
                 style={{
                   ...S.btn,
-                  opacity:
-                    actionBusy || (searchResult.enrollment != null && searchResult.enrollment.status !== 'ended')
-                      ? 0.5
-                      : 1,
+                  opacity: actionBusy || !searchResult?.profile ? 0.5 : 1,
                 }}
               >
                 Activate
               </button>
               <button
                 type="button"
-                disabled={
-                  actionBusy
-                  || !searchResult.enrollment
-                  || searchResult.enrollment.status === 'ended'
-                }
+                disabled={actionBusy || !searchResult?.enrollment}
                 onClick={() => { void endFounder() }}
                 style={{
                   ...S.dangerBtn,
-                  opacity:
-                    actionBusy
-                    || !searchResult.enrollment
-                    || searchResult.enrollment.status === 'ended'
-                      ? 0.5
-                      : 1,
+                  opacity: actionBusy || !searchResult?.enrollment ? 0.5 : 1,
                 }}
               >
                 End
