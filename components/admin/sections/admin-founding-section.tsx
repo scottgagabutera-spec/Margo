@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
 import { AdminSectionHeader } from '@/components/admin/admin-section-header'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
@@ -97,7 +97,7 @@ export function AdminFoundingSection() {
     try {
       const offset = page * PAGE_SIZE
       const res = await adminFetch(
-        `/api/admin/founding-creators?offset=${offset}&limit=${PAGE_SIZE}`,
+        `/api/admin/founding-creators?offset=${offset}&limit=${PAGE_SIZE}&status=${encodeURIComponent(statusFilter)}`,
       )
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -114,30 +114,43 @@ export function AdminFoundingSection() {
     } finally {
       setListLoading(false)
     }
-  }, [page, counts])
+  }, [page, counts, statusFilter])
 
   useEffect(() => {
     void loadList()
   }, [loadList])
 
-  const filteredRows = useMemo(() => {
-    let list = [...rows]
-    if (statusFilter === 'active') {
-      list = list.filter((r) => r.status === 'active' || r.status === 'sealed')
-    } else if (statusFilter === 'ended') {
-      list = list.filter((r) => r.status === 'ended')
-    }
-    list.sort((a, b) => a.username.localeCompare(b.username))
-    return list
-  }, [rows, statusFilter])
-
   useEffect(() => {
     setPage(0)
-  }, [statusFilter, rows.length])
+  }, [statusFilter])
 
-  const enrolledTotal = totalRows || counts?.founding_enrolled || 0
-  const pageCount = Math.max(1, Math.ceil(enrolledTotal / PAGE_SIZE))
-  const pageRows = filteredRows
+  const rosterTotal =
+    statusFilter === 'all'
+      ? counts?.founding_enrolled ?? totalRows
+      : totalRows
+  const pageCount = Math.max(1, Math.ceil(rosterTotal / PAGE_SIZE))
+  const pageRows = rows
+
+  const fetchAllFilteredRows = useCallback(async (): Promise<FounderRow[]> => {
+    const acc: FounderRow[] = []
+    let offset = 0
+    const limit = 100
+    for (;;) {
+      const res = await adminFetch(
+        `/api/admin/founding-creators?offset=${offset}&limit=${limit}&status=${encodeURIComponent(statusFilter)}`,
+      )
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(typeof body.error === 'string' ? body.error : 'Failed to load founders for export')
+      }
+      const chunk = Array.isArray(body.rows) ? (body.rows as FounderRow[]) : []
+      acc.push(...chunk)
+      const total = typeof body.total === 'number' ? body.total : acc.length
+      if (acc.length >= total || chunk.length < limit) break
+      offset += limit
+    }
+    return acc
+  }, [statusFilter])
 
   const runSearch = useCallback(async () => {
     const q = searchUsername.trim().replace(/^@/, '')
@@ -342,7 +355,7 @@ export function AdminFoundingSection() {
     <div>
       <AdminSectionHeader
         title="Founding Creators"
-        description={`${enrolledTotal} member${enrolledTotal === 1 ? '' : 's'}. Search, filter, and review the roster.`}
+        description={`${rosterTotal} member${rosterTotal === 1 ? '' : 's'}${statusFilter !== 'all' ? ` (${statusFilter})` : ''}. Search, filter, and review the roster.`}
         showBackOnMobile={false}
       />
 
@@ -473,9 +486,18 @@ export function AdminFoundingSection() {
         ))}
         <button
           type="button"
-          onClick={() => downloadCsv(filteredRows, `founding-${statusFilter}-${new Date().toISOString().slice(0, 10)}.csv`)}
-          disabled={filteredRows.length === 0}
-          style={{ ...S.ghostBtn, marginLeft: 'auto', opacity: filteredRows.length === 0 ? 0.5 : 1 }}
+          onClick={() => {
+            void (async () => {
+              try {
+                const all = await fetchAllFilteredRows()
+                downloadCsv(all, `founding-${statusFilter}-${new Date().toISOString().slice(0, 10)}.csv`)
+              } catch (e: unknown) {
+                setListError(e instanceof Error ? e.message : 'Export failed')
+              }
+            })()
+          }}
+          disabled={rosterTotal === 0 || listLoading}
+          style={{ ...S.ghostBtn, marginLeft: 'auto', opacity: rosterTotal === 0 || listLoading ? 0.5 : 1 }}
         >
           Export CSV
         </button>
@@ -487,9 +509,9 @@ export function AdminFoundingSection() {
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.85rem', padding: '12px 0' }}>
           Could not load roster: {listError}
         </p>
-      ) : filteredRows.length === 0 ? (
+      ) : pageRows.length === 0 ? (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>
-          {rows.length === 0 ? 'No enrolled founders yet.' : 'No members match this filter.'}
+          {rosterTotal === 0 ? 'No enrolled founders yet.' : 'No members match this filter.'}
         </p>
       ) : wideLayout ? (
         <div style={{ ...S.card, marginBottom: 0, overflowX: 'hidden' }}>
@@ -520,7 +542,7 @@ export function AdminFoundingSection() {
         <div>{pageRows.map(renderMemberCard)}</div>
       )}
 
-      {enrolledTotal > PAGE_SIZE ? (
+      {rosterTotal > PAGE_SIZE ? (
         <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"

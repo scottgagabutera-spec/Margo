@@ -9,6 +9,11 @@ import {
   isFoundingDeliveryOk,
   isFoundingDeliveryAlreadyDelivered,
 } from '@/lib/founding-creators/lifecycle-delivery'
+import {
+  foundingRowMatchesStatusFilter,
+  parseFoundingRosterStatusFilter,
+  type FoundingRosterStatusFilter,
+} from '@/lib/admin/founding-roster-filter'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -24,17 +29,33 @@ type FoundingOverviewRow = {
 const OVERVIEW_SELECT =
   'username, status, joined_at, weeks_completed, last_post_at, benefits_active'
 
+function applyFoundingStatusFilter<
+  Q extends {
+    in(column: string, values: string[]): Q
+    eq(column: string, value: string): Q
+  },
+>(query: Q, statusFilter: FoundingRosterStatusFilter): Q {
+  if (statusFilter === 'active') {
+    return query.in('status', ['active', 'sealed'])
+  }
+  if (statusFilter === 'ended') {
+    return query.eq('status', 'ended')
+  }
+  return query
+}
+
 async function loadFoundingOverviewRows(
   admin: SupabaseClient,
   offset: number,
   limit: number,
+  statusFilter: FoundingRosterStatusFilter,
 ): Promise<{ rows: FoundingOverviewRow[]; total: number; error: string | null }> {
   const safeOffset = Math.max(0, offset)
   const safeLimit = Math.min(100, Math.max(1, limit))
 
-  const { count: totalCount, error: countErr } = await admin
-    .from('founding_creators')
-    .select('profile_id', { count: 'exact', head: true })
+  let countQuery = admin.from('founding_creators').select('profile_id', { count: 'exact', head: true })
+  countQuery = applyFoundingStatusFilter(countQuery, statusFilter)
+  const { count: totalCount, error: countErr } = await countQuery
 
   if (countErr) {
     return { rows: [], total: 0, error: countErr.message }
@@ -45,11 +66,12 @@ async function loadFoundingOverviewRows(
     return { rows: [], total: 0, error: null }
   }
 
-  const { data, error } = await admin
+  let listQuery = admin
     .from('founding_creators_overview')
     .select(OVERVIEW_SELECT)
     .order('username', { ascending: true })
-    .range(safeOffset, safeOffset + safeLimit - 1)
+  listQuery = applyFoundingStatusFilter(listQuery, statusFilter)
+  const { data, error } = await listQuery.range(safeOffset, safeOffset + safeLimit - 1)
 
   if (!error && data && data.length > 0) {
     return { rows: data as FoundingOverviewRow[], total, error: null }
@@ -70,25 +92,25 @@ async function loadFoundingOverviewRows(
     return { rows: [], total, error: fbErr.message }
   }
 
-  const fallbackSorted = [...(fallbackRaw ?? [])].sort((a, b) => {
-    const pa = a.profiles as { username?: string } | { username?: string }[] | null
-    const pb = b.profiles as { username?: string } | { username?: string }[] | null
-    const ua = Array.isArray(pa) ? pa[0]?.username : pa?.username
-    const ub = Array.isArray(pb) ? pb[0]?.username : pb?.username
-    return (ua ?? '').localeCompare(ub ?? '')
-  })
+  const fallbackSorted = [...(fallbackRaw ?? [])]
+    .map((row) => {
+      const profile = row.profiles as { username?: string } | { username?: string }[] | null
+      const username = Array.isArray(profile) ? profile[0]?.username : profile?.username
+      const status = typeof row.status === 'string' ? row.status : 'active'
+      return { row, username: username ?? '', status }
+    })
+    .filter((entry) => entry.username && foundingRowMatchesStatusFilter(entry.status, statusFilter))
+    .sort((a, b) => a.username.localeCompare(b.username))
+
+  const filteredTotal = fallbackSorted.length
   const fallback = fallbackSorted.slice(safeOffset, safeOffset + safeLimit)
 
   const rows: FoundingOverviewRow[] = []
-  for (const row of fallback) {
-    const profile = row.profiles as { username?: string } | { username?: string }[] | null
-    const username = Array.isArray(profile)
-      ? profile[0]?.username
-      : profile?.username
-    if (!username) continue
-    const status = typeof row.status === 'string' ? row.status : 'active'
+  for (const entry of fallback) {
+    const row = entry.row
+    const status = entry.status
     rows.push({
-      username,
+      username: entry.username,
       status,
       joined_at: (row as { joined_at?: string }).joined_at ?? null,
       weeks_completed: null,
@@ -97,7 +119,7 @@ async function loadFoundingOverviewRows(
     })
   }
 
-  return { rows, total, error: null }
+  return { rows, total: filteredTotal, error: null }
 }
 
 function normalizeUsername(raw: unknown): string | null {
@@ -164,8 +186,9 @@ export async function GET(request: NextRequest) {
     const limitRaw = request.nextUrl.searchParams.get('limit')
     const offset = offsetRaw != null ? Math.max(0, parseInt(offsetRaw, 10) || 0) : 0
     const limit = limitRaw != null ? parseInt(limitRaw, 10) || 25 : 25
+    const statusFilter = parseFoundingRosterStatusFilter(request.nextUrl.searchParams.get('status'))
 
-    const { rows, total, error } = await loadFoundingOverviewRows(admin, offset, limit)
+    const { rows, total, error } = await loadFoundingOverviewRows(admin, offset, limit, statusFilter)
     if (error) {
       return NextResponse.json({ error }, { status: 500 })
     }

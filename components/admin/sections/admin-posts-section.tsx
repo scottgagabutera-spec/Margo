@@ -46,7 +46,11 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
       .filter((k) => !reserved.has(k))
       .sort()
   }, [counts])
-  const [hideConfirm, setHideConfirm] = useState<CatalogPost | null>(null)
+  type VisibilityTarget =
+    | { kind: 'post'; post: CatalogPost }
+    | { kind: 'echo'; parentId: string; echo: Echo }
+
+  const [hideConfirm, setHideConfirm] = useState<VisibilityTarget | null>(null)
   const [hideConfirmPhase, setHideConfirmPhase] = useState<'confirm' | 'loading' | 'success' | 'error'>('confirm')
   const [hideConfirmError, setHideConfirmError] = useState<string | null>(null)
   const [catalogBusyId, setCatalogBusyId] = useState<string | null>(null)
@@ -116,47 +120,58 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
     return body as { id: string; status: string }
   }
 
-  const toggleHideEcho = async (postId: string, echo: Echo) => {
-    if (echoBusyId) return
-    const newStatus = echo.status === 'hidden' ? 'active' : 'hidden'
-    setEchoBusyId(echo.id)
-    setCatalogActionError(null)
-    try {
-      await patchSupabasePostStatus(echo.id, newStatus)
-      setEchoes(prev => ({
-        ...prev,
-        [postId]: (prev[postId] || []).map(e => e.id === echo.id ? { ...e, status: newStatus } : e),
-      }))
-    } catch (e: any) {
-      setCatalogActionError(e.message || 'Failed to update lyric back')
-    } finally {
-      setEchoBusyId(null)
-    }
+  const visibilityIsHidden = (target: VisibilityTarget): boolean => {
+    const status = target.kind === 'post' ? target.post.status : target.echo.status
+    return status === 'hidden'
   }
 
-  const runCatalogHide = async (post: CatalogPost) => {
-    if (catalogBusyId) return
-    const newStatus = post.status === 'hidden' ? 'active' : 'hidden'
+  const runVisibilityChange = async (target: VisibilityTarget) => {
+    const currentStatus = target.kind === 'post' ? target.post.status : target.echo.status
+    const newStatus = currentStatus === 'hidden' ? 'active' : 'hidden'
     setHideConfirmPhase('loading')
     setHideConfirmError(null)
-    setCatalogBusyId(post.id)
     setCatalogActionError(null)
+    if (target.kind === 'post') {
+      if (catalogBusyId) return
+      setCatalogBusyId(target.post.id)
+    } else if (echoBusyId) {
+      return
+    } else {
+      setEchoBusyId(target.echo.id)
+    }
     try {
-      await patchSupabasePostStatus(post.id, newStatus)
-      setCatalogPosts(prev => prev.map(p => (p.id === post.id ? { ...p, status: newStatus } : p)))
-      invalidateCounts()
+      await patchSupabasePostStatus(
+        target.kind === 'post' ? target.post.id : target.echo.id,
+        newStatus,
+      )
+      if (target.kind === 'post') {
+        setCatalogPosts((prev) =>
+          prev.map((p) => (p.id === target.post.id ? { ...p, status: newStatus } : p)),
+        )
+        invalidateCounts()
+      } else {
+        setEchoes((prev) => ({
+          ...prev,
+          [target.parentId]: (prev[target.parentId] || []).map((e) =>
+            e.id === target.echo.id ? { ...e, status: newStatus } : e,
+          ),
+        }))
+      }
       setHideConfirmPhase('success')
-      toast.success(newStatus === 'hidden' ? 'Post hidden' : 'Post visible again')
+      const label = target.kind === 'post' ? 'Post' : 'Lyric back'
+      toast.success(newStatus === 'hidden' ? `${label} hidden` : `${label} visible again`)
       window.setTimeout(() => {
         setHideConfirm(null)
         setHideConfirmPhase('confirm')
       }, 700)
     } catch (e: any) {
       setHideConfirmPhase('error')
-      setHideConfirmError(e.message || 'Failed to update post status')
-      toast.error(e.message || 'Failed to update post status')
+      const msg = e.message || (target.kind === 'post' ? 'Failed to update post status' : 'Failed to update lyric back')
+      setHideConfirmError(msg)
+      toast.error(msg)
     } finally {
       setCatalogBusyId(null)
+      setEchoBusyId(null)
     }
   }
 
@@ -259,9 +274,15 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); void toggleHideEcho(parentId, echo) }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setHideConfirm({ kind: 'echo', parentId, echo })
+                      setHideConfirmPhase('confirm')
+                      setHideConfirmError(null)
+                    }}
                     disabled={echoBusyId === echo.id}
-                    style={{ ...(isEchoHidden ? S.btn : S.dangerBtn), flexShrink: 0, opacity: echoBusyId === echo.id ? 0.6 : 1 }}
+                    className="admin-pressable"
+                    style={{ ...(isEchoHidden ? S.btn : S.dangerBtn), flexShrink: 0, opacity: echoBusyId === echo.id ? 0.6 : 1, minHeight: 44 }}
                   >
                     {echoBusyId === echo.id ? '…' : isEchoHidden ? 'Show' : 'Hide'}
                   </button>
@@ -406,7 +427,7 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
                     type="button"
                     className="admin-pressable"
                     onClick={() => {
-                      setHideConfirm(post)
+                      setHideConfirm({ kind: 'post', post })
                       setHideConfirmPhase('confirm')
                       setHideConfirmError(null)
                     }}
@@ -432,17 +453,31 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
       <AdminApplicationConfirmModal
         open={hideConfirm != null}
         title={
-          hideConfirm?.status === 'hidden'
-            ? 'Show this post on Feed and Discover?'
-            : 'Hide this post from Feed and Discover?'
+          hideConfirm && visibilityIsHidden(hideConfirm)
+            ? hideConfirm.kind === 'post'
+              ? 'Show this post on Feed and Discover?'
+              : 'Show this lyric back on the thread?'
+            : hideConfirm?.kind === 'echo'
+              ? 'Hide this lyric back from the thread?'
+              : 'Hide this post from Feed and Discover?'
         }
         body={
-          hideConfirm?.status === 'hidden'
-            ? 'Restores the post to active visibility. No message is sent to the author.'
-            : 'Sets post status to hidden. The author is not notified.'
+          hideConfirm && visibilityIsHidden(hideConfirm)
+            ? hideConfirm.kind === 'post'
+              ? 'Restores the post to active visibility. No message is sent to the author.'
+              : 'Restores the lyric back to active visibility. No message is sent to the author.'
+            : hideConfirm?.kind === 'echo'
+              ? 'Sets lyric back status to hidden. The author is not notified.'
+              : 'Sets post status to hidden. The author is not notified.'
         }
-        confirmLabel={hideConfirmPhase === 'success' ? 'Done' : hideConfirm?.status === 'hidden' ? 'Show' : 'Hide'}
-        confirmTone={hideConfirm?.status === 'hidden' ? 'gold' : 'danger'}
+        confirmLabel={
+          hideConfirmPhase === 'success'
+            ? 'Done'
+            : hideConfirm && visibilityIsHidden(hideConfirm)
+              ? 'Show'
+              : 'Hide'
+        }
+        confirmTone={hideConfirm && visibilityIsHidden(hideConfirm) ? 'gold' : 'danger'}
         phase={hideConfirmPhase}
         errorMessage={hideConfirmError}
         onConfirm={() => {
@@ -451,7 +486,7 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
             setHideConfirmPhase('confirm')
             return
           }
-          if (hideConfirm) void runCatalogHide(hideConfirm)
+          if (hideConfirm) void runVisibilityChange(hideConfirm)
         }}
         onCancel={() => {
           if (hideConfirmPhase === 'loading') return
