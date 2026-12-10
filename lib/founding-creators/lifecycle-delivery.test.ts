@@ -5,6 +5,7 @@ import {
   deliverFoundingFirstActivation,
   deliverFoundingProgramEnded,
   deliverFoundingReactivation,
+  deliverActiveCycleRedelivery,
   isFoundingDeliveryOk,
 } from './lifecycle-delivery.ts'
 import { foundingCycleEventKey } from './lifecycle-event-keys.ts'
@@ -42,14 +43,37 @@ function buildMockAdmin(opts?: { failFoundingNotificationInsert?: boolean }) {
       if (table === 'founding_creator_events') {
         return {
           select(_cols?: string) {
+            const state = {
+              profileId: '',
+              eventKey: '',
+              likePrefix: '',
+            }
             return {
-              eq(_f: string, val: unknown) {
-                this._eqVal = val
+              eq(field: string, val: unknown) {
+                if (field === 'profile_id') state.profileId = val as string
+                if (field === 'event_key') state.eventKey = val as string
+                return this
+              },
+              like(field: string, pattern: string) {
+                if (field === 'event_key') state.likePrefix = pattern.replace(/%/g, '')
+                return this
+              },
+              limit() {
                 return this
               },
               async maybeSingle() {
+                if (state.likePrefix) {
+                  const hit = events.find(
+                    (e) =>
+                      e.profile_id === state.profileId
+                      && String(e.event_key).startsWith(state.likePrefix),
+                  )
+                  return { data: hit ? { event_key: hit.event_key } : null, error: null }
+                }
                 const hit = events.find(
-                  (e) => e.profile_id === this._eqVal || e.event_key === this._eqVal,
+                  (e) =>
+                    e.profile_id === state.profileId
+                    && (!state.eventKey || e.event_key === state.eventKey),
                 )
                 return { data: hit ? { event_key: hit.event_key } : null, error: null }
               },
@@ -89,7 +113,10 @@ function buildMockAdmin(opts?: { failFoundingNotificationInsert?: boolean }) {
             const hit = messages.find((m) =>
               api._filters.every(({ f, v, op }) => {
                 if (op === 'gte') {
-                  return new Date(m.created_at as string).getTime() >= new Date(v as string).getTime()
+                  return (
+                    new Date(m.created_at as string).getTime()
+                    >= new Date(v as string).getTime()
+                  )
                 }
                 return (m as Row)[f] === v
               }),
@@ -284,6 +311,40 @@ describe('founding lifecycle delivery', () => {
     assert.equal(formatted.complete, false)
     assert.match(formatted.message, /Notification: pending/)
     assert.match(formatted.message, /DM: skipped/)
+  })
+
+  test('active redelivery after a prior end uses reactivation not welcome', async () => {
+    const { admin, events } = buildMockAdmin()
+    const oldJoined = '2020-06-01T08:00:00.000Z'
+    const newJoined = '2020-08-01T08:00:00.000Z'
+    events.push({
+      profile_id: 'member-1',
+      event_key: foundingCycleEventKey('program_ended', oldJoined),
+    })
+    const redeliver = await deliverActiveCycleRedelivery(admin, 'member-1', newJoined)
+    assert.equal(redeliver.lifecycle, 'reactivation')
+    assert.equal(redeliver.result.eventKey, foundingCycleEventKey('reactivated', newJoined))
+    assert.equal(redeliver.result.message, 'sent')
+  })
+
+  test('clock skew: DM just before joined_at is still found on retry (no duplicate)', async () => {
+    const { admin, messages } = buildMockAdmin()
+    const joinedAt = '2026-06-01T12:00:00.000Z'
+    const skewedCreatedAt = '2026-06-01T11:59:58.500Z'
+    messages.push({
+      id: 'msg-skew',
+      sender_id: BRAND_ID,
+      recipient_id: 'member-1',
+      body: FOUNDING_CREATOR_MESSAGES.reactivated,
+      created_at: skewedCreatedAt,
+    })
+    const second = await deliverFoundingReactivation(admin, 'member-1', joinedAt)
+    assert.equal(second.message, 'skipped')
+    assert.equal(second.messageId, 'msg-skew')
+    assert.equal(
+      messages.filter((m) => m.body === FOUNDING_CREATOR_MESSAGES.reactivated).length,
+      1,
+    )
   })
 
   test('reactivated key stays distinct from welcome and program_ended', async () => {

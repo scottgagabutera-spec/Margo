@@ -24,6 +24,13 @@ export async function markMessageAlertReadForDm(
 
 export const FOUNDING_WELCOME_EVENT_KEY = 'welcome'
 
+/** App `joined_at` may be a few ms ahead of Postgres `messages.created_at` on insert. */
+const CYCLE_ANCHOR_CREATED_AT_SKEW_MS = 5000
+
+function cycleAnchorCreatedAtLowerBound(cycleAnchorIso: string): string {
+  return new Date(new Date(cycleAnchorIso).getTime() - CYCLE_ANCHOR_CREATED_AT_SKEW_MS).toISOString()
+}
+
 export type FoundingLifecycleDeliveryResult = {
   notification: WelcomeChannelStatus
   message: WelcomeChannelStatus
@@ -122,7 +129,7 @@ async function findLifecycleMessageForCycle(
     .eq('body', body)
 
   if (cycleAnchorIso) {
-    query = query.gte('created_at', cycleAnchorIso)
+    query = query.gte('created_at', cycleAnchorCreatedAtLowerBound(cycleAnchorIso))
   }
 
   const { data, error } = await query
@@ -331,6 +338,25 @@ export async function deliverFoundingReactivation(
   })
 }
 
+async function hasPriorProgramEndEvent(
+  admin: SupabaseClient,
+  profileId: string,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from('founding_creator_events')
+    .select('event_key')
+    .eq('profile_id', profileId)
+    .like('event_key', 'program_ended_%')
+    .limit(1)
+    .maybeSingle()
+  if (error) {
+    console.error('[founding-creators/lifecycle-delivery] program_ended lookup', error.message)
+    return false
+  }
+  return Boolean(data?.event_key)
+}
+
+/** Retry delivery for an already-active member — welcome on first cycle only. */
 export async function deliverActiveCycleRedelivery(
   admin: SupabaseClient,
   profileId: string,
@@ -344,13 +370,15 @@ export async function deliverActiveCycleRedelivery(
     .eq('event_key', reactivationKey)
     .maybeSingle()
 
-  if (reactivationEvent?.event_key) {
-    const result = await deliverFoundingReactivation(admin, profileId, joinedAtIso)
-    return { result, lifecycle: 'reactivation' }
-  }
-
   const existingReactivationNotif = await findLifecycleNotification(admin, profileId, reactivationKey)
-  if (existingReactivationNotif) {
+  const priorEnd = await hasPriorProgramEndEvent(admin, profileId)
+
+  const useReactivation =
+    Boolean(reactivationEvent?.event_key)
+    || Boolean(existingReactivationNotif)
+    || priorEnd
+
+  if (useReactivation) {
     const result = await deliverFoundingReactivation(admin, profileId, joinedAtIso)
     return { result, lifecycle: 'reactivation' }
   }
