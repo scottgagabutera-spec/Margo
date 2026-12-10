@@ -1383,6 +1383,11 @@ function FoundingCreatorsOverviewTable() {
   const [activateNotes, setActivateNotes] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const [resetConfirmUsername, setResetConfirmUsername] = useState('')
+  const [resetDryRun, setResetDryRun] = useState<{
+    counts: Record<string, number>
+  } | null>(null)
+  const [resetBusy, setResetBusy] = useState(false)
 
   const loadOverview = useCallback(async () => {
     const res = await adminFetch('/api/admin/founding-creators')
@@ -1453,6 +1458,59 @@ function FoundingCreatorsOverviewTable() {
       setActionBusy(false)
     }
   }, [searchUsername, activateSource, activateNotes, loadOverview, runSearch])
+
+  const previewTestReset = useCallback(async () => {
+    const profileId = searchResult?.profile?.id
+    if (!profileId) return
+    setResetBusy(true)
+    setActionMessage(null)
+    setResetDryRun(null)
+    try {
+      const res = await adminFetch('/api/admin/test-account-reset', {
+        method: 'POST',
+        body: JSON.stringify({ profileId, dryRun: true }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setActionMessage(typeof body.error === 'string' ? body.error : 'Reset preview failed')
+        return
+      }
+      setResetDryRun({ counts: body.counts || {} })
+      setActionMessage('Dry run ready — type username below to confirm execute.')
+    } finally {
+      setResetBusy(false)
+    }
+  }, [searchResult?.profile?.id])
+
+  const executeTestReset = useCallback(async () => {
+    const profileId = searchResult?.profile?.id
+    const username = searchResult?.profile?.username
+    if (!profileId || !username) return
+    setResetBusy(true)
+    setActionMessage(null)
+    try {
+      const res = await adminFetch('/api/admin/test-account-reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          profileId,
+          dryRun: false,
+          confirmUsername: resetConfirmUsername.trim().replace(/^@/, ''),
+        }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setActionMessage(typeof body.error === 'string' ? body.error : 'Reset failed')
+        return
+      }
+      setResetDryRun(null)
+      setResetConfirmUsername('')
+      setActionMessage(`Test reset complete for @${body.username ?? username}`)
+      await loadOverview()
+      await runSearch()
+    } finally {
+      setResetBusy(false)
+    }
+  }, [searchResult?.profile?.id, searchResult?.profile?.username, resetConfirmUsername, loadOverview, runSearch])
 
   const endFounder = useCallback(async () => {
     const q = searchUsername.trim().replace(/^@/, '')
@@ -1624,6 +1682,80 @@ function FoundingCreatorsOverviewTable() {
               >
                 End
               </button>
+            </div>
+            <div style={{
+              marginTop: '14px',
+              paddingTop: '12px',
+              borderTop: '1px solid rgba(255,255,255,0.08)',
+            }}>
+              <p style={{
+                fontFamily: 'var(--font-lora), serif',
+                fontSize: '0.55rem',
+                color: 'rgba(255,255,255,0.35)',
+                textTransform: 'uppercase',
+                letterSpacing: '1px',
+                margin: '0 0 8px',
+              }}>
+                Supervised test reset (allowlist only)
+              </p>
+              <p style={{
+                fontFamily: 'var(--font-lora), serif',
+                fontSize: '0.68rem',
+                color: 'rgba(255,255,255,0.4)',
+                margin: '0 0 10px',
+                lineHeight: 1.45,
+              }}>
+                Clears founding rows, event keys, notifications, and messages for this profile only — not full account deletion.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                <button
+                  type="button"
+                  disabled={resetBusy}
+                  onClick={() => { void previewTestReset() }}
+                  style={{ ...S.ghostBtn, opacity: resetBusy ? 0.5 : 1 }}
+                >
+                  Dry run counts
+                </button>
+              </div>
+              {resetDryRun ? (
+                <pre style={{
+                  fontFamily: 'var(--font-geist-mono), monospace',
+                  fontSize: '0.65rem',
+                  color: 'rgba(255,255,255,0.55)',
+                  margin: '0 0 10px',
+                  whiteSpace: 'pre-wrap',
+                }}>
+                  {JSON.stringify(resetDryRun.counts, null, 2)}
+                </pre>
+              ) : null}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder="Type username to confirm execute"
+                  value={resetConfirmUsername}
+                  onChange={(e) => setResetConfirmUsername(e.target.value)}
+                  style={{
+                    flex: '1 1 160px',
+                    padding: '7px 9px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(255,96,96,0.25)',
+                    background: 'rgba(0,0,0,0.2)',
+                    color: 'rgba(255,255,255,0.85)',
+                    fontSize: '0.72rem',
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={resetBusy || !resetDryRun}
+                  onClick={() => { void executeTestReset() }}
+                  style={{
+                    ...S.dangerBtn,
+                    opacity: resetBusy || !resetDryRun ? 0.5 : 1,
+                  }}
+                >
+                  Execute test reset
+                </button>
+              </div>
             </div>
           </div>
         ) : null}

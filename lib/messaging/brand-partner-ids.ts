@@ -1,5 +1,5 @@
 import { isMargoBrandUsername } from '../margo-brand-account.ts'
-import { FOUNDING_CREATOR_MESSAGES } from '../founding-creators/messages.ts'
+import { OFFICIAL_MESSAGING_SENDER_PROFILE_IDS } from './official-sender-profile-ids.ts'
 
 export type MessagePartnerSeed = {
   sender_id: string
@@ -14,27 +14,17 @@ export type ProfilePartnerSeed = {
 
 /**
  * Partner ids that should land in Inbox as official Margo (not Requests).
- * Uses hydrated profile rows when present and founding-welcome sender ids
- * when the app never received a username (RLS miss / stale list).
+ * Uses hydrated profile rows when present and fixed official sender profile ids.
  */
 export function buildBrandPartnerIdSet(
   profiles: ProfilePartnerSeed[] | null | undefined,
-  messages: MessagePartnerSeed[],
-  viewerId: string,
+  _messages: MessagePartnerSeed[],
+  _viewerId: string,
 ): Set<string> {
-  const ids = new Set<string>()
+  const ids = new Set<string>(OFFICIAL_MESSAGING_SENDER_PROFILE_IDS)
   for (const p of profiles || []) {
     if (p.id && isMargoBrandUsername(p.username)) ids.add(p.id)
-  }
-  const welcomeBody = FOUNDING_CREATOR_MESSAGES.welcome
-  for (const m of messages) {
-    if (
-      m.recipient_id === viewerId
-      && m.sender_id !== viewerId
-      && m.body === welcomeBody
-    ) {
-      ids.add(m.sender_id)
-    }
+    if (p.id && OFFICIAL_MESSAGING_SENDER_PROFILE_IDS.includes(p.id)) ids.add(p.id)
   }
   return ids
 }
