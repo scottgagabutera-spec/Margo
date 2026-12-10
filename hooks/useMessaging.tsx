@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, ensureBrowserRealtimeAuth } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
@@ -68,6 +68,8 @@ interface MessagingContextValue {
     senderId: string
   }) => void
   refetch: () => Promise<void>
+  /** Reconcile Hub badge with unread_messages_count after mark-read completes. */
+  refreshBadgeRpc: () => Promise<void>
   /** Drop unread for a partner after opening their thread / marking read. */
   clearUnreadForPartner: (partnerId: string) => void
 }
@@ -224,34 +226,35 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
 
   const [rpcUnread, setRpcUnread] = useState<number | null>(null)
 
+  const refreshBadgeRpc = useCallback(async () => {
+    if (!userId) {
+      setRpcUnread(null)
+      return
+    }
+    try {
+      const { data, error } = await supabase.rpc('unread_messages_count')
+      if (error) {
+        const missing = /unread_messages_count|42883|does not exist/i.test(error.message)
+        if (!missing) {
+          reportMessage('unread_messages_count rpc failed', 'warning', { message: error.message })
+        }
+        setRpcUnread(null)
+        return
+      }
+      setRpcUnread(typeof data === 'number' ? data : Number(data) || 0)
+    } catch {
+      reportMessage('unread_messages_count rpc threw', 'warning')
+      setRpcUnread(null)
+    }
+  }, [userId])
+
   useEffect(() => {
     if (!userId) {
       setRpcUnread(null)
       return
     }
-    let active = true
-    void (async () => {
-      try {
-        const { data, error } = await supabase.rpc('unread_messages_count')
-        if (!active) return
-        if (error) {
-          const missing = /unread_messages_count|42883|does not exist/i.test(error.message)
-          if (!missing) {
-            reportMessage('unread_messages_count rpc failed', 'warning', { message: error.message })
-          }
-          setRpcUnread(null)
-          return
-        }
-        setRpcUnread(typeof data === 'number' ? data : Number(data) || 0)
-      } catch {
-        if (active) {
-          reportMessage('unread_messages_count rpc threw', 'warning')
-          setRpcUnread(null)
-        }
-      }
-    })()
-    return () => { active = false }
-  }, [userId, unreadCount])
+    void refreshBadgeRpc()
+  }, [userId, refreshBadgeRpc])
 
   const badgeUnreadCount = rpcUnread ?? unreadCount
 
@@ -315,7 +318,8 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
     setHasMoreConversations(hasMore)
     setLoading(false)
     setLoadingMoreConversations(false)
-  }, [userId])
+    await refreshBadgeRpc()
+  }, [userId, refreshBadgeRpc])
 
   const loadMoreConversations = useCallback(() => {
     if (loadingMoreConversations) return
@@ -349,6 +353,8 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
 
     setLoading(true)
     void refetch()
+
+    ensureBrowserRealtimeAuth()
 
     // One channel topic per user — both filters registered before subscribe.
     const channel = supabase
@@ -392,6 +398,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       hasMoreConversations,
       loadMoreConversations,
       refetch,
+      refreshBadgeRpc,
       applyOutboundMessage,
       clearUnreadForPartner,
     }),
@@ -406,6 +413,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       hasMoreConversations,
       loadMoreConversations,
       refetch,
+      refreshBadgeRpc,
       applyOutboundMessage,
       clearUnreadForPartner,
     ]

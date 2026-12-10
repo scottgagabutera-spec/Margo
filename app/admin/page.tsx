@@ -1416,6 +1416,7 @@ function FoundingCreatorsOverviewTable() {
     }
     setSearchBusy(true)
     setActionMessage(null)
+    setSearchResult(null)
     try {
       const res = await adminFetch(
         '/api/admin/founding-creators?username=' + encodeURIComponent(q),

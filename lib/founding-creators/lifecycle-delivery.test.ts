@@ -234,6 +234,33 @@ function buildMockAdmin(opts?: { failFoundingNotificationInsert?: boolean }) {
 }
 
 describe('founding lifecycle delivery', () => {
+  test('welcome retry resolves legacy DM via notification message_id before body match', async () => {
+    const legacyBody =
+      'Welcome to Founding Creators — share a lyric each week and help shape Margo. We are glad you are here.'
+    const joinedAt = '2026-12-10T12:00:00.000Z'
+    const { admin, messages, notifications, events } = buildMockAdmin()
+    events.push({ profile_id: 'member-1', event_key: 'welcome' })
+    messages.push({
+      id: 'welcome-legacy',
+      sender_id: BRAND_ID,
+      recipient_id: 'member-1',
+      body: legacyBody,
+      created_at: joinedAt,
+    })
+    notifications.push({
+      id: 'fc-welcome',
+      recipient_id: 'member-1',
+      type: 'founding_creator',
+      data: { kind: 'welcome', body: legacyBody, message_id: 'welcome-legacy' },
+    })
+    const result = await deliverFoundingFirstActivation(admin, 'member-1', joinedAt)
+    assert.equal(result.messageId, 'welcome-legacy')
+    assert.equal(result.message, 'skipped')
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0].body, legacyBody)
+    assert.notEqual(messages[0].body, FOUNDING_CREATOR_MESSAGES.welcome)
+  })
+
   test('end key is program_ended_<joined_at> and stable on retry', async () => {
     const { admin, messages } = buildMockAdmin()
     const joinedAt = '2026-12-10T12:00:00.000Z'

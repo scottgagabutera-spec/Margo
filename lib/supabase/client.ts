@@ -9,6 +9,14 @@ import { broadcastSessionCleared } from '@/lib/supabase/auth-broadcast'
  */
 let memoryAccessToken: string | null = null
 
+let browserSupabaseClient: ReturnType<typeof createBrowserClient> | null = null
+
+function syncRealtimeAuth() {
+  if (!browserSupabaseClient) return
+  const token = memoryAccessToken
+  void browserSupabaseClient.realtime.setAuth(token ?? '')
+}
+
 /** Provider registers so refresh-failure can clear React auth state. */
 let onSessionInvalid: (() => void) | null = null
 
@@ -17,6 +25,12 @@ let refreshInFlight: Promise<boolean> | null = null
 
 export function setBrowserAccessToken(token: string | null) {
   memoryAccessToken = token
+  syncRealtimeAuth()
+}
+
+/** Attach JWT to Realtime before subscribing (PostgREST uses global.fetch only). */
+export function ensureBrowserRealtimeAuth() {
+  syncRealtimeAuth()
 }
 
 export function getBrowserAccessToken() {
@@ -103,7 +117,8 @@ async function fetchWithAuthRetry(
 }
 
 export function createClient() {
-  return createBrowserClient(
+  if (browserSupabaseClient) return browserSupabaseClient
+  browserSupabaseClient = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -125,6 +140,8 @@ export function createClient() {
       },
     },
   )
+  syncRealtimeAuth()
+  return browserSupabaseClient
 }
 
 /** Clear memory JWT and clear httpOnly session cookies via the server. */

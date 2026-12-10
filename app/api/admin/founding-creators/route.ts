@@ -10,6 +10,83 @@ import {
   isFoundingDeliveryAlreadyDelivered,
 } from '@/lib/founding-creators/lifecycle-delivery'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+type FoundingOverviewRow = {
+  username: string
+  status: string
+  weeks_completed: number | null
+  last_post_at: string | null
+  benefits_active: boolean | null
+}
+
+async function loadFoundingOverviewRows(
+  admin: SupabaseClient,
+): Promise<{ rows: FoundingOverviewRow[]; error: string | null }> {
+  const { data, error } = await admin
+    .from('founding_creators_overview')
+    .select('username, status, weeks_completed, last_post_at, benefits_active')
+    .order('username', { ascending: true })
+    .limit(100)
+
+  if (!error && data && data.length > 0) {
+    return { rows: data as FoundingOverviewRow[], error: null }
+  }
+
+  const { count, error: countErr } = await admin
+    .from('founding_creators')
+    .select('*', { count: 'exact', head: true })
+
+  if (countErr) {
+    return { rows: [], error: countErr.message }
+  }
+
+  const enrolledCount = count ?? 0
+  if (enrolledCount === 0 && !error) {
+    return { rows: (data ?? []) as FoundingOverviewRow[], error: null }
+  }
+
+  if (!error && data && data.length > 0) {
+    return { rows: data as FoundingOverviewRow[], error: null }
+  }
+
+  if (error) {
+    console.error('[admin/founding-creators] overview view', error.message)
+  } else if (enrolledCount > 0) {
+    console.warn(
+      '[admin/founding-creators] overview empty but founding_creators has rows — using fallback',
+    )
+  }
+
+  const { data: fallback, error: fbErr } = await admin
+    .from('founding_creators')
+    .select('status, profiles!inner(username)')
+    .limit(100)
+
+  if (fbErr) {
+    return { rows: [], error: fbErr.message }
+  }
+
+  const rows: FoundingOverviewRow[] = []
+  for (const row of fallback ?? []) {
+    const profile = row.profiles as { username?: string } | { username?: string }[] | null
+    const username = Array.isArray(profile)
+      ? profile[0]?.username
+      : profile?.username
+    if (!username) continue
+    const status = typeof row.status === 'string' ? row.status : 'active'
+    rows.push({
+      username,
+      status,
+      weeks_completed: null,
+      last_post_at: null,
+      benefits_active: status === 'active' || status === 'sealed',
+    })
+  }
+  rows.sort((a, b) => a.username.localeCompare(b.username))
+
+  return { rows, error: null }
+}
 
 function normalizeUsername(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
@@ -71,20 +148,12 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const { data, error } = await admin
-      .from('founding_creators_overview')
-      .select(
-        'username, status, weeks_completed, last_post_at, benefits_active',
-      )
-      .order('username', { ascending: true })
-      .limit(100)
-
+    const { rows, error } = await loadFoundingOverviewRows(admin)
     if (error) {
-      console.error('[admin/founding-creators]', error.message)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error }, { status: 500 })
     }
 
-    return NextResponse.json({ rows: data ?? [] })
+    return NextResponse.json({ rows })
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to load founders'
     return NextResponse.json({ error: message }, { status: 500 })

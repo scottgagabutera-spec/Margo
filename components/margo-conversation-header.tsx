@@ -17,7 +17,7 @@ export interface MargoConversationHeaderProps {
 const touch = 'var(--margo-touch-min)'
 
 /**
- * Message thread header — back + centered partner identity (portrait tile).
+ * Message thread header — back + partner identity (avatar left, name stack).
  */
 export function MargoConversationHeader({
   displayName,
@@ -46,6 +46,7 @@ export function MargoConversationHeader({
         display: 'grid',
         gridTemplateColumns: `${touch} 1fr ${touch}`,
         alignItems: 'center',
+        gap: '8px',
         minHeight: touch,
       }}
     >
@@ -73,11 +74,10 @@ export function MargoConversationHeader({
           data-margo-thread-header-identity
           style={{
             display: 'flex',
-            flexDirection: 'column',
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
+            gap: '10px',
             minWidth: 0,
-            padding: '0 4px',
             textDecoration: 'none',
             color: 'inherit',
             WebkitTapHighlightColor: 'transparent',
@@ -90,43 +90,45 @@ export function MargoConversationHeader({
             fallbackSeed={!avatarUrl && username && !brandMark ? username : null}
             brandMark={brandMark}
             separationRingColor="var(--bg)"
-            style={{ marginBottom: '4px' }}
+            style={{ flexShrink: 0 }}
           />
-          <p
-            style={{
-              fontFamily: UI_FONT,
-              fontSize: LIST_ROW_TYPE.name,
-              fontWeight: 600,
-              color: 'var(--text)',
-              margin: 0,
-              maxWidth: '100%',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              lineHeight: 1.2,
-              textAlign: 'center',
-            }}
-          >
-            {name}
-          </p>
-          {username ? (
+          <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
             <p
               style={{
                 fontFamily: UI_FONT,
-                fontSize: LIST_ROW_TYPE.preview,
-                color: 'var(--text-muted)',
-                margin: '1px 0 0',
+                fontSize: LIST_ROW_TYPE.name,
+                fontWeight: 600,
+                color: 'var(--text)',
+                margin: 0,
                 maxWidth: '100%',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 lineHeight: 1.2,
-                textAlign: 'center',
+                textAlign: 'left',
               }}
             >
-              @{username}
+              {name}
             </p>
-          ) : null}
+            {username ? (
+              <p
+                style={{
+                  fontFamily: UI_FONT,
+                  fontSize: LIST_ROW_TYPE.preview,
+                  color: 'var(--text-muted)',
+                  margin: 0,
+                  maxWidth: '100%',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  lineHeight: 1.2,
+                  textAlign: 'left',
+                }}
+              >
+                @{username}
+              </p>
+            ) : null}
+          </div>
         </Link>
       ) : (
         <div aria-hidden />
