@@ -1,6 +1,14 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { adminFetch, adminStyles as S } from '@/components/admin/admin-shared'
+import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
+import {
+  AdminCard,
+  AdminChipScrollRow,
+  AdminEmptyState,
+  AdminFilterChip,
+  AdminPageHeader,
+} from '@/components/admin/admin-ui-kit'
 
 interface CatalogSong {
   id: string
@@ -72,18 +80,6 @@ export function AdminCatalogSection() {
     return true
   })
 
-  const chip = (active: boolean) => ({
-    ...S.ghostBtn,
-    fontFamily: 'var(--font-lora), serif',
-    fontSize: '0.6rem',
-    textTransform: 'uppercase' as const,
-    letterSpacing: '1.5px',
-    borderBottom: active ? '1px solid var(--gold)' : '1px solid transparent',
-    color: active ? 'var(--gold)' : 'rgba(255,255,255,0.35)',
-    borderRadius: 0,
-    padding: '4px 12px',
-  })
-
   const statusColor = (status: string) => {
     if (status === 'live') return 'var(--gold)'
     if (status === 'hidden') return '#ff6060'
@@ -102,6 +98,10 @@ export function AdminCatalogSection() {
 
   return (
     <div>
+      <AdminPageHeader
+        title="Catalog"
+        description={`${loading ? '…' : songs.length} songs, read only. Studio uploads and metadata.`}
+      />
       <input
         type="text"
         value={titleQuery}
@@ -117,30 +117,38 @@ export function AdminCatalogSection() {
         style={{ ...S.input, marginBottom: '14px' }}
       />
 
-      <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.55rem', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: '8px' }}>Song status</p>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
-        {(['all', 'draft', 'processing', 'live', 'coming_soon', 'hidden'] as const).map(f => (
-          <button key={f} type="button" onClick={() => setStatusFilter(f)} style={chip(statusFilter === f)}>{f}</button>
+      <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.55rem', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: 8 }}>
+        Song status
+      </p>
+      <AdminChipScrollRow>
+        {(['all', 'draft', 'processing', 'live', 'coming_soon', 'hidden'] as const).map((f) => (
+          <AdminFilterChip key={f} active={statusFilter === f} onClick={() => setStatusFilter(f)}>
+            {f.replace('_', ' ')}
+          </AdminFilterChip>
         ))}
-      </div>
+      </AdminChipScrollRow>
 
-      <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.55rem', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: '8px' }}>Artist status</p>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        {(['all', 'active', 'warned', 'frozen', 'removed'] as const).map(f => (
-          <button key={f} type="button" onClick={() => setArtistStatusFilter(f)} style={chip(artistStatusFilter === f)}>{f}</button>
+      <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.55rem', color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: 8 }}>
+        Artist status
+      </p>
+      <AdminChipScrollRow>
+        {(['all', 'active', 'warned', 'frozen', 'removed'] as const).map((f) => (
+          <AdminFilterChip key={f} active={artistStatusFilter === f} onClick={() => setArtistStatusFilter(f)}>
+            {f}
+          </AdminFilterChip>
         ))}
-      </div>
+      </AdminChipScrollRow>
 
       <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.6rem', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '12px' }}>
         {loading ? '…' : filtered.length + ' of ' + songs.length + ' songs'}
       </p>
 
       {loading ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.3)', textAlign: 'center', padding: '24px' }}>Loading catalog…</p>
+        <AdminListPageSkeleton cards={4} />
       ) : error ? (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.75rem', padding: '12px 0' }}>{error}</p>
       ) : filtered.length === 0 ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.3)', fontSize: '0.75rem', padding: '12px 0' }}>No songs match these filters.</p>
+        <AdminEmptyState>No songs match these filters.</AdminEmptyState>
       ) : (
         filtered.map(song => {
           const owner = song.ownerDisplayName || song.ownerUsername || 'unknown'

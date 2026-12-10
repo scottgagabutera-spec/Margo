@@ -7,6 +7,7 @@ import { AdminCountsUnavailable } from '@/components/admin/admin-counts-unavaila
 import { AdminLauncherRow } from '@/components/admin/admin-launcher-row'
 import { AdminStatCard } from '@/components/admin/admin-stat-card'
 import { AdminHomeSkeleton } from '@/components/admin/admin-skeletons'
+import { adminCountGt, formatAdminCount } from '@/components/admin/admin-ui-kit'
 
 export function AdminLauncherHome() {
   const { counts, loading: countsLoading, error: countsError, refreshCounts } = useAdminCounts()
@@ -67,19 +68,19 @@ export function AdminLauncherHome() {
             marginBottom: 24,
           }}
         >
-          {counts.pending_reports_total > 0 ? (
+          {adminCountGt(counts.pending_reports_total, 0) ? (
             <AdminStatCard
               href="/admin/reports?filter=pending"
-              value={counts.pending_reports_total}
+              value={formatAdminCount(counts.pending_reports_total)}
               label="Reports to review"
               subtitle="Post and profile reports, pending"
               tone="action"
             />
           ) : null}
-          {counts.pending_artist_applications > 0 ? (
+          {adminCountGt(counts.pending_artist_applications, 0) ? (
             <AdminStatCard
               href="/admin/artists?filter=pending"
-              value={counts.pending_artist_applications}
+              value={formatAdminCount(counts.pending_artist_applications)}
               label="Artist application"
               subtitle="Artist applications, status pending"
               tone="action"

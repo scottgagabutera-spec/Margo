@@ -7,7 +7,9 @@ import { BackButton } from '@/components/back-button'
 import { ADMIN_NAV_ITEMS, type AdminNavKey } from '@/components/admin/admin-nav'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
 import { adminBadgeStyle } from '@/components/admin/admin-metric-colors'
-import { ADMIN_PAGE_BG, adminStyles as S } from '@/components/admin/admin-shared'
+import { AdminSignOutProvider } from '@/components/admin/admin-sign-out-context'
+import { AdminSignOutButton } from '@/components/admin/admin-ui-kit'
+import { ADMIN_PAGE_BG } from '@/components/admin/admin-shared'
 
 function navKeyFromPath(pathname: string): AdminNavKey {
   if (pathname === '/admin' || pathname === '/admin/') return 'launcher'
@@ -81,6 +83,7 @@ export function AdminChrome({
   }
 
   return (
+    <AdminSignOutProvider onSignOut={onSignOut}>
     <div style={{ ...ADMIN_PAGE_BG }}>
       <div
         className="admin-shell-grid"
@@ -115,9 +118,9 @@ export function AdminChrome({
             {ADMIN_NAV_ITEMS.map((item) => navLink(item))}
           </nav>
 
-          <button type="button" onClick={onSignOut} style={{ ...S.ghostBtn, width: '100%', minHeight: 44 }}>
-            Sign Out
-          </button>
+          <div style={{ width: '100%' }}>
+            <AdminSignOutButton fullWidth />
+          </div>
         </aside>
 
         <main style={{ minWidth: 0, maxWidth: 720 }}>
@@ -127,7 +130,7 @@ export function AdminChrome({
                 <BackButton fallbackHref="/admin" />
               </div>
             ) : null}
-            <button type="button" onClick={onSignOut} style={{ ...S.ghostBtn, minHeight: 44 }}>Sign Out</button>
+            {isLauncher || isOverview ? <AdminSignOutButton /> : null}
           </div>
           {children}
         </main>
@@ -161,5 +164,6 @@ export function AdminChrome({
         }
       `}</style>
     </div>
+    </AdminSignOutProvider>
   )
 }

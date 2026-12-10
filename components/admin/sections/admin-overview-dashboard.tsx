@@ -7,6 +7,7 @@ import { useAdminOverview } from '@/components/admin/admin-overview-provider'
 import { AdminCountsUnavailable } from '@/components/admin/admin-counts-unavailable'
 import { AdminHomeSkeleton } from '@/components/admin/admin-skeletons'
 import { adminStyles as S } from '@/components/admin/admin-shared'
+import { adminCountGt, formatAdminCount } from '@/components/admin/admin-ui-kit'
 
 function SignupSparkline({ days }: { days: { date: string; count: number }[] }) {
   const max = Math.max(1, ...days.map((d) => d.count))
@@ -109,28 +110,28 @@ export function AdminOverviewDashboard() {
           marginBottom: 28,
         }}
       >
-        {counts.pending_reports_total > 0 ? (
+        {adminCountGt(counts.pending_reports_total, 0) ? (
           <AdminStatCard
             href="/admin/reports?filter=pending"
-            value={counts.pending_reports_total}
+            value={formatAdminCount(counts.pending_reports_total)}
             label="Reports"
             subtitle="Post and profile reports, pending"
             tone="action"
           />
         ) : null}
-        {counts.pending_artist_applications > 0 ? (
+        {adminCountGt(counts.pending_artist_applications, 0) ? (
           <AdminStatCard
             href="/admin/artists?filter=pending"
-            value={counts.pending_artist_applications}
+            value={formatAdminCount(counts.pending_artist_applications)}
             label="Applications"
             subtitle="Artist applications, pending"
             tone="action"
           />
         ) : null}
-        {counts.posts_flagged_top_level > 0 ? (
+        {adminCountGt(counts.posts_flagged_top_level, 0) ? (
           <AdminStatCard
             href="/admin/posts?filter=flagged"
-            value={counts.posts_flagged_top_level}
+            value={formatAdminCount(counts.posts_flagged_top_level)}
             label="Flagged"
             subtitle="Top-level posts, flag_count > 0"
             tone="action"
@@ -161,22 +162,22 @@ export function AdminOverviewDashboard() {
         />
         <AdminStatCard
           href="/admin/catalog"
-          value={counts.songs_live}
+          value={formatAdminCount(counts.songs_live)}
           label="Live songs"
           subtitle="Songs table, status live"
           tone="positive"
         />
         <AdminStatCard
           href="/admin/artists?filter=approved"
-          value={counts.artists_approved}
+          value={formatAdminCount(counts.artists_approved)}
           label="Artists"
           subtitle="Profiles with is_artist true"
           tone="positive"
         />
-        {counts.artists_needing_attention > 0 ? (
+        {adminCountGt(counts.artists_needing_attention, 0) ? (
           <AdminStatCard
             href="/admin/artists?section=moderation"
-            value={counts.artists_needing_attention}
+            value={formatAdminCount(counts.artists_needing_attention)}
             label="Artists attention"
             subtitle="Artist status warned, frozen, or removed"
             tone="action"

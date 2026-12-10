@@ -2,6 +2,15 @@
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
+import {
+  AdminActionButton,
+  AdminCard,
+  AdminEmptyState,
+  AdminFilterChip,
+  AdminPageHeader,
+  AdminStatusPill,
+} from '@/components/admin/admin-ui-kit'
+import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
 
 // ── Types ──
 interface ArtistApplicationRow {
@@ -110,9 +119,11 @@ function Chevron({ open }: { open: boolean }) {
 function ApplicationsSection({
   initialFilter = 'pending',
   onActionDone,
+  onStatsChange,
 }: {
   initialFilter?: 'pending' | 'approved' | 'rejected' | 'all'
   onActionDone?: () => void
+  onStatsChange?: (stats: { pending: number; approved: number }) => void
 }) {
   const [applications, setApplications] = useState<ArtistApplicationRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -142,7 +153,12 @@ function ApplicationsSection({
       const res = await adminFetch('/api/admin/artist-applications')
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status))
-      setApplications(Array.isArray(body.applications) ? body.applications : [])
+      const list = Array.isArray(body.applications) ? body.applications : []
+      setApplications(list)
+      onStatsChange?.({
+        pending: list.filter((a: ArtistApplicationRow) => a.status === 'pending').length,
+        approved: list.filter((a: ArtistApplicationRow) => a.status === 'approved').length,
+      })
     } catch (e: any) {
       console.error('Failed to load artist applications:', e)
       setError(e?.message || 'Failed to load applications')
@@ -198,14 +214,18 @@ function ApplicationsSection({
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        {(['pending', 'approved', 'rejected', 'all'] as const).map(f => (
-          <button key={f} type="button" onClick={() => { setFilter(f); setExpandedId(null) }} style={{
-            ...S.ghostBtn,
-            borderBottom: filter === f ? '1px solid var(--gold)' : '1px solid transparent',
-            color: filter === f ? 'var(--gold)' : 'rgba(255,255,255,0.35)',
-            borderRadius: 0, padding: '4px 12px',
-          }}>{f}</button>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+        {(['pending', 'approved', 'rejected', 'all'] as const).map((f) => (
+          <AdminFilterChip
+            key={f}
+            active={filter === f}
+            onClick={() => {
+              setFilter(f)
+              setExpandedId(null)
+            }}
+          >
+            {f}
+          </AdminFilterChip>
         ))}
       </div>
 
@@ -214,11 +234,9 @@ function ApplicationsSection({
       )}
 
       {loading ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.3)', textAlign: 'center', padding: '32px' }}>Loading…</p>
+        <AdminListPageSkeleton cards={2} />
       ) : filtered.length === 0 ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.85rem', color: 'rgba(255,255,255,0.25)', fontStyle: 'normal', textAlign: 'center', padding: '32px' }}>
-          No {filter !== 'all' ? filter : ''} applications.
-        </p>
+        <AdminEmptyState>No {filter !== 'all' ? filter : ''} applications.</AdminEmptyState>
       ) : filtered.map(app => {
         const isExpanded = expandedId === app.id
         const noteSnippet = app.note && app.note.length > 80 ? app.note.slice(0, 80) + '…' : app.note
@@ -226,63 +244,95 @@ function ApplicationsSection({
         const linkBadgeColor =
           sunoOk || app.valid_link_count >= 3 ? 'var(--gold)' : '#ff6060'
         const prior = priorFor(app)
+        const pendingCard = app.status === 'pending'
         return (
-          <div
-            key={app.id}
-            style={{ ...S.card, cursor: 'pointer' }}
-            onClick={() => toggleExpand(app.id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                toggleExpand(app.id)
-              }
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-              <div style={{ display: 'flex', gap: '12px', flex: 1, minWidth: 0 }}>
-                {app.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={app.avatar_url}
-                    alt=""
-                    width={48}
-                    height={48}
-                    style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                  />
-                ) : (
-                  <div style={{
-                    width: 48, height: 48, borderRadius: '50%', background: 'rgba(255,255,255,0.08)',
+          <AdminCard key={app.id} onClick={() => toggleExpand(app.id)}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
+              <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '1rem', color: 'var(--text)', margin: 0 }}>
+                {app.display_artist_name}
+              </p>
+              <AdminStatusPill tone={app.status === 'pending' ? 'pending' : app.status === 'approved' ? 'active' : 'danger'}>
+                {app.status}
+              </AdminStatusPill>
+            </div>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              {app.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={app.avatar_url}
+                  alt=""
+                  width={48}
+                  height={48}
+                  style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: '50%',
+                    background: 'rgba(255,255,255,0.08)',
                     flexShrink: 0,
-                  }} />
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '1rem', color: 'var(--text)', marginBottom: '4px' }}>
-                    {app.display_artist_name}
+                  }}
+                />
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                  @{app.username || 'unknown'} ·{' '}
+                  {new Date(app.submitted_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                </p>
+                <p
+                  style={{
+                    fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
+                    fontSize: '0.65rem',
+                    color: 'rgba(255,255,255,0.35)',
+                    marginBottom: 8,
+                    textTransform: 'uppercase',
+                    letterSpacing: '1px',
+                  }}
+                >
+                  {app.follower_count} followers · {app.valid_link_count} links · {app.rights_agreed ? 'Yes' : 'No'} rights
+                </p>
+                {!isExpanded && noteSnippet ? (
+                  <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginTop: 8 }}>
+                    &ldquo;{noteSnippet}&rdquo;
                   </p>
-                  <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginBottom: '6px' }}>
-                    @{app.username || 'unknown'} · submitted {new Date(app.submitted_at).toLocaleDateString()}
-                  </p>
-                  <p style={{
-                    fontFamily: 'var(--font-lora), serif', fontSize: '0.75rem',
-                    color: app.status === 'pending' ? '#ffc847' : app.status === 'approved' ? '#4ade80' : '#ff6060',
-                    textTransform: 'uppercase', letterSpacing: '1px',
-                  }}>
-                    {app.status}
-                  </p>
-                  {!isExpanded && noteSnippet && (
-                    <p style={{
-                      fontFamily: 'var(--font-lora), serif', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)',
-                      fontStyle: 'normal', marginTop: '8px',
-                    }}>
-                      &ldquo;{noteSnippet}&rdquo;
-                    </p>
-                  )}
-                </div>
+                ) : null}
               </div>
               <Chevron open={isExpanded} />
             </div>
+
+            {pendingCard ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}
+              >
+                <AdminActionButton
+                  variant="primary"
+                  fullWidth
+                  disabled={actioningId === app.id}
+                  onClick={() => {
+                    setConfirmPhase('confirm')
+                    setRejectNote('')
+                    setConfirm({ app, decision: 'approved' })
+                  }}
+                >
+                  Approve
+                </AdminActionButton>
+                <AdminActionButton
+                  variant="danger"
+                  fullWidth
+                  disabled={actioningId === app.id}
+                  onClick={() => {
+                    setConfirmPhase('confirm')
+                    setRejectNote('')
+                    setConfirm({ app, decision: 'rejected' })
+                  }}
+                >
+                  Reject
+                </AdminActionButton>
+              </div>
+            ) : null}
 
             {isExpanded && (
               <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
@@ -349,39 +399,9 @@ function ApplicationsSection({
                     ))}
                   </div>
                 )}
-                {app.status === 'pending' && (
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setConfirmPhase('confirm')
-                        setRejectNote('')
-                        setConfirm({ app, decision: 'approved' })
-                      }}
-                      disabled={actioningId === app.id}
-                      style={{ ...S.btn, opacity: actioningId === app.id ? 0.5 : 1 }}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setConfirmPhase('confirm')
-                        setRejectNote('')
-                        setConfirm({ app, decision: 'rejected' })
-                      }}
-                      disabled={actioningId === app.id}
-                      style={{ ...S.dangerBtn, opacity: actioningId === app.id ? 0.5 : 1 }}
-                    >
-                      Reject
-                    </button>
-                  </div>
-                )}
               </div>
             )}
-          </div>
+          </AdminCard>
         )
       })}
 
@@ -652,13 +672,20 @@ export function ArtistApplicationsTab({
   onActionDone?: () => void
 }) {
   const [section, setSection] = useState<'applications' | 'moderation'>(initialSection)
+  const [appStats, setAppStats] = useState({ pending: 0, approved: 0 })
 
   useEffect(() => {
     setSection(initialSection)
   }, [initialSection])
 
+  const headerDescription =
+    section === 'applications'
+      ? `${appStats.pending} application${appStats.pending === 1 ? '' : 's'}, ${appStats.approved} approved.`
+      : 'Artist status and moderation.'
+
   return (
     <div>
+      <AdminPageHeader title="Artists" description={headerDescription} />
       <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         {(['applications', 'moderation'] as const).map(s => (
           <button key={s} type="button" onClick={() => setSection(s)} style={{
@@ -674,7 +701,11 @@ export function ArtistApplicationsTab({
       </div>
 
       {section === 'applications' ? (
-        <ApplicationsSection initialFilter={initialApplicationsFilter} onActionDone={onActionDone} />
+        <ApplicationsSection
+          initialFilter={initialApplicationsFilter}
+          onActionDone={onActionDone}
+          onStatsChange={setAppStats}
+        />
       ) : (
         <ModerationSection onActionDone={onActionDone} />
       )}

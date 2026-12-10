@@ -1,12 +1,12 @@
-/** Use zero when a single operator count query fails; caller logs with the route label. */
+/** Null means the query failed; caller logs with the route label. */
 export function resolveAdminCountQuery(
   label: string,
   result: { count: number | null; error: { message: string } | null },
   log: (message: string, detail: string) => void = defaultLog,
-): number {
+): number | null {
   if (result.error) {
     log(`[admin/counts] ${label}`, result.error.message)
-    return 0
+    return null
   }
   return result.count ?? 0
 }

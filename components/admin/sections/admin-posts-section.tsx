@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
 import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
+import { AdminFilterChip, AdminPageHeader, adminCountGt } from '@/components/admin/admin-ui-kit'
 import { adminFetch, adminStyles as S } from '@/components/admin/admin-shared'
 
 // ── Types ──
@@ -295,8 +296,21 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
     )
   }
 
+  const activePostCount = useMemo(
+    () => catalogPosts.filter((p) => (p.status || 'active') === 'active').length,
+    [catalogPosts],
+  )
+  const hiddenPostCount = useMemo(
+    () => catalogPosts.filter((p) => p.status === 'hidden').length,
+    [catalogPosts],
+  )
+
   return (
     <div>
+      <AdminPageHeader
+        title="Posts"
+        description={`${catalogLoading ? '…' : activePostCount} active, ${catalogLoading ? '…' : hiddenPostCount} hidden. Feed and Discover posts.`}
+      />
       <input
         type="text"
         value={search}
@@ -305,21 +319,23 @@ export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?
         style={{ ...S.input, marginBottom: '12px' }}
       />
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        {(['active', 'hidden', 'flagged', 'private'] as const).map(f => (
-          <button key={f} type="button" onClick={() => setCatalogFilter(f)} style={chip(catalogFilter === f)}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        {(['active', 'hidden', 'flagged', 'private'] as const).map((f) => (
+          <AdminFilterChip key={f} active={catalogFilter === f} onClick={() => setCatalogFilter(f)}>
             {f}
-            {f === 'flagged' && counts && counts.posts_flagged_top_level > 0
+            {f === 'flagged' && counts && adminCountGt(counts.posts_flagged_top_level, 0)
               ? ` ${counts.posts_flagged_top_level}`
               : ''}
-          </button>
+          </AdminFilterChip>
         ))}
         {extraStatusChips.map((f) => (
-          <button key={f} type="button" onClick={() => setCatalogFilter(f)} style={chip(catalogFilter === f)}>
+          <AdminFilterChip key={f} active={catalogFilter === f} onClick={() => setCatalogFilter(f)}>
             {f}
-          </button>
+          </AdminFilterChip>
         ))}
-        <button type="button" onClick={() => setCatalogFilter('all')} style={chip(catalogFilter === 'all')}>all</button>
+        <AdminFilterChip active={catalogFilter === 'all'} onClick={() => setCatalogFilter('all')}>
+          all
+        </AdminFilterChip>
       </div>
 
       {catalogLoading ? (

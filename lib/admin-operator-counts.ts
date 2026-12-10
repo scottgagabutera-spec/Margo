@@ -7,19 +7,21 @@ export const ADMIN_COUNTS_SCOPE = 'operator_snapshot' as const
 export type AdminOperatorCounts = {
   scope: typeof ADMIN_COUNTS_SCOPE
   as_of: string
-  pending_post_reports: number
-  pending_profile_reports: number
-  pending_reports_total: number
-  pending_artist_applications: number
-  posts_top_level_total: number
+  pending_post_reports: number | null
+  pending_profile_reports: number | null
+  pending_reports_total: number | null
+  pending_reports_partial: boolean
+  pending_artist_applications: number | null
+  posts_top_level_total: number | null
   posts_top_level_by_status: Record<string, number>
-  posts_flagged_top_level: number
-  songs_live: number
-  artists_approved: number
-  artists_needing_attention: number
-  founding_enrolled: number
-  founding_active: number
-  signups_total: number
+  posts_flagged_top_level: number | null
+  songs_live: number | null
+  artists_approved: number | null
+  artists_needing_attention: number | null
+  founding_enrolled: number | null
+  founding_active: number | null
+  signups_total: number | null
+  degraded_fields: string[]
 }
 
 export type FetchAdminOperatorCountsResult =
@@ -149,6 +151,24 @@ export async function fetchAdminOperatorCounts(): Promise<FetchAdminOperatorCoun
 
   const pendingPost = resolveAdminCountQuery('pending_post_reports', pendingPostReportsRes)
   const pendingProfile = resolveAdminCountQuery('pending_profile_reports', pendingProfileReportsRes)
+  const pendingReportsPartial = pendingPostReportsRes.error != null || pendingProfileReportsRes.error != null
+  const pendingTotal =
+    pendingPost == null && pendingProfile == null
+      ? null
+      : (pendingPost ?? 0) + (pendingProfile ?? 0)
+
+  const degraded_fields: string[] = []
+  if (pendingPostReportsRes.error) degraded_fields.push('pending_post_reports')
+  if (pendingProfileReportsRes.error) degraded_fields.push('pending_profile_reports')
+  if (pendingAppsRes.error) degraded_fields.push('pending_artist_applications')
+  if (flaggedPostsRes.error) degraded_fields.push('posts_flagged_top_level')
+  if (liveSongsRes.error) degraded_fields.push('songs_live')
+  if (approvedArtistsRes.error) degraded_fields.push('artists_approved')
+  if (artistsAttentionRes.error) degraded_fields.push('artists_needing_attention')
+  if (foundingEnrolledRes.error) degraded_fields.push('founding_enrolled')
+  if (foundingActiveRes.error) degraded_fields.push('founding_active')
+  if (signupsTotalRes.error) degraded_fields.push('signups_total')
+  if (statusAggRes.error) degraded_fields.push('posts_status_aggregate')
 
   const queryMs: Record<string, number> = {
     pending_post_reports: pendingPostReportsRes.ms,
@@ -171,9 +191,10 @@ export async function fetchAdminOperatorCounts(): Promise<FetchAdminOperatorCoun
       as_of: asOf,
       pending_post_reports: pendingPost,
       pending_profile_reports: pendingProfile,
-      pending_reports_total: pendingPost + pendingProfile,
+      pending_reports_total: pendingTotal,
+      pending_reports_partial: pendingReportsPartial,
       pending_artist_applications: resolveAdminCountQuery('pending_artist_applications', pendingAppsRes),
-      posts_top_level_total: statusAggRes.error ? 0 : statusAggRes.total,
+      posts_top_level_total: statusAggRes.error ? null : statusAggRes.total,
       posts_top_level_by_status: statusAggRes.error ? {} : statusAggRes.byStatus,
       posts_flagged_top_level: resolveAdminCountQuery('posts_flagged_top_level', flaggedPostsRes),
       songs_live: resolveAdminCountQuery('songs_live', liveSongsRes),
@@ -182,6 +203,7 @@ export async function fetchAdminOperatorCounts(): Promise<FetchAdminOperatorCoun
       founding_enrolled: resolveAdminCountQuery('founding_enrolled', foundingEnrolledRes),
       founding_active: resolveAdminCountQuery('founding_active', foundingActiveRes),
       signups_total: resolveAdminCountQuery('signups_total', signupsTotalRes),
+      degraded_fields,
     },
     queryMs,
   }

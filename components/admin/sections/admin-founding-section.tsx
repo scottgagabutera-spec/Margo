@@ -1,8 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
-import { AdminSectionHeader } from '@/components/admin/admin-section-header'
+import {
+  AdminActionButton,
+  AdminCard,
+  AdminEmptyState,
+  AdminFilterChip,
+  AdminPageHeader,
+  AdminStatusPill,
+} from '@/components/admin/admin-ui-kit'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
 import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
 import { adminFetch, adminStyles as S } from '@/components/admin/admin-shared'
@@ -61,16 +68,8 @@ export function AdminFoundingSection() {
   const [page, setPage] = useState(0)
   const [wideLayout, setWideLayout] = useState(false)
 
-  const [searchUsername, setSearchUsername] = useState('')
-  const [searchBusy, setSearchBusy] = useState(false)
-  const [searchResult, setSearchResult] = useState<{
-    found: boolean
-    profile?: { id: string; username: string; display_name: string | null }
-    enrollment?: { status: string; joined_at: string; source: string | null; notes: string | null } | null
-  } | null>(null)
-
-  const [activateSource, setActivateSource] = useState('')
-  const [activateNotes, setActivateNotes] = useState('')
+  const [listSearch, setListSearch] = useState('')
+  const [actionUsername, setActionUsername] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
@@ -107,14 +106,14 @@ export function AdminFoundingSection() {
       }
       setRows(Array.isArray(body.rows) ? body.rows : [])
       if (typeof body.total === 'number') setTotalRows(body.total)
-      else if (counts) setTotalRows(counts.founding_enrolled)
+      else setTotalRows(0)
     } catch (e: unknown) {
       setListError(e instanceof Error ? e.message : 'Failed to load founders')
       setRows([])
     } finally {
       setListLoading(false)
     }
-  }, [page, counts, statusFilter])
+  }, [page, statusFilter])
 
   useEffect(() => {
     void loadList()
@@ -124,12 +123,14 @@ export function AdminFoundingSection() {
     setPage(0)
   }, [statusFilter])
 
-  const rosterTotal =
-    statusFilter === 'all'
-      ? counts?.founding_enrolled ?? totalRows
-      : totalRows
+  const rosterTotal = totalRows
   const pageCount = Math.max(1, Math.ceil(rosterTotal / PAGE_SIZE))
   const pageRows = rows
+  const visibleRows = useMemo(() => {
+    const q = listSearch.trim().replace(/^@/, '').toLowerCase()
+    if (!q) return pageRows
+    return pageRows.filter((r) => r.username.toLowerCase().includes(q))
+  }, [pageRows, listSearch])
 
   const fetchAllFilteredRows = useCallback(async (): Promise<FounderRow[]> => {
     const acc: FounderRow[] = []
@@ -152,34 +153,8 @@ export function AdminFoundingSection() {
     return acc
   }, [statusFilter])
 
-  const runSearch = useCallback(async () => {
-    const q = searchUsername.trim().replace(/^@/, '')
-    if (!q) {
-      setSearchResult(null)
-      setActionMessage(null)
-      return
-    }
-    setSearchBusy(true)
-    setActionMessage(null)
-    setSearchResult(null)
-    try {
-      const res = await adminFetch(
-        '/api/admin/founding-creators?username=' + encodeURIComponent(q),
-      )
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        setSearchResult(null)
-        setActionMessage(typeof body.error === 'string' ? body.error : 'Search failed')
-        return
-      }
-      setSearchResult(body)
-    } finally {
-      setSearchBusy(false)
-    }
-  }, [searchUsername])
-
   const enrollFounder = useCallback(async () => {
-    const q = searchUsername.trim().replace(/^@/, '')
+    const q = actionUsername?.trim().replace(/^@/, '')
     if (!q) return
     setActionBusy(true)
     setActionMessage(null)
@@ -188,11 +163,7 @@ export function AdminFoundingSection() {
     try {
       const res = await adminFetch('/api/admin/founding-creators', {
         method: 'POST',
-        body: JSON.stringify({
-          username: q,
-          source: activateSource.trim() || null,
-          notes: activateNotes.trim() || null,
-        }),
+        body: JSON.stringify({ username: q, source: null, notes: null }),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -209,15 +180,14 @@ export function AdminFoundingSection() {
           : `Activated @${body.username ?? q}`,
       )
       await loadList()
-      await runSearch()
       invalidateCounts()
     } finally {
       setActionBusy(false)
     }
-  }, [searchUsername, activateSource, activateNotes, loadList, runSearch, invalidateCounts])
+  }, [actionUsername, loadList, invalidateCounts])
 
   const endFounder = useCallback(async () => {
-    const q = searchUsername.trim().replace(/^@/, '')
+    const q = actionUsername?.trim().replace(/^@/, '')
     if (!q) return
     setActionBusy(true)
     setActionMessage(null)
@@ -243,15 +213,13 @@ export function AdminFoundingSection() {
           : `Ended program for @${body.username ?? q}`,
       )
       await loadList()
-      await runSearch()
       invalidateCounts()
     } finally {
       setActionBusy(false)
     }
-  }, [searchUsername, loadList, runSearch, invalidateCounts])
+  }, [actionUsername, loadList, invalidateCounts])
 
-  const previewTestReset = useCallback(async () => {
-    const profileId = searchResult?.profile?.id
+  const previewTestReset = useCallback(async (profileId: string) => {
     if (!profileId) return
     setResetBusy(true)
     setActionMessage(null)
@@ -271,11 +239,9 @@ export function AdminFoundingSection() {
     } finally {
       setResetBusy(false)
     }
-  }, [searchResult?.profile?.id])
+  }, [])
 
-  const executeTestReset = useCallback(async () => {
-    const profileId = searchResult?.profile?.id
-    const username = searchResult?.profile?.username
+  const executeTestReset = useCallback(async (profileId: string, username: string) => {
     if (!profileId || !username) return
     setResetBusy(true)
     setActionMessage(null)
@@ -297,17 +263,12 @@ export function AdminFoundingSection() {
       setResetConfirmUsername('')
       setActionMessage(`Test reset complete for @${body.username ?? username}`)
       await loadList()
-      await runSearch()
     } finally {
       setResetBusy(false)
     }
-  }, [searchResult?.profile?.id, searchResult?.profile?.username, resetConfirmUsername, loadList, runSearch])
+  }, [resetConfirmUsername, loadList])
 
-  const chip = (active: boolean) => ({
-    ...S.ghostBtn,
-    color: active ? 'var(--gold)' : 'rgba(255,255,255,0.35)',
-    borderColor: active ? 'var(--gold-border)' : 'rgba(255,255,255,0.1)',
-  })
+  const founderIsActive = (status: string) => status === 'active' || status === 'sealed'
 
   const th: CSSProperties = {
     fontFamily: 'var(--font-lora), serif',
@@ -327,165 +288,115 @@ export function AdminFoundingSection() {
     borderBottom: '1px solid rgba(255,255,255,0.06)',
   }
 
-  const renderMemberCard = (r: FounderRow) => (
-    <div key={r.username} style={{ ...S.card, marginBottom: '10px' }}>
-      <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.85rem', color: 'var(--text)', margin: '0 0 8px' }}>
-        @{r.username}
+  const statCell = (label: string, value: string) => (
+    <div style={{ minWidth: 0 }}>
+      <p style={{ margin: 0, fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.5rem', color: 'rgba(255,255,255,0.32)', letterSpacing: '1px', textTransform: 'uppercase' }}>
+        {label}
       </p>
-      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: '0.72rem' }}>
-        <dt style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-lora), serif', textTransform: 'uppercase', fontSize: '0.55rem' }}>Status</dt>
-        <dd style={{ margin: 0, color: 'rgba(255,255,255,0.75)' }}>{r.status}</dd>
-        <dt style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-lora), serif', textTransform: 'uppercase', fontSize: '0.55rem' }}>Weeks</dt>
-        <dd style={{ margin: 0 }}>{r.weeks_completed ?? '—'}</dd>
-        <dt style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-lora), serif', textTransform: 'uppercase', fontSize: '0.55rem' }}>Last post</dt>
-        <dd style={{ margin: 0 }}>{r.last_post_at ? new Date(r.last_post_at).toLocaleDateString() : '—'}</dd>
-        <dt style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-lora), serif', textTransform: 'uppercase', fontSize: '0.55rem' }}>Benefits</dt>
-        <dd style={{ margin: 0 }}>{r.benefits_active ? 'On' : 'Off'}</dd>
-        {r.joined_at ? (
-          <>
-            <dt style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-lora), serif', textTransform: 'uppercase', fontSize: '0.55rem' }}>Joined</dt>
-            <dd style={{ margin: 0 }}>{new Date(r.joined_at).toLocaleDateString()}</dd>
-          </>
-        ) : null}
-      </dl>
+      <p style={{ margin: '4px 0 0', fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.8rem', color: 'var(--text)' }}>
+        {value}
+      </p>
     </div>
   )
 
+  const renderMemberCard = (r: FounderRow) => {
+    const active = founderIsActive(r.status)
+    const ended = r.status === 'ended'
+    const statusTone = active ? 'active' : ended ? 'ended' : 'pending'
+    const lastPost = r.last_post_at
+      ? (() => {
+          const d = new Date(r.last_post_at)
+          const days = Math.floor((Date.now() - d.getTime()) / 86400000)
+          return days <= 0 ? 'Today' : `${days}d`
+        })()
+      : 'None'
+    return (
+      <AdminCard key={r.username}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
+          <p style={{ margin: 0, fontFamily: 'var(--font-lora), serif', fontSize: '0.95rem', color: 'var(--text)' }}>
+            @{r.username}
+          </p>
+          <AdminStatusPill tone={statusTone}>{active ? 'Active' : ended ? 'Ended' : r.status}</AdminStatusPill>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginBottom: 14 }}>
+          {statCell('Weeks', r.weeks_completed != null ? `${r.weeks_completed} of 20` : '—')}
+          {statCell('Last post', lastPost)}
+          {statCell('Benefits', r.benefits_active ? 'On' : 'Off')}
+          {statCell('Joined', r.joined_at ? new Date(r.joined_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—')}
+        </div>
+        {active ? (
+          <AdminActionButton
+            variant="danger"
+            fullWidth
+            disabled={actionBusy}
+            onClick={() => {
+              setActionUsername(r.username)
+              setConfirmKind('end')
+              setConfirmPhase('confirm')
+              setConfirmError(null)
+            }}
+          >
+            End
+          </AdminActionButton>
+        ) : ended ? (
+          <AdminActionButton
+            variant="primary"
+            fullWidth
+            disabled={actionBusy}
+            onClick={() => {
+              setActionUsername(r.username)
+              setConfirmKind('activate')
+              setConfirmPhase('confirm')
+              setConfirmError(null)
+            }}
+          >
+            Activate
+          </AdminActionButton>
+        ) : null}
+      </AdminCard>
+    )
+  }
+
   return (
     <div>
-      <AdminSectionHeader
+      <AdminPageHeader
         title="Founding Creators"
-        description={`${rosterTotal} member${rosterTotal === 1 ? '' : 's'}${statusFilter !== 'all' ? ` (${statusFilter})` : ''}. Search, filter, and review the roster.`}
-        showBackOnMobile={false}
+        description={`${rosterTotal} member${rosterTotal === 1 ? '' : 's'}. Actions on every row.`}
       />
 
-      <div style={{ ...S.card, marginBottom: '14px', padding: '14px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
-          <input
-            type="search"
-            placeholder="Search @username"
-            value={searchUsername}
-            onChange={(e) => setSearchUsername(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void runSearch()
-            }}
-            style={{
-              flex: '1 1 140px',
-              minWidth: 0,
-              padding: '8px 10px',
-              borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(0,0,0,0.25)',
-              color: 'rgba(255,255,255,0.85)',
-              fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
-              fontSize: '0.78rem',
-            }}
-          />
-          <button
-            type="button"
-            disabled={searchBusy}
-            onClick={() => { void runSearch() }}
-            style={{ ...S.btn, opacity: searchBusy ? 0.6 : 1 }}
-          >
-            {searchBusy ? 'Searching…' : 'Search'}
-          </button>
-        </div>
+      {actionMessage ? (
+        <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.72rem', color: 'var(--gold)', margin: '0 0 12px' }}>
+          {actionMessage}
+        </p>
+      ) : null}
 
-        {searchResult?.found === false ? (
-          <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.4)', fontSize: '0.75rem', margin: 0 }}>
-            No profile for that username.
-          </p>
-        ) : null}
-
-        {searchResult?.found && searchResult.profile ? (
-          <div style={{ marginTop: '12px' }}>
-            <p style={{ fontFamily: 'var(--font-geist-sans), system-ui, sans-serif', fontSize: '0.78rem', color: 'rgba(255,255,255,0.8)', margin: 0 }}>
-              @{searchResult.profile.username}
-              {searchResult.profile.display_name ? ` · ${searchResult.profile.display_name}` : ''}
-            </p>
-            <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '6px 0 10px' }}>
-              {searchResult.enrollment
-                ? `Enrolled · status ${searchResult.enrollment.status}${searchResult.enrollment.joined_at ? ` · joined ${new Date(searchResult.enrollment.joined_at).toLocaleDateString()}` : ''}`
-                : 'Not enrolled in founding program'}
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-              <input
-                type="text"
-                placeholder="Source (optional)"
-                value={activateSource}
-                onChange={(e) => setActivateSource(e.target.value)}
-                style={{
-                  flex: '1 1 120px',
-                  minWidth: 0,
-                  padding: '7px 9px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.2)',
-                  color: 'rgba(255,255,255,0.8)',
-                  fontSize: '0.72rem',
-                }}
-              />
-              <input
-                type="text"
-                placeholder="Notes (optional)"
-                value={activateNotes}
-                onChange={(e) => setActivateNotes(e.target.value)}
-                style={{
-                  flex: '2 1 160px',
-                  minWidth: 0,
-                  padding: '7px 9px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.2)',
-                  color: 'rgba(255,255,255,0.8)',
-                  fontSize: '0.72rem',
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                disabled={actionBusy || !searchResult.profile}
-                onClick={() => {
-                  setConfirmPhase('confirm')
-                  setConfirmError(null)
-                  setConfirmKind('activate')
-                }}
-                style={{ ...S.btn, opacity: actionBusy || !searchResult.profile ? 0.5 : 1 }}
-              >
-                Activate
-              </button>
-              <button
-                type="button"
-                disabled={actionBusy || !searchResult.enrollment}
-                onClick={() => {
-                  setConfirmPhase('confirm')
-                  setConfirmError(null)
-                  setConfirmKind('end')
-                }}
-                style={{ ...S.dangerBtn, opacity: actionBusy || !searchResult.enrollment ? 0.5 : 1 }}
-              >
-                End
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {actionMessage ? (
-          <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.72rem', color: 'var(--gold)', margin: '10px 0 0' }}>
-            {actionMessage}
-          </p>
-        ) : null}
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
         {(['all', 'active', 'ended'] as const).map((f) => (
-          <button key={f} type="button" onClick={() => setStatusFilter(f)} style={chip(statusFilter === f)}>
-            {f}
-          </button>
+          <AdminFilterChip key={f} active={statusFilter === f} onClick={() => setStatusFilter(f)}>
+            {f === 'all' ? `All ${rosterTotal}` : f === 'active' ? 'Active' : 'Ended'}
+          </AdminFilterChip>
         ))}
-        <button
-          type="button"
+        <input
+          type="search"
+          placeholder="Search @username"
+          value={listSearch}
+          onChange={(e) => setListSearch(e.target.value)}
+          style={{
+            flex: '1 1 140px',
+            minWidth: 0,
+            minHeight: 44,
+            padding: '0 12px',
+            borderRadius: 12,
+            border: '1px solid rgba(255,255,255,0.12)',
+            background: 'rgba(0,0,0,0.25)',
+            color: 'rgba(255,255,255,0.85)',
+            fontFamily: 'var(--font-geist-sans), system-ui, sans-serif',
+            fontSize: '0.78rem',
+            marginLeft: 'auto',
+          }}
+        />
+        <AdminActionButton
+          variant="ghost"
           onClick={() => {
             void (async () => {
               try {
@@ -497,10 +408,9 @@ export function AdminFoundingSection() {
             })()
           }}
           disabled={rosterTotal === 0 || listLoading}
-          style={{ ...S.ghostBtn, marginLeft: 'auto', opacity: rosterTotal === 0 || listLoading ? 0.5 : 1 }}
         >
           Export CSV
-        </button>
+        </AdminActionButton>
       </div>
 
       {listLoading ? (
@@ -509,10 +419,10 @@ export function AdminFoundingSection() {
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.85rem', padding: '12px 0' }}>
           Could not load roster: {listError}
         </p>
-      ) : pageRows.length === 0 ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>
+      ) : visibleRows.length === 0 ? (
+        <AdminEmptyState>
           {rosterTotal === 0 ? 'No enrolled founders yet.' : 'No members match this filter.'}
-        </p>
+        </AdminEmptyState>
       ) : wideLayout ? (
         <div style={{ ...S.card, marginBottom: 0, overflowX: 'hidden' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -526,7 +436,7 @@ export function AdminFoundingSection() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.map((r) => (
+              {visibleRows.map((r) => (
                 <tr key={r.username}>
                   <td style={td}>@{r.username}</td>
                   <td style={td}>{r.status}</td>
@@ -539,7 +449,7 @@ export function AdminFoundingSection() {
           </table>
         </div>
       ) : (
-        <div>{pageRows.map(renderMemberCard)}</div>
+        <div>{visibleRows.map(renderMemberCard)}</div>
       )}
 
       {rosterTotal > PAGE_SIZE ? (
@@ -569,18 +479,17 @@ export function AdminFoundingSection() {
       <TestToolsPanel
         open={testToolsOpen}
         onToggle={() => setTestToolsOpen((v) => !v)}
-        searchResult={searchResult}
         resetBusy={resetBusy}
         resetDryRun={resetDryRun}
         resetConfirmUsername={resetConfirmUsername}
         onResetConfirmUsername={setResetConfirmUsername}
-        onPreview={() => void previewTestReset()}
-        onExecute={() => void executeTestReset()}
+        onPreview={previewTestReset}
+        onExecute={executeTestReset}
       />
 
       <AdminApplicationConfirmModal
         open={confirmKind != null}
-        title={confirmKind === 'end' ? `End @${searchUsername.trim().replace(/^@/, '')}?` : `Activate @${searchUsername.trim().replace(/^@/, '')}?`}
+        title={confirmKind === 'end' ? `End @${actionUsername ?? ''}?` : `Activate @${actionUsername ?? ''}?`}
         body={
           confirmKind === 'end'
             ? 'Sends a membership ended message and notification to this member.'
@@ -613,7 +522,6 @@ export function AdminFoundingSection() {
 function TestToolsPanel({
   open,
   onToggle,
-  searchResult,
   resetBusy,
   resetDryRun,
   resetConfirmUsername,
@@ -623,14 +531,37 @@ function TestToolsPanel({
 }: {
   open: boolean
   onToggle: () => void
-  searchResult: { found: boolean; profile?: { id: string; username: string } } | null
   resetBusy: boolean
   resetDryRun: { counts: Record<string, number> } | null
   resetConfirmUsername: string
   onResetConfirmUsername: (v: string) => void
-  onPreview: () => void
-  onExecute: () => void
+  onPreview: (profileId: string) => void
+  onExecute: (profileId: string, username: string) => void
 }) {
+  const [toolSearch, setToolSearch] = useState('')
+  const [toolBusy, setToolBusy] = useState(false)
+  const [toolProfile, setToolProfile] = useState<{ id: string; username: string } | null>(null)
+
+  const resolveProfile = async () => {
+    const q = toolSearch.trim().replace(/^@/, '')
+    if (!q) {
+      setToolProfile(null)
+      return
+    }
+    setToolBusy(true)
+    try {
+      const res = await adminFetch('/api/admin/founding-creators?username=' + encodeURIComponent(q))
+      const body = await res.json().catch(() => ({}))
+      if (body.found && body.profile?.id) {
+        setToolProfile({ id: body.profile.id as string, username: body.profile.username as string })
+      } else {
+        setToolProfile(null)
+      }
+    } finally {
+      setToolBusy(false)
+    }
+  }
+
   return (
     <div style={{ marginTop: '32px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '16px' }}>
       <button type="button" onClick={onToggle} style={{ ...S.ghostBtn, width: '100%', textAlign: 'left' }}>
@@ -647,12 +578,22 @@ function TestToolsPanel({
           }}>
             Clears founding rows, event keys, notifications, and messages for the searched profile only. Not full account deletion.
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
+            <input
+              type="search"
+              placeholder="Lookup @username for reset"
+              value={toolSearch}
+              onChange={(e) => setToolSearch(e.target.value)}
+              style={{ ...S.input, flex: '1 1 140px', minWidth: 0, minHeight: 44, borderRadius: 12 }}
+            />
+            <button type="button" disabled={toolBusy} onClick={() => void resolveProfile()} style={{ ...S.ghostBtn, minHeight: 44, opacity: toolBusy ? 0.6 : 1 }}>
+              Lookup
+            </button>
             <button
               type="button"
-              disabled={resetBusy || !searchResult?.profile?.id}
-              onClick={onPreview}
-              style={{ ...S.ghostBtn, opacity: resetBusy || !searchResult?.profile?.id ? 0.5 : 1 }}
+              disabled={resetBusy || !toolProfile?.id}
+              onClick={() => toolProfile && onPreview(toolProfile.id)}
+              style={{ ...S.ghostBtn, minHeight: 44, opacity: resetBusy || !toolProfile?.id ? 0.5 : 1 }}
             >
               Dry run counts
             </button>
@@ -687,9 +628,9 @@ function TestToolsPanel({
             />
             <button
               type="button"
-              disabled={resetBusy || !resetDryRun}
-              onClick={onExecute}
-              style={{ ...S.dangerBtn, opacity: resetBusy || !resetDryRun ? 0.5 : 1 }}
+              disabled={resetBusy || !resetDryRun || !toolProfile}
+              onClick={() => toolProfile && onExecute(toolProfile.id, toolProfile.username)}
+              style={{ ...S.dangerBtn, opacity: resetBusy || !resetDryRun || !toolProfile ? 0.5 : 1 }}
             >
               Execute test reset
             </button>

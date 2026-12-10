@@ -1,4 +1,5 @@
 import type { AdminOperatorCounts } from '@/lib/admin-operator-counts'
+import { formatAdminCount } from '@/components/admin/admin-ui-kit'
 
 export type AdminNavKey = 'launcher' | 'home' | 'founding' | 'artists' | 'posts' | 'catalog' | 'reports'
 
@@ -34,8 +35,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Founding',
     purpose: 'Members and activation',
     badgeFromCounts: (c) =>
-      c.founding_enrolled > 0
-        ? { kind: 'caption', text: `${c.founding_enrolled} members` }
+      (c.founding_enrolled ?? 0) > 0
+        ? { kind: 'caption', text: `${formatAdminCount(c.founding_enrolled)} members` }
         : null,
   },
   {
@@ -44,8 +45,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Artists',
     purpose: 'Applications and moderation',
     badgeFromCounts: (c) =>
-      c.pending_artist_applications > 0
-        ? { kind: 'pill', value: c.pending_artist_applications, tone: 'action' }
+      (c.pending_artist_applications ?? 0) > 0
+        ? { kind: 'pill', value: c.pending_artist_applications ?? 0, tone: 'action' }
         : null,
   },
   {
@@ -54,8 +55,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Posts',
     purpose: 'Feed posts and lyric backs',
     badgeFromCounts: (c) =>
-      c.posts_flagged_top_level > 0
-        ? { kind: 'caption', text: `${c.posts_flagged_top_level} flagged` }
+      (c.posts_flagged_top_level ?? 0) > 0
+        ? { kind: 'caption', text: `${formatAdminCount(c.posts_flagged_top_level)} flagged` }
         : null,
   },
   {
@@ -64,7 +65,9 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Catalog',
     purpose: 'Studio songs, read only',
     badgeFromCounts: (c) =>
-      c.songs_live > 0 ? { kind: 'caption', text: `${c.songs_live} songs` } : null,
+      c.songs_live != null && c.songs_live > 0
+        ? { kind: 'caption', text: `${formatAdminCount(c.songs_live)} songs` }
+        : null,
   },
   {
     key: 'reports',
@@ -72,8 +75,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Reports',
     purpose: 'Post and profile reports',
     badgeFromCounts: (c) =>
-      c.pending_reports_total > 0
-        ? { kind: 'pill', value: c.pending_reports_total, tone: 'action' }
+      (c.pending_reports_total ?? 0) > 0
+        ? { kind: 'pill', value: c.pending_reports_total ?? 0, tone: 'action' }
         : null,
   },
 ]
