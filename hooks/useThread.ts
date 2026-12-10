@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, ensureBrowserRealtimeAuth } from '@/lib/supabase/client'
 import { useIdentity } from '@/hooks/useIdentity'
 import { useMessaging } from '@/hooks/useMessaging'
 import { isPartnerUuid } from '@/lib/messages/partner-key'
@@ -52,7 +52,7 @@ export interface ThreadPartner {
 export function useThread(partnerKey: string) {
   const { user } = useIdentity()
   const userId = user?.id
-  const { applyOutboundMessage, clearUnreadForPartner } = useMessaging()
+  const { applyOutboundMessage, clearUnreadForPartner, refreshBadgeRpc } = useMessaging()
   const [partner, setPartner] = useState<ThreadPartner | null>(null)
   const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [loading, setLoading] = useState(true)
@@ -79,12 +79,21 @@ export function useThread(partnerKey: string) {
 
     const unreadIds = (data || []).filter(m => m.sender_id === other.id && !m.read_at).map(m => m.id)
     if (unreadIds.length > 0) {
-      // Optimistic badge/inbox clear; Realtime reload on MessagingProvider confirms.
+      // Optimistic inbox row clear; RPC refresh runs after DB mark-read (avoids race).
       clearUnreadForPartner(other.id)
-      await supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds)
+      const { error: readErr } = await supabase
+        .from('messages')
+        .update({ read_at: new Date().toISOString() })
+        .in('id', unreadIds)
+      if (readErr) {
+        console.error('Failed to mark messages read:', readErr)
+        void refreshBadgeRpc()
+        return
+      }
       void markMessageNotificationsReadForMessageIds(supabase, uid, unreadIds)
+      await refreshBadgeRpc()
     }
-  }, [clearUnreadForPartner])
+  }, [clearUnreadForPartner, refreshBadgeRpc])
 
   useEffect(() => {
     if (!userId || !partnerKey) {
@@ -165,6 +174,7 @@ export function useThread(partnerKey: string) {
         const topic =
           'thread:' + uid + ':' + other.id + ':' + Math.random().toString(36).slice(2, 10)
         try {
+          ensureBrowserRealtimeAuth()
           channel = supabase
             .channel(topic)
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
@@ -179,7 +189,14 @@ export function useThread(partnerKey: string) {
               })
               if (m.sender_id === other.id) {
                 clearUnreadForPartner(other.id)
-                supabase.from('messages').update({ read_at: new Date().toISOString() }).eq('id', m.id)
+                void supabase
+                  .from('messages')
+                  .update({ read_at: new Date().toISOString() })
+                  .eq('id', m.id)
+                  .then(({ error }) => {
+                    if (error) console.error('Failed to mark message read:', error)
+                    else void refreshBadgeRpc()
+                  })
               }
             })
             .subscribe()
@@ -201,7 +218,7 @@ export function useThread(partnerKey: string) {
       active = false
       if (channel) void supabase.removeChannel(channel)
     }
-  }, [userId, partnerKey, loadThread, clearUnreadForPartner])
+  }, [userId, partnerKey, loadThread, clearUnreadForPartner, refreshBadgeRpc])
 
   const sendMessage = useCallback(async (body: string) => {
     if (!userId || !partner || !body.trim()) return

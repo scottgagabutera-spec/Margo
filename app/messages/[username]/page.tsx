@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { SignInLink } from '@/components/signin-link'
 import { useIdentity } from '@/hooks/useIdentity'
@@ -58,6 +58,8 @@ function ThreadMessageBody({ body, mine }: { body: string; mine: boolean }) {
 export default function ThreadPage() {
   const params = useParams<{ username: string }>()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const focusMessageId = searchParams.get('mid')?.trim() || null
   const partnerKey = params.username
   const { user } = useIdentity()
   const { partner, messages, loading, loadError, canSend, blockedReason, eligibilityReady, sending, sendMessage } = useThread(partnerKey)
@@ -74,6 +76,19 @@ export default function ThreadPage() {
     messagesLength: messages.length,
     keyboardOpen,
   })
+
+  useEffect(() => {
+    if (!focusMessageId || !threadReady) return
+    const id = requestAnimationFrame(() => {
+      const el = scrollRef.current?.querySelector(
+        `[data-message-id="${CSS.escape(focusMessageId)}"]`,
+      )
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }
+    })
+    return () => cancelAnimationFrame(id)
+  }, [focusMessageId, threadReady, messages.length, scrollRef])
 
   const isSignedIn = !!user && !user.isAnonymous
   const compactTopChrome = isMobile
@@ -251,7 +266,11 @@ export default function ThreadPage() {
               )
             }
             nodes.push(
-              <div key={m.id} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start' }}>
+              <div
+                key={m.id}
+                data-message-id={m.id}
+                style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start' }}
+              >
                 <div style={{
                   maxWidth: '82%', padding: '10px 14px', borderRadius: '16px',
                   background: mine ? 'var(--gold)' : 'var(--surface-2)',

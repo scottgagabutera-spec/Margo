@@ -9,7 +9,7 @@ export interface NotificationRouteInput {
   type: string
   actor?: { username: string } | null
   postId?: string | null
-  data?: { kind?: string } | null
+  data?: { kind?: string; message_id?: string } | null
 }
 
 export type NotificationHrefOptions = {
@@ -48,7 +48,7 @@ export function notificationHref(
       return kind ? welcomeSeriesCopy(kind).href : '/feed'
     }
     case 'founding_creator':
-      return foundingCreatorNotificationHref(opts?.viewerUsername)
+      return foundingCreatorNotificationHref({ messageId: n.data?.message_id })
     case 'warned':
     case 'frozen':
     case 'removed':

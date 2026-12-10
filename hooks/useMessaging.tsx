@@ -9,11 +9,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, ensureBrowserRealtimeAuth } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
-import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
+import { MARGO_FOUNDING_PROGRAM_CHANGED_EVENT } from '@/lib/founding-creators/program-live'
+import { officialMessagingPartnerConversation } from '@/lib/messaging/official-sender-partner'
 import { isConversationAccepted } from '@/lib/messaging/conversation-accepted'
 import { buildBrandPartnerIdSet } from '@/lib/messaging/brand-partner-ids'
 
@@ -67,6 +68,8 @@ interface MessagingContextValue {
     senderId: string
   }) => void
   refetch: () => Promise<void>
+  /** Reconcile Hub badge with unread_messages_count after mark-read completes. */
+  refreshBadgeRpc: () => Promise<void>
   /** Drop unread for a partner after opening their thread / marking read. */
   clearUnreadForPartner: (partnerId: string) => void
 }
@@ -127,12 +130,13 @@ async function buildConversationsFromMessages(
       const iHaveReplied = thread.some(m => m.sender_id === uid)
       const mutual = iFollow.has(otherId) && followsMe.has(otherId)
       const profile = profileMap.get(otherId)
+      const official = officialMessagingPartnerConversation(otherId)
       return {
         otherUser: {
           id: otherId,
-          username: profile?.username || 'unknown',
-          displayName: profile?.display_name || 'Unknown',
-          avatarUrl: profile?.avatar_url || null,
+          username: profile?.username || official?.username || 'unknown',
+          displayName: profile?.display_name || official?.displayName || 'Unknown',
+          avatarUrl: profile?.avatar_url ?? official?.avatarUrl ?? null,
         },
         lastMessage: {
           body: typeof last.body === 'string' ? last.body : '',
@@ -222,34 +226,35 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
 
   const [rpcUnread, setRpcUnread] = useState<number | null>(null)
 
+  const refreshBadgeRpc = useCallback(async () => {
+    if (!userId) {
+      setRpcUnread(null)
+      return
+    }
+    try {
+      const { data, error } = await supabase.rpc('unread_messages_count')
+      if (error) {
+        const missing = /unread_messages_count|42883|does not exist/i.test(error.message)
+        if (!missing) {
+          reportMessage('unread_messages_count rpc failed', 'warning', { message: error.message })
+        }
+        setRpcUnread(null)
+        return
+      }
+      setRpcUnread(typeof data === 'number' ? data : Number(data) || 0)
+    } catch {
+      reportMessage('unread_messages_count rpc threw', 'warning')
+      setRpcUnread(null)
+    }
+  }, [userId])
+
   useEffect(() => {
     if (!userId) {
       setRpcUnread(null)
       return
     }
-    let active = true
-    void (async () => {
-      try {
-        const { data, error } = await supabase.rpc('unread_messages_count')
-        if (!active) return
-        if (error) {
-          const missing = /unread_messages_count|42883|does not exist/i.test(error.message)
-          if (!missing) {
-            reportMessage('unread_messages_count rpc failed', 'warning', { message: error.message })
-          }
-          setRpcUnread(null)
-          return
-        }
-        setRpcUnread(typeof data === 'number' ? data : Number(data) || 0)
-      } catch {
-        if (active) {
-          reportMessage('unread_messages_count rpc threw', 'warning')
-          setRpcUnread(null)
-        }
-      }
-    })()
-    return () => { active = false }
-  }, [userId, unreadCount])
+    void refreshBadgeRpc()
+  }, [userId, refreshBadgeRpc])
 
   const badgeUnreadCount = rpcUnread ?? unreadCount
 
@@ -313,7 +318,8 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
     setHasMoreConversations(hasMore)
     setLoading(false)
     setLoadingMoreConversations(false)
-  }, [userId])
+    await refreshBadgeRpc()
+  }, [userId, refreshBadgeRpc])
 
   const loadMoreConversations = useCallback(() => {
     if (loadingMoreConversations) return
@@ -322,6 +328,15 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
   }, [loadingMoreConversations])
 
   useForegroundCatchup(refetch, !!userId)
+
+  useEffect(() => {
+    if (!userId) return
+    const onFounding = () => {
+      void refetch()
+    }
+    window.addEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+    return () => window.removeEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+  }, [userId, refetch])
 
   useEffect(() => {
     if (authLoading) return
@@ -339,18 +354,16 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     void refetch()
 
+    ensureBrowserRealtimeAuth()
+
     // One channel topic per user — both filters registered before subscribe.
     const channel = supabase
       .channel(`messages:${userId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages', filter: `recipient_id=eq.${userId}` },
-        (payload) => {
-          if (!active) return
-          if (payload.eventType === 'INSERT') {
-            dispatchFoundingProgramChanged()
-          }
-          void refetch()
+        () => {
+          if (active) void refetch()
         }
       )
       .on(
@@ -385,6 +398,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       hasMoreConversations,
       loadMoreConversations,
       refetch,
+      refreshBadgeRpc,
       applyOutboundMessage,
       clearUnreadForPartner,
     }),
@@ -399,6 +413,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       hasMoreConversations,
       loadMoreConversations,
       refetch,
+      refreshBadgeRpc,
       applyOutboundMessage,
       clearUnreadForPartner,
     ]
