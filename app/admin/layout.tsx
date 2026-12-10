@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { AdminOperatorRoot } from '@/components/admin/admin-operator-root'
 import { AdminShellGateProvider } from '@/components/admin-shell-gate'
 import { getServerAdminVerified } from '@/lib/admin-page-gate'
 import { createClient } from '@/lib/supabase/server'
@@ -20,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   return (
     <AdminShellGateProvider serverAdminVerified={serverAdminVerified}>
-      {children}
+      <AdminOperatorRoot>{children}</AdminOperatorRoot>
     </AdminShellGateProvider>
   )
 }

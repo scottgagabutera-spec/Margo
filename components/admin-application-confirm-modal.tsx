@@ -57,6 +57,7 @@ export function AdminApplicationConfirmModal({
   return createPortal(
     <div
       role="presentation"
+      className="admin-confirm-scrim"
       style={{
         position: 'fixed',
         inset: 0,
@@ -74,6 +75,7 @@ export function AdminApplicationConfirmModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-app-modal-title"
+        className="admin-confirm-panel"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(400px, 100%)',
@@ -179,6 +181,22 @@ export function AdminApplicationConfirmModal({
           </div>
         )}
       </div>
+      <style>{`
+        @media (max-width: 800px) {
+          .admin-confirm-scrim {
+            align-items: flex-end !important;
+            padding: 0 !important;
+          }
+          .admin-confirm-panel {
+            border-radius: 16px 16px 0 0 !important;
+            max-width: 100% !important;
+            padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .admin-confirm-panel { transition: none !important; }
+        }
+      `}</style>
     </div>,
     document.body,
   )

@@ -20,7 +20,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const kpis = await fetchAdminOverviewKpis()
+    const url = new URL(request.url)
+    const signupsByDayParam = url.searchParams.get('signupsByDay')
+    const includeSignupsByDay =
+      signupsByDayParam !== '0' && signupsByDayParam !== 'false'
+    const kpis = await fetchAdminOverviewKpis({ includeSignupsByDay })
     if (!kpis.ok) {
       console.error('[admin/overview] query failed:', kpis.error)
       return NextResponse.json({ error: kpis.error }, { status: 500 })

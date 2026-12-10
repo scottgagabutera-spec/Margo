@@ -9,83 +9,117 @@ import {
   isFoundingDeliveryOk,
   isFoundingDeliveryAlreadyDelivered,
 } from '@/lib/founding-creators/lifecycle-delivery'
+import {
+  foundingRowMatchesStatusFilter,
+  parseFoundingRosterStatusFilter,
+  type FoundingRosterStatusFilter,
+} from '@/lib/admin/founding-roster-filter'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 type FoundingOverviewRow = {
   username: string
   status: string
+  joined_at?: string | null
   weeks_completed: number | null
   last_post_at: string | null
   benefits_active: boolean | null
 }
 
+const OVERVIEW_SELECT =
+  'username, status, joined_at, weeks_completed, last_post_at, benefits_active'
+
+function applyFoundingStatusFilter<
+  Q extends {
+    in(column: string, values: string[]): Q
+    eq(column: string, value: string): Q
+  },
+>(query: Q, statusFilter: FoundingRosterStatusFilter): Q {
+  if (statusFilter === 'active') {
+    return query.in('status', ['active', 'sealed'])
+  }
+  if (statusFilter === 'ended') {
+    return query.eq('status', 'ended')
+  }
+  return query
+}
+
 async function loadFoundingOverviewRows(
   admin: SupabaseClient,
-): Promise<{ rows: FoundingOverviewRow[]; error: string | null }> {
-  const { data, error } = await admin
-    .from('founding_creators_overview')
-    .select('username, status, weeks_completed, last_post_at, benefits_active')
-    .order('username', { ascending: true })
-    .limit(100)
+  offset: number,
+  limit: number,
+  statusFilter: FoundingRosterStatusFilter,
+): Promise<{ rows: FoundingOverviewRow[]; total: number; error: string | null }> {
+  const safeOffset = Math.max(0, offset)
+  const safeLimit = Math.min(100, Math.max(1, limit))
 
-  if (!error && data && data.length > 0) {
-    return { rows: data as FoundingOverviewRow[], error: null }
-  }
-
-  const { count, error: countErr } = await admin
-    .from('founding_creators')
-    .select('*', { count: 'exact', head: true })
+  let countQuery = admin.from('founding_creators').select('profile_id', { count: 'exact', head: true })
+  countQuery = applyFoundingStatusFilter(countQuery, statusFilter)
+  const { count: totalCount, error: countErr } = await countQuery
 
   if (countErr) {
-    return { rows: [], error: countErr.message }
+    return { rows: [], total: 0, error: countErr.message }
   }
 
-  const enrolledCount = count ?? 0
-  if (enrolledCount === 0 && !error) {
-    return { rows: (data ?? []) as FoundingOverviewRow[], error: null }
+  const total = totalCount ?? 0
+  if (total === 0) {
+    return { rows: [], total: 0, error: null }
   }
+
+  let listQuery = admin
+    .from('founding_creators_overview')
+    .select(OVERVIEW_SELECT)
+    .order('username', { ascending: true })
+  listQuery = applyFoundingStatusFilter(listQuery, statusFilter)
+  const { data, error } = await listQuery.range(safeOffset, safeOffset + safeLimit - 1)
 
   if (!error && data && data.length > 0) {
-    return { rows: data as FoundingOverviewRow[], error: null }
+    return { rows: data as FoundingOverviewRow[], total, error: null }
   }
 
   if (error) {
     console.error('[admin/founding-creators] overview view', error.message)
-  } else if (enrolledCount > 0) {
     console.warn(
-      '[admin/founding-creators] overview empty but founding_creators has rows — using fallback',
+      '[admin/founding-creators] overview unavailable with rows enrolled — using fallback',
     )
   }
 
-  const { data: fallback, error: fbErr } = await admin
+  const { data: fallbackRaw, error: fbErr } = await admin
     .from('founding_creators')
-    .select('status, profiles!inner(username)')
-    .limit(100)
+    .select('status, joined_at, profiles!inner(username)')
 
   if (fbErr) {
-    return { rows: [], error: fbErr.message }
+    return { rows: [], total, error: fbErr.message }
   }
 
+  const fallbackSorted = [...(fallbackRaw ?? [])]
+    .map((row) => {
+      const profile = row.profiles as { username?: string } | { username?: string }[] | null
+      const username = Array.isArray(profile) ? profile[0]?.username : profile?.username
+      const status = typeof row.status === 'string' ? row.status : 'active'
+      return { row, username: username ?? '', status }
+    })
+    .filter((entry) => entry.username && foundingRowMatchesStatusFilter(entry.status, statusFilter))
+    .sort((a, b) => a.username.localeCompare(b.username))
+
+  const filteredTotal = fallbackSorted.length
+  const fallback = fallbackSorted.slice(safeOffset, safeOffset + safeLimit)
+
   const rows: FoundingOverviewRow[] = []
-  for (const row of fallback ?? []) {
-    const profile = row.profiles as { username?: string } | { username?: string }[] | null
-    const username = Array.isArray(profile)
-      ? profile[0]?.username
-      : profile?.username
-    if (!username) continue
-    const status = typeof row.status === 'string' ? row.status : 'active'
+  for (const entry of fallback) {
+    const row = entry.row
+    const status = entry.status
     rows.push({
-      username,
+      username: entry.username,
       status,
+      joined_at: (row as { joined_at?: string }).joined_at ?? null,
       weeks_completed: null,
       last_post_at: null,
       benefits_active: status === 'active' || status === 'sealed',
     })
   }
-  rows.sort((a, b) => a.username.localeCompare(b.username))
 
-  return { rows, error: null }
+  return { rows, total: filteredTotal, error: null }
 }
 
 function normalizeUsername(raw: unknown): string | null {
@@ -148,12 +182,18 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const { rows, error } = await loadFoundingOverviewRows(admin)
+    const offsetRaw = request.nextUrl.searchParams.get('offset')
+    const limitRaw = request.nextUrl.searchParams.get('limit')
+    const offset = offsetRaw != null ? Math.max(0, parseInt(offsetRaw, 10) || 0) : 0
+    const limit = limitRaw != null ? parseInt(limitRaw, 10) || 25 : 25
+    const statusFilter = parseFoundingRosterStatusFilter(request.nextUrl.searchParams.get('status'))
+
+    const { rows, total, error } = await loadFoundingOverviewRows(admin, offset, limit, statusFilter)
     if (error) {
       return NextResponse.json({ error }, { status: 500 })
     }
 
-    return NextResponse.json({ rows })
+    return NextResponse.json({ rows, total })
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to load founders'
     return NextResponse.json({ error: message }, { status: 500 })

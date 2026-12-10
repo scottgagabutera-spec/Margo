@@ -13,6 +13,9 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const includeOverview =
     url.searchParams.get('overview') === '1' || url.searchParams.get('overview') === 'true'
+  const signupsByDayParam = url.searchParams.get('signupsByDay')
+  const includeSignupsByDay =
+    signupsByDayParam !== '0' && signupsByDayParam !== 'false'
 
   const gate = await assertAdmin({ perf: wantPerf })
   if (!gate.ok) {
@@ -24,7 +27,7 @@ export async function GET(request: Request) {
 
   let queryMs: Record<string, number> | null = null
   if (includeOverview) {
-    const kpis = await fetchAdminOverviewKpis()
+    const kpis = await fetchAdminOverviewKpis({ includeSignupsByDay })
     if (!kpis.ok) {
       console.error('[admin/session] overview KPIs failed:', kpis.error)
       return NextResponse.json({ error: kpis.error }, { status: 500 })
