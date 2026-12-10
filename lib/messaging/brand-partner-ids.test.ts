@@ -4,13 +4,16 @@ import { buildBrandPartnerIdSet } from './brand-partner-ids.ts'
 import { FOUNDING_CREATOR_MESSAGES } from '../founding-creators/messages.ts'
 import { OFFICIAL_MESSAGING_SENDER_PROFILE_IDS } from './official-sender-profile-ids.ts'
 
-test('buildBrandPartnerIdSet uses profile username when loaded', () => {
+test('buildBrandPartnerIdSet is fixed official ids only (ignores profile username)', () => {
   const ids = buildBrandPartnerIdSet(
     [{ id: 'a1', username: 'trymargo' }],
     [],
     'viewer',
   )
-  assert.equal(ids.has('a1'), true)
+  assert.equal(ids.has('a1'), false)
+  for (const officialId of OFFICIAL_MESSAGING_SENDER_PROFILE_IDS) {
+    assert.equal(ids.has(officialId), true)
+  }
 })
 
 test('buildBrandPartnerIdSet includes official ids without profile row', () => {

@@ -1,11 +1,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isTestAccountResetAllowed } from './test-account-reset-allowlist.ts'
 
+export type FollowEdgeRow = {
+  /** Composite edge key (follows has no surrogate id). */
+  edge_id: string
+  follower_id: string
+  followee_id: string
+  status: string
+}
+
 export type TestAccountResetCounts = {
   founding_creator_events: number
   founding_creators: number
   notifications: number
   messages: number
+  follow_edges: number
+}
+
+export type TestAccountResetPreview = TestAccountResetCounts & {
+  follow_edges_detail: FollowEdgeRow[]
 }
 
 export class TestAccountResetRefusedError extends Error {
@@ -15,10 +28,20 @@ export class TestAccountResetRefusedError extends Error {
   }
 }
 
+export class TestAccountResetStepError extends Error {
+  readonly step: string
+
+  constructor(step: string, message: string) {
+    super(message)
+    this.name = 'TestAccountResetStepError'
+    this.step = step
+  }
+}
+
 async function countFor(
   admin: SupabaseClient,
   profileId: string,
-  mode: 'founding_events' | 'founding' | 'notifications' | 'messages',
+  mode: 'founding_events' | 'founding' | 'notifications' | 'messages' | 'follows',
 ): Promise<number> {
   if (mode === 'founding_events') {
     const { count, error } = await admin
@@ -44,6 +67,14 @@ async function countFor(
     if (error) throw new Error(error.message)
     return count ?? 0
   }
+  if (mode === 'follows') {
+    const { count, error } = await admin
+      .from('follows')
+      .select('follower_id', { count: 'exact', head: true })
+      .or(`follower_id.eq.${profileId},followee_id.eq.${profileId}`)
+    if (error) throw new Error(error.message)
+    return count ?? 0
+  }
   const { count, error } = await admin
     .from('messages')
     .select('id', { count: 'exact', head: true })
@@ -52,18 +83,45 @@ async function countFor(
   return count ?? 0
 }
 
+async function loadFollowEdges(
+  admin: SupabaseClient,
+  profileId: string,
+): Promise<FollowEdgeRow[]> {
+  const { data, error } = await admin
+    .from('follows')
+    .select('follower_id, followee_id, status')
+    .or(`follower_id.eq.${profileId},followee_id.eq.${profileId}`)
+  if (error) throw new Error(error.message)
+  return (data || []).map((row) => ({
+    edge_id: `${row.follower_id as string}:${row.followee_id as string}`,
+    follower_id: row.follower_id as string,
+    followee_id: row.followee_id as string,
+    status: row.status as string,
+  }))
+}
+
 export async function previewTestAccountCommsReset(
   admin: SupabaseClient,
   profileId: string,
-): Promise<TestAccountResetCounts> {
+): Promise<TestAccountResetPreview> {
   assertTestAccountResetAllowed(profileId)
-  const [founding_creator_events, founding_creators, notifications, messages] = await Promise.all([
-    countFor(admin, profileId, 'founding_events'),
-    countFor(admin, profileId, 'founding'),
-    countFor(admin, profileId, 'notifications'),
-    countFor(admin, profileId, 'messages'),
-  ])
-  return { founding_creator_events, founding_creators, notifications, messages }
+  const follow_edges_detail = await loadFollowEdges(admin, profileId)
+  const [founding_creator_events, founding_creators, notifications, messages, follow_edges] =
+    await Promise.all([
+      countFor(admin, profileId, 'founding_events'),
+      countFor(admin, profileId, 'founding'),
+      countFor(admin, profileId, 'notifications'),
+      countFor(admin, profileId, 'messages'),
+      countFor(admin, profileId, 'follows'),
+    ])
+  return {
+    founding_creator_events,
+    founding_creators,
+    notifications,
+    messages,
+    follow_edges,
+    follow_edges_detail,
+  }
 }
 
 export function assertTestAccountResetAllowed(profileId: string): void {
@@ -72,48 +130,71 @@ export function assertTestAccountResetAllowed(profileId: string): void {
   }
 }
 
+async function runStep(step: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn()
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
+    throw new TestAccountResetStepError(step, message)
+  }
+}
+
 /**
- * Clears founding enrollment, event keys, notifications, and messages for one
- * allowlisted test account. Does not delete the profile, posts, or other members' rows.
+ * Clears comms + founding for one allowlisted test account.
+ * Founding enrollment and profile flags are cleared last. Each step is idempotent.
+ * Not atomic — safe to re-run after a partial failure.
  */
 export async function executeTestAccountCommsReset(
   admin: SupabaseClient,
   profileId: string,
-): Promise<TestAccountResetCounts> {
+): Promise<TestAccountResetPreview> {
   assertTestAccountResetAllowed(profileId)
   const before = await previewTestAccountCommsReset(admin, profileId)
 
-  {
-    const { error } = await admin.from('founding_creator_events').delete().eq('profile_id', profileId)
-    if (error) throw new Error(`[founding_creator_events] ${error.message}`)
-  }
-  {
-    const { error } = await admin.from('founding_creators').delete().eq('profile_id', profileId)
-    if (error) throw new Error(`[founding_creators] ${error.message}`)
-  }
-  {
-    const { error } = await admin
-      .from('notifications')
-      .delete()
-      .or(`recipient_id.eq.${profileId},actor_id.eq.${profileId}`)
-    if (error) throw new Error(`[notifications] ${error.message}`)
-  }
-  {
+  await runStep('messages', async () => {
     const { error } = await admin
       .from('messages')
       .delete()
       .or(`sender_id.eq.${profileId},recipient_id.eq.${profileId}`)
-    if (error) throw new Error(`[messages] ${error.message}`)
-  }
+    if (error) throw new Error(error.message)
+  })
 
-  const { error: profileErr } = await admin
-    .from('profiles')
-    .update({
-      is_founding_creator: false,
-      founding_creator_since: null,
-    })
-    .eq('id', profileId)
-  if (profileErr) throw new Error(`[profiles founding flags] ${profileErr.message}`)
+  await runStep('notifications', async () => {
+    const { error } = await admin
+      .from('notifications')
+      .delete()
+      .or(`recipient_id.eq.${profileId},actor_id.eq.${profileId}`)
+    if (error) throw new Error(error.message)
+  })
+
+  await runStep('follows', async () => {
+    const { error } = await admin
+      .from('follows')
+      .delete()
+      .or(`follower_id.eq.${profileId},followee_id.eq.${profileId}`)
+    if (error) throw new Error(error.message)
+  })
+
+  await runStep('founding_creator_events', async () => {
+    const { error } = await admin.from('founding_creator_events').delete().eq('profile_id', profileId)
+    if (error) throw new Error(error.message)
+  })
+
+  await runStep('founding_creators', async () => {
+    const { error } = await admin.from('founding_creators').delete().eq('profile_id', profileId)
+    if (error) throw new Error(error.message)
+  })
+
+  await runStep('profiles_founding_flags', async () => {
+    const { error } = await admin
+      .from('profiles')
+      .update({
+        is_founding_creator: false,
+        founding_creator_since: null,
+      })
+      .eq('id', profileId)
+    if (error) throw new Error(error.message)
+  })
 
   return before
 }

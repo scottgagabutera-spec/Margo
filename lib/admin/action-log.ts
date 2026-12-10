@@ -8,9 +8,11 @@ export function logAdminAction(entry: {
   targetProfileId?: string
   targetUsername?: string
   dryRun?: boolean
-  counts?: Record<string, number>
+  /** Counts and optional dry-run detail (e.g. follow_edges_detail). */
+  counts?: Record<string, unknown>
   outcome: 'preview' | 'success' | 'refused' | 'error'
   detail?: string
+  failedStep?: string
 }): void {
   console.info('[margo-admin-action]', JSON.stringify({
     ...entry,

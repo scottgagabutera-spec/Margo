@@ -5,6 +5,7 @@ import {
   executeTestAccountCommsReset,
   previewTestAccountCommsReset,
   TestAccountResetRefusedError,
+  TestAccountResetStepError,
 } from '@/lib/admin/test-account-reset'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
@@ -115,6 +116,22 @@ export async function POST(request: NextRequest) {
         detail: e.message,
       })
       return NextResponse.json({ error: e.message }, { status: 403 })
+    }
+    if (e instanceof TestAccountResetStepError) {
+      logAdminAction({
+        action: 'test_account_reset',
+        adminUserId: gate.userId,
+        targetProfileId: profileId,
+        dryRun: explicitDryRun,
+        outcome: 'error',
+        detail: e.message,
+        failedStep: e.step,
+      })
+      console.error('[admin/test-account-reset]', e.step, e.message)
+      return NextResponse.json(
+        { error: e.message, failedStep: e.step },
+        { status: 500 },
+      )
     }
     const message = e instanceof Error ? e.message : 'Reset failed'
     logAdminAction({
