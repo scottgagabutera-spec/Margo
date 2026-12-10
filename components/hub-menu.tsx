@@ -78,7 +78,7 @@ function HubPresenceDot({ visible, top, right }: { visible: boolean; top: string
   return (
     <span
       aria-hidden
-      className="margo-signal-dot"
+      className="margo-signal-dot margo-hub-presence-dot"
       style={{
         position: 'absolute',
         top,
@@ -133,12 +133,13 @@ function HubTileLink({
         <span className="margo-hub-tile__lock" aria-hidden>
           <LockIcon size={16} color="var(--text-muted)" />
         </span>
-      ) : badge ? (
-        <span className="margo-hub-tile__badge" aria-hidden>
-          {badge}
-        </span>
       ) : null}
       <span className="margo-hub-tile__icon-wrap">
+        {!showLock && badge ? (
+          <span className="margo-hub-tile__badge" aria-hidden>
+            {badge}
+          </span>
+        ) : null}
         <TileIcon kind={tile.icon} />
       </span>
       <span className="margo-hub-tile__label">{tile.label}</span>

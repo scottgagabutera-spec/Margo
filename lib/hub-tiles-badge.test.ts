@@ -6,7 +6,7 @@ test('hub badges hidden at zero', () => {
   assert.equal(hubTileBadgeLabel(0), '')
 })
 
-test('hub badges cap at 99+', () => {
-  assert.equal(hubTileBadgeLabel(24), '24')
-  assert.equal(hubTileBadgeLabel(100), '99+')
+test('hub badges cap at 9+', () => {
+  assert.equal(hubTileBadgeLabel(9), '9')
+  assert.equal(hubTileBadgeLabel(10), '9+')
 })

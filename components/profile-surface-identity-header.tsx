@@ -70,8 +70,10 @@ export function ProfileSurfaceIdentityHeader({
           artistStatus={artistStatus}
           isFoundingCreator={isFoundingCreator}
         />
+        {actionsSlot ? (
+          <div className="margo-profile-surface-identity__acts-row">{actionsSlot}</div>
+        ) : null}
       </div>
-      {actionsSlot ? <div className="margo-profile-surface-identity__acts">{actionsSlot}</div> : null}
     </div>
   )
 }

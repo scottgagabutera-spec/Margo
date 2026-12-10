@@ -102,10 +102,14 @@ export default function ThreadPage() {
   }, [])
 
   useEffect(() => {
-    const prev = document.body.style.overflow
+    const prevBody = document.body.style.overflow
+    const prevHtml = document.documentElement.style.overflow
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
     return () => {
-      document.body.style.overflow = prev
+      document.body.style.overflow = prevBody
+      document.documentElement.style.overflow = prevHtml
     }
   }, [])
 
@@ -212,6 +216,7 @@ export default function ThreadPage() {
   return (
     <MargoConversationLayout
       compactTopChrome={compactTopChrome}
+      anchorMessagesToBottom={messages.length > 0 && messages.length <= 3}
       scrollRef={scrollRef}
       onScroll={handleScroll}
       header={

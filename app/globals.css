@@ -5321,6 +5321,7 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   max-width: 100%;
   box-sizing: border-box;
   justify-content: center;
+  overflow: visible;
 }
 .margo-hub-build-stamp {
   margin: 10px 0 0;
@@ -5415,7 +5416,7 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 4px 2px 8px;
+  padding: 4px 6px 8px;
   min-height: 0;
   min-width: 0;
   max-width: 96px;
@@ -5427,6 +5428,7 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   position: relative;
   box-sizing: border-box;
   color: inherit;
+  overflow: visible;
   -webkit-tap-highlight-color: transparent;
   transition: transform 120ms var(--ease-out), opacity 80ms var(--ease-out);
 }
@@ -5447,6 +5449,7 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   outline-offset: 2px;
 }
 .margo-hub-tile__icon-wrap {
+  position: relative;
   width: 56px;
   height: 56px;
   border-radius: 16px;
@@ -5457,6 +5460,7 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   background: var(--surface-2);
   border: 1px solid var(--border);
   box-sizing: border-box;
+  overflow: visible;
 }
 .margo-hub-tile--stage .margo-hub-tile__icon-wrap {
   background: color-mix(in srgb, var(--gold) 10%, var(--surface-2));
@@ -5527,15 +5531,16 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
 }
 .margo-hub-tile__badge {
   position: absolute;
-  top: 0;
-  right: calc(50% - 30px);
-  min-width: 18px;
-  height: 18px;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  min-width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: var(--gold);
   color: var(--bg);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
-  font-size: 0.5625rem;
+  font-size: 0.625rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -5544,6 +5549,14 @@ html[data-margo-hub-open="1"] .margo-hub-sheet {
   box-sizing: border-box;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+}
+.margo-hub-presence-dot {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.margo-hub-panel .margo-hub-tile__badge {
+  top: -4px;
+  right: -4px;
 }
 .margo-hub-tile__lock {
   position: absolute;

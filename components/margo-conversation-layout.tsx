@@ -1,6 +1,7 @@
 'use client'
 
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useMessageThreadViewport } from '@/hooks/useMessageThreadViewport'
 
 export interface MargoConversationLayoutProps {
   header: ReactNode
@@ -14,6 +15,8 @@ export interface MargoConversationLayoutProps {
    * Desktop: offset below --nav-height.
    */
   compactTopChrome?: boolean
+  /** Keep short threads anchored just above the composer. */
+  anchorMessagesToBottom?: boolean
 }
 
 const shellBase: CSSProperties = {
@@ -47,19 +50,36 @@ export function MargoConversationLayout({
   scrollRef,
   onScroll,
   compactTopChrome = false,
+  anchorMessagesToBottom = false,
 }: MargoConversationLayoutProps) {
+  const shellRef = useRef<HTMLDivElement>(null)
+  useMessageThreadViewport(shellRef, compactTopChrome)
+
+  const shellStyle: CSSProperties = compactTopChrome
+    ? {
+        ...shellBase,
+        position: 'fixed',
+        top: 'var(--margo-thread-vv-offset-top, 0px)',
+        left: 0,
+        right: 0,
+        width: '100%',
+        height: 'var(--margo-thread-vv-height, 100dvh)',
+        marginTop: 0,
+        zIndex: 1,
+      }
+    : {
+        ...shellBase,
+        height: 'calc(100dvh - var(--nav-height, 72px))',
+        marginTop: 'var(--nav-height, 72px)',
+      }
+
   return (
     <>
       <div
+        ref={shellRef}
         className="margo-conversation-shell"
         data-compact-top={compactTopChrome ? '1' : '0'}
-        style={{
-          ...shellBase,
-          height: compactTopChrome
-            ? '100dvh'
-            : 'calc(100dvh - var(--nav-height, 72px))',
-          marginTop: compactTopChrome ? 0 : 'var(--nav-height, 72px)',
-        }}
+        style={shellStyle}
       >
         {header}
         <div ref={scrollRef} onScroll={onScroll} style={scrollRegion}>
@@ -68,8 +88,10 @@ export function MargoConversationLayout({
               maxWidth: '560px',
               width: '100%',
               margin: '0 auto',
+              minHeight: anchorMessagesToBottom ? '100%' : undefined,
               display: 'flex',
               flexDirection: 'column',
+              justifyContent: anchorMessagesToBottom ? 'flex-end' : 'flex-start',
               gap: '10px',
             }}
           >
