@@ -60,7 +60,7 @@ function buildEmptySignupsByDay(windowDays: number, end = new Date()): AdminGrow
   return keys.map((date) => ({ date, count: 0 }))
 }
 
-async function fetchSignupsByDay(
+export async function fetchSignupsByDayForOverview(
   admin: ReturnType<typeof getSupabaseAdmin>,
   windowDays: number,
 ): Promise<{ days: AdminGrowthDay[]; ms: number; error: string | null }> {
@@ -103,11 +103,19 @@ async function fetchSignupsByDay(
   return { days, ms: Math.round(nowMs() - t0), error: null }
 }
 
+export type FetchAdminOverviewKpisOptions = {
+  /** When false, growth.signupsByDay is filled with zeroed window days (no profile scan). */
+  includeSignupsByDay?: boolean
+}
+
 /**
  * Exact service-role KPI pack for admin Overview.
  * Shared by GET /api/admin/overview and GET /api/admin/session?overview=1.
  */
-export async function fetchAdminOverviewKpis(): Promise<AdminOverviewKpisResult> {
+export async function fetchAdminOverviewKpis(
+  options: FetchAdminOverviewKpisOptions = {},
+): Promise<AdminOverviewKpisResult> {
+  const includeSignupsByDay = options.includeSignupsByDay !== false
   const admin = getSupabaseAdmin()
 
   const runCount = async (
@@ -186,7 +194,13 @@ export async function fetchAdminOverviewKpis(): Promise<AdminOverviewKpisResult>
   const lyricBacksAllP = runCount('lyricBacksAll', () =>
     admin.from('posts').select('id', { count: 'exact', head: true }).not('parent_post_id', 'is', null),
   )
-  const signupsByDayP = fetchSignupsByDay(admin, GROWTH_SIGNUP_WINDOW_DAYS)
+  const signupsByDayP = includeSignupsByDay
+    ? fetchSignupsByDayForOverview(admin, GROWTH_SIGNUP_WINDOW_DAYS)
+    : Promise.resolve({
+        days: buildEmptySignupsByDay(GROWTH_SIGNUP_WINDOW_DAYS),
+        ms: 0,
+        error: null as string | null,
+      })
 
   const [
     pendingReportsRes,
