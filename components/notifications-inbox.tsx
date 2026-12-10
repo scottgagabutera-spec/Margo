@@ -124,7 +124,7 @@ function NotificationRow({
   const router = useRouter()
   const { markNotificationRead } = useNotifications()
   const { refetch: refetchMessages } = useMessaging()
-  const { identity, user } = useIdentity()
+  const { identity } = useIdentity()
   const unread = !n.readAt
   const actor = n.actor
   const brandMark = actor?.username ? isMargoBrandUsername(actor.username) : false
