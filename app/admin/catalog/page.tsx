@@ -2,25 +2,23 @@
 
 import dynamic from 'next/dynamic'
 import { AdminSectionHeader } from '@/components/admin/admin-section-header'
+import { useAdminCounts } from '@/components/admin/admin-counts-context'
 
 const AdminCatalogSection = dynamic(
   () => import('@/components/admin/sections/admin-catalog-section').then((m) => m.AdminCatalogSection),
-  {
-    loading: () => (
-      <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', padding: '24px 0' }}>
-        Loading…
-      </p>
-    ),
-  },
+  { ssr: false },
 )
 
 export default function AdminCatalogPage() {
+  const { counts } = useAdminCounts()
+  const live = counts?.songs_live ?? 0
+
   return (
     <div>
       <AdminSectionHeader
         showBackOnMobile={false}
         title="Catalog"
-        description="Read-only oversight of every Studio upload. Expand a row for owner IDs, audio link, and timestamps."
+        description={`${live} songs, read only. Studio uploads and metadata.`}
       />
       <AdminCatalogSection />
     </div>

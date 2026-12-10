@@ -1,5 +1,9 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
+import { useAdminCounts } from '@/components/admin/admin-counts-context'
+import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
 import { adminFetch, adminStyles as S } from '@/components/admin/admin-shared'
 
 // ── Types ──
@@ -14,14 +18,37 @@ interface CatalogPost {
   flagCount?: number
 }
 
-export function AdminPostsSection() {
+type PostFilter = 'all' | 'active' | 'private' | 'hidden' | 'flagged' | string
+
+function normalizePostFilter(raw: string | null | undefined): PostFilter {
+  if (!raw) return 'active'
+  return raw
+}
+
+export function AdminPostsSection({ initialFilter = 'active' }: { initialFilter?: string }) {
+  const { counts, invalidateCounts } = useAdminCounts()
   const [search, setSearch] = useState('')
   const [expandedPost, setExpandedPost] = useState<string | null>(null)
   const [echoes, setEchoes] = useState<Record<string, Echo[]>>({})
   const [catalogPosts, setCatalogPosts] = useState<CatalogPost[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
-  const [catalogFilter, setCatalogFilter] = useState<'all' | 'active' | 'private' | 'hidden' | 'flagged'>('active')
+  const [catalogFilter, setCatalogFilter] = useState<PostFilter>(normalizePostFilter(initialFilter))
+
+  useEffect(() => {
+    setCatalogFilter(normalizePostFilter(initialFilter))
+  }, [initialFilter])
+
+  const extraStatusChips = useMemo(() => {
+    if (!counts) return []
+    const reserved = new Set(['active', 'hidden', 'private'])
+    return Object.keys(counts.posts_top_level_by_status)
+      .filter((k) => !reserved.has(k))
+      .sort()
+  }, [counts])
+  const [hideConfirm, setHideConfirm] = useState<CatalogPost | null>(null)
+  const [hideConfirmPhase, setHideConfirmPhase] = useState<'confirm' | 'loading' | 'success' | 'error'>('confirm')
+  const [hideConfirmError, setHideConfirmError] = useState<string | null>(null)
   const [catalogBusyId, setCatalogBusyId] = useState<string | null>(null)
   const [catalogActionError, setCatalogActionError] = useState<string | null>(null)
   const [echoesLoadingId, setEchoesLoadingId] = useState<string | null>(null)
@@ -107,16 +134,27 @@ export function AdminPostsSection() {
     }
   }
 
-  const toggleCatalogHide = async (post: CatalogPost) => {
+  const runCatalogHide = async (post: CatalogPost) => {
     if (catalogBusyId) return
     const newStatus = post.status === 'hidden' ? 'active' : 'hidden'
+    setHideConfirmPhase('loading')
+    setHideConfirmError(null)
     setCatalogBusyId(post.id)
     setCatalogActionError(null)
     try {
       await patchSupabasePostStatus(post.id, newStatus)
       setCatalogPosts(prev => prev.map(p => (p.id === post.id ? { ...p, status: newStatus } : p)))
+      invalidateCounts()
+      setHideConfirmPhase('success')
+      toast.success(newStatus === 'hidden' ? 'Post hidden' : 'Post visible again')
+      window.setTimeout(() => {
+        setHideConfirm(null)
+        setHideConfirmPhase('confirm')
+      }, 700)
     } catch (e: any) {
-      setCatalogActionError(e.message || 'Failed to update post status')
+      setHideConfirmPhase('error')
+      setHideConfirmError(e.message || 'Failed to update post status')
+      toast.error(e.message || 'Failed to update post status')
     } finally {
       setCatalogBusyId(null)
     }
@@ -127,6 +165,16 @@ export function AdminPostsSection() {
     if (catalogFilter === 'private' && p.status !== 'private') return false
     if (catalogFilter === 'hidden' && p.status !== 'hidden') return false
     if (catalogFilter === 'flagged' && !(p.flagCount && p.flagCount > 0)) return false
+    if (
+      catalogFilter !== 'all'
+      && catalogFilter !== 'active'
+      && catalogFilter !== 'private'
+      && catalogFilter !== 'hidden'
+      && catalogFilter !== 'flagged'
+      && p.status !== catalogFilter
+    ) {
+      return false
+    }
     if (!search.trim()) return true
     const q = search.toLowerCase()
     return (p.text || '').toLowerCase().includes(q) ||
@@ -237,15 +285,24 @@ export function AdminPostsSection() {
       />
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        {(['active', 'private', 'hidden', 'flagged', 'all'] as const).map(f => (
+        {(['active', 'hidden', 'flagged', 'private'] as const).map(f => (
+          <button key={f} type="button" onClick={() => setCatalogFilter(f)} style={chip(catalogFilter === f)}>
+            {f}
+            {f === 'flagged' && counts && counts.posts_flagged_top_level > 0
+              ? ` ${counts.posts_flagged_top_level}`
+              : ''}
+          </button>
+        ))}
+        {extraStatusChips.map((f) => (
           <button key={f} type="button" onClick={() => setCatalogFilter(f)} style={chip(catalogFilter === f)}>
             {f}
           </button>
         ))}
+        <button type="button" onClick={() => setCatalogFilter('all')} style={chip(catalogFilter === 'all')}>all</button>
       </div>
 
       {catalogLoading ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.3)', textAlign: 'center', padding: '24px' }}>Loading posts…</p>
+        <AdminListPageSkeleton cards={4} />
       ) : catalogError ? (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.75rem', padding: '12px 0' }}>{catalogError}</p>
       ) : filteredCatalog.length === 0 ? (
@@ -256,7 +313,13 @@ export function AdminPostsSection() {
           const isHidden = status === 'hidden'
           const author = post.displayName || post.username || 'anon'
           const isExpanded = expandedPost === post.id
-          const snippet = post.text.length > 120 ? post.text.slice(0, 120) + '…' : post.text
+          const textRaw = (post.text || '').trim()
+          const noText = textRaw.length === 0
+          const snippet = noText
+            ? 'No text'
+            : textRaw.length > 120
+              ? textRaw.slice(0, 120) + '…'
+              : textRaw
 
           return (
             <div
@@ -284,7 +347,7 @@ export function AdminPostsSection() {
                     fontFamily: 'var(--font-lora), serif', fontStyle: 'italic', fontSize: '0.9rem',
                     color: 'var(--text)', marginBottom: '8px', lineHeight: 1.4,
                   }}>
-                    &ldquo;{isExpanded ? post.text : snippet}&rdquo;
+                    &ldquo;{isExpanded ? (noText ? 'No text' : post.text) : snippet}&rdquo;
                   </p>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     {statusChip(status)}
@@ -341,11 +404,17 @@ export function AdminPostsSection() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => void toggleCatalogHide(post)}
+                    className="admin-pressable"
+                    onClick={() => {
+                      setHideConfirm(post)
+                      setHideConfirmPhase('confirm')
+                      setHideConfirmError(null)
+                    }}
                     disabled={catalogBusyId === post.id}
                     style={{
                       ...(isHidden ? S.btn : S.dangerBtn),
                       opacity: catalogBusyId === post.id ? 0.6 : 1,
+                      minHeight: 44,
                     }}
                   >
                     {catalogBusyId === post.id ? '…' : isHidden ? 'Show' : 'Hide'}
@@ -360,6 +429,37 @@ export function AdminPostsSection() {
       {catalogActionError && (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.75rem', padding: '8px 0 0' }}>{catalogActionError}</p>
       )}
+      <AdminApplicationConfirmModal
+        open={hideConfirm != null}
+        title={
+          hideConfirm?.status === 'hidden'
+            ? 'Show this post on Feed and Discover?'
+            : 'Hide this post from Feed and Discover?'
+        }
+        body={
+          hideConfirm?.status === 'hidden'
+            ? 'Restores the post to active visibility. No message is sent to the author.'
+            : 'Sets post status to hidden. The author is not notified.'
+        }
+        confirmLabel={hideConfirmPhase === 'success' ? 'Done' : hideConfirm?.status === 'hidden' ? 'Show' : 'Hide'}
+        confirmTone={hideConfirm?.status === 'hidden' ? 'gold' : 'danger'}
+        phase={hideConfirmPhase}
+        errorMessage={hideConfirmError}
+        onConfirm={() => {
+          if (hideConfirmPhase === 'success') {
+            setHideConfirm(null)
+            setHideConfirmPhase('confirm')
+            return
+          }
+          if (hideConfirm) void runCatalogHide(hideConfirm)
+        }}
+        onCancel={() => {
+          if (hideConfirmPhase === 'loading') return
+          setHideConfirm(null)
+          setHideConfirmPhase('confirm')
+          setHideConfirmError(null)
+        }}
+      />
     </div>
   )
 }

@@ -1,59 +1,85 @@
-import type { OverviewData } from '@/components/admin/admin-overview-types'
+import type { AdminOperatorCounts } from '@/lib/admin-operator-counts'
 
-export type AdminNavKey = 'home' | 'founding' | 'artists' | 'posts' | 'catalog' | 'reports'
+export type AdminNavKey = 'launcher' | 'home' | 'founding' | 'artists' | 'posts' | 'catalog' | 'reports'
+
+export type AdminNavBadge =
+  | { kind: 'pill'; value: number; tone: 'action' }
+  | { kind: 'caption'; text: string }
+  | null
 
 export type AdminNavItem = {
   key: AdminNavKey
   href: string
   label: string
   purpose: string
-  badgeFromOverview?: (data: OverviewData) => number | null
+  badgeFromCounts?: (data: AdminOperatorCounts) => AdminNavBadge
 }
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   {
-    key: 'home',
+    key: 'launcher',
     href: '/admin',
+    label: 'Home',
+    purpose: 'Sections and quick queues',
+  },
+  {
+    key: 'home',
+    href: '/admin/overview',
     label: 'Overview',
-    purpose: 'Queues and platform counts',
+    purpose: 'Needs attention and platform counts',
   },
   {
     key: 'founding',
     href: '/admin/founding',
     label: 'Founding',
-    purpose: 'Founding Creators program',
+    purpose: 'Members and activation',
+    badgeFromCounts: (c) =>
+      c.founding_enrolled > 0
+        ? { kind: 'caption', text: `${c.founding_enrolled} members` }
+        : null,
   },
   {
     key: 'artists',
-    href: '/admin/artists',
+    href: '/admin/artists?filter=pending',
     label: 'Artists',
     purpose: 'Applications and moderation',
-    badgeFromOverview: (d) => (d.pendingArtistApps > 0 ? d.pendingArtistApps : null),
+    badgeFromCounts: (c) =>
+      c.pending_artist_applications > 0
+        ? { kind: 'pill', value: c.pending_artist_applications, tone: 'action' }
+        : null,
   },
   {
     key: 'posts',
-    href: '/admin/posts',
+    href: '/admin/posts?filter=flagged',
     label: 'Posts',
     purpose: 'Feed posts and lyric backs',
-    badgeFromOverview: (d) => (d.flaggedPosts > 0 ? d.flaggedPosts : null),
+    badgeFromCounts: (c) =>
+      c.posts_flagged_top_level > 0
+        ? { kind: 'caption', text: `${c.posts_flagged_top_level} flagged` }
+        : null,
   },
   {
     key: 'catalog',
     href: '/admin/catalog',
     label: 'Catalog',
-    purpose: 'Studio songs (read-only)',
+    purpose: 'Studio songs, read only',
+    badgeFromCounts: (c) =>
+      c.songs_live > 0 ? { kind: 'caption', text: `${c.songs_live} songs` } : null,
   },
   {
     key: 'reports',
-    href: '/admin/reports',
+    href: '/admin/reports?filter=pending',
     label: 'Reports',
     purpose: 'Post and profile reports',
-    badgeFromOverview: (d) => (d.pendingReports > 0 ? d.pendingReports : null),
+    badgeFromCounts: (c) =>
+      c.pending_reports_total > 0
+        ? { kind: 'pill', value: c.pending_reports_total, tone: 'action' }
+        : null,
   },
 ]
 
 const LEGACY_SECTION_MAP: Record<string, string> = {
-  overview: '/admin',
+  overview: '/admin/overview',
   posts: '/admin/posts',
   catalog: '/admin/catalog',
   artists: '/admin/artists',

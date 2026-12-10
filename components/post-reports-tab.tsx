@@ -1,5 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
+import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed' | 'all'
 
@@ -72,13 +75,26 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
-export function PostReportsTab() {
-  const [filter, setFilter] = useState<ReportStatus>('pending')
+export function PostReportsTab({
+  initialFilter = 'pending',
+  onActionDone,
+}: {
+  initialFilter?: ReportStatus
+  onActionDone?: () => void
+}) {
+  const [filter, setFilter] = useState<ReportStatus>(initialFilter)
   const [reports, setReports] = useState<ReportRow[]>([])
   const [loading, setLoading] = useState(true)
   const [actioningId, setActioningId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<{
+    id: string
+    status: 'reviewed' | 'dismissed' | 'pending'
+    kind?: 'post' | 'profile'
+  } | null>(null)
+  const [confirmPhase, setConfirmPhase] = useState<'confirm' | 'loading' | 'success' | 'error'>('confirm')
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -97,11 +113,19 @@ export function PostReportsTab() {
   }
 
   useEffect(() => {
+    setFilter(initialFilter)
+  }, [initialFilter])
+
+  useEffect(() => {
     setExpandedId(null)
     void load()
   }, [filter])
 
-  const setStatus = async (id: string, status: 'reviewed' | 'dismissed' | 'pending', kind?: 'post' | 'profile') => {
+  const runStatusUpdate = async () => {
+    if (!pendingAction) return
+    const { id, status, kind } = pendingAction
+    setConfirmPhase('loading')
+    setConfirmError(null)
     setActioningId(id)
     try {
       const res = await adminFetch('/api/admin/post-reports', {
@@ -111,11 +135,30 @@ export function PostReportsTab() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Update failed')
       await load()
+      onActionDone?.()
+      setConfirmPhase('success')
+      toast.success('Report updated')
+      window.setTimeout(() => {
+        setPendingAction(null)
+        setConfirmPhase('confirm')
+      }, 700)
     } catch (e: any) {
-      setError(e?.message || 'Update failed')
+      setConfirmPhase('error')
+      setConfirmError(e?.message || 'Update failed')
+      toast.error(e?.message || 'Update failed')
     } finally {
       setActioningId(null)
     }
+  }
+
+  const requestStatus = (
+    id: string,
+    status: 'reviewed' | 'dismissed' | 'pending',
+    kind?: 'post' | 'profile',
+  ) => {
+    setPendingAction({ id, status, kind })
+    setConfirmPhase('confirm')
+    setConfirmError(null)
   }
 
   const filters: ReportStatus[] = ['pending', 'reviewed', 'dismissed', 'all']
@@ -126,11 +169,6 @@ export function PostReportsTab() {
 
   return (
     <div>
-      <p style={{ fontFamily: font, fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5 }}>
-        User-filed reports from the PostCard menu. Click a row for full details and actions.
-        This does not auto-hide the post — use the Posts tab to change post status if needed.
-      </p>
-
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
         {filters.map(f => (
           <button
@@ -151,7 +189,7 @@ export function PostReportsTab() {
       )}
 
       {loading ? (
-        <p style={{ fontFamily: font, color: 'var(--text-muted)', fontStyle: 'normal' }}>Loading reports…</p>
+        <AdminListPageSkeleton cards={3} />
       ) : reports.length === 0 ? (
         <p style={{ fontFamily: font, color: 'var(--text-muted)', fontStyle: 'normal' }}>No reports in this filter.</p>
       ) : (
@@ -233,7 +271,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'reviewed', r.kind)}
+                        onClick={() => requestStatus(r.id, 'reviewed', r.kind)}
                         style={{ ...S.actionBtn, opacity: actioningId === r.id ? 0.6 : 1 }}
                       >Mark reviewed</button>
                     )}
@@ -241,7 +279,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'dismissed', r.kind)}
+                        onClick={() => requestStatus(r.id, 'dismissed', r.kind)}
                         style={{ ...S.dismissBtn, opacity: actioningId === r.id ? 0.6 : 1 }}
                       >Dismiss</button>
                     )}
@@ -249,7 +287,7 @@ export function PostReportsTab() {
                       <button
                         type="button"
                         disabled={actioningId === r.id}
-                        onClick={() => setStatus(r.id, 'pending', r.kind)}
+                        onClick={() => requestStatus(r.id, 'pending', r.kind)}
                         style={S.ghostBtn}
                       >Reopen</button>
                     )}
@@ -260,6 +298,41 @@ export function PostReportsTab() {
           )
         })
       )}
+      <AdminApplicationConfirmModal
+        open={pendingAction != null}
+        title={
+          pendingAction?.status === 'reviewed'
+            ? 'Mark this report reviewed?'
+            : pendingAction?.status === 'dismissed'
+              ? 'Dismiss this report?'
+              : 'Reopen this report?'
+        }
+        body={
+          pendingAction?.status === 'reviewed'
+            ? 'Updates the report status to reviewed. No message is sent to the reporter or subject.'
+            : pendingAction?.status === 'dismissed'
+              ? 'Dismisses the report without further action. No message is sent.'
+              : 'Returns the report to pending for another review.'
+        }
+        confirmLabel={confirmPhase === 'success' ? 'Done' : pendingAction?.status === 'dismissed' ? 'Dismiss' : 'Confirm'}
+        confirmTone={pendingAction?.status === 'dismissed' ? 'danger' : 'gold'}
+        phase={confirmPhase}
+        errorMessage={confirmError}
+        onConfirm={() => {
+          if (confirmPhase === 'success') {
+            setPendingAction(null)
+            setConfirmPhase('confirm')
+            return
+          }
+          void runStatusUpdate()
+        }}
+        onCancel={() => {
+          if (confirmPhase === 'loading') return
+          setPendingAction(null)
+          setConfirmPhase('confirm')
+          setConfirmError(null)
+        }}
+      />
     </div>
   )
 }
