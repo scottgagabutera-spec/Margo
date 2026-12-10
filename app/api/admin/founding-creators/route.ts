@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { assertAdmin } from '@/lib/admin-auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { deliverFoundingWelcomeActivation } from '@/lib/founding-creators/welcome-activation'
+import {
+  deliverFoundingFirstActivation,
+  deliverFoundingProgramEnded,
+  deliverFoundingReactivation,
+  isFoundingDeliveryOk,
+} from '@/lib/founding-creators/lifecycle-delivery'
 
 function normalizeUsername(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
@@ -135,16 +140,18 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  const isReactivation = existing?.status === 'ended'
+  const joinedAt = new Date().toISOString()
   let enrollError: { message: string } | null = null
 
-  if (existing?.status === 'ended') {
+  if (isReactivation) {
     const { error } = await admin
       .from('founding_creators')
       .update({
         status: 'active',
         source,
         notes,
-        joined_at: new Date().toISOString(),
+        joined_at: joinedAt,
       })
       .eq('profile_id', profile.id)
     enrollError = error
@@ -154,6 +161,7 @@ export async function POST(request: NextRequest) {
       status: 'active',
       source,
       notes,
+      joined_at: joinedAt,
     })
     enrollError = error
   }
@@ -163,14 +171,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: enrollError.message }, { status: 500 })
   }
 
-  const welcome = await deliverFoundingWelcomeActivation(admin, profile.id)
-  const notificationOk =
-    welcome.notification === 'sent'
-    || welcome.notification === 'skipped'
-    || welcome.notification === 'pending'
-  if (!notificationOk) {
+  const delivery = isReactivation
+    ? await deliverFoundingReactivation(admin, profile.id, joinedAt)
+    : await deliverFoundingFirstActivation(admin, profile.id)
+
+  if (!isFoundingDeliveryOk(delivery)) {
     return NextResponse.json(
-      { error: 'Enrolled but founding welcome notification could not be delivered' },
+      {
+        error: isReactivation
+          ? 'Reactivated enrollment saved but reactivation message could not be delivered'
+          : 'Enrolled but founding welcome could not be delivered',
+        lifecycle: isReactivation ? 'reactivation' : 'first_activation',
+        delivery,
+      },
       { status: 500 },
     )
   }
@@ -178,10 +191,12 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     username: profile.username,
-    welcome: {
-      notification: welcome.notification,
-      message: welcome.message,
-      messageId: welcome.messageId,
+    lifecycle: isReactivation ? 'reactivation' : 'first_activation',
+    delivery: {
+      notification: delivery.notification,
+      message: delivery.message,
+      messageId: delivery.messageId,
+      eventKey: delivery.eventKey,
     },
   })
 }
@@ -216,6 +231,8 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   }
 
+  const endedAt = new Date().toISOString()
+
   const { data: updated, error } = await admin
     .from('founding_creators')
     .update({ status: 'ended' })
@@ -235,5 +252,28 @@ export async function PATCH(request: NextRequest) {
     )
   }
 
-  return NextResponse.json({ ok: true, username: profile.username, status: 'ended' })
+  const delivery = await deliverFoundingProgramEnded(admin, profile.id, endedAt)
+  if (!isFoundingDeliveryOk(delivery)) {
+    return NextResponse.json(
+      {
+        error: 'Membership ended in the database but end notification could not be delivered',
+        lifecycle: 'ended',
+        delivery,
+      },
+      { status: 500 },
+    )
+  }
+
+  return NextResponse.json({
+    ok: true,
+    username: profile.username,
+    status: 'ended',
+    lifecycle: 'ended',
+    delivery: {
+      notification: delivery.notification,
+      message: delivery.message,
+      messageId: delivery.messageId,
+      eventKey: delivery.eventKey,
+    },
+  })
 }

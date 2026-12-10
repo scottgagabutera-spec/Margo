@@ -5,9 +5,8 @@ import { useNotificationVisibleReadMark } from '@/hooks/useNotificationVisibleRe
 import { useRouter } from 'next/navigation'
 import { SignInLink } from '@/components/signin-link'
 import { useIdentity } from '@/hooks/useIdentity'
-import { createClient } from '@/lib/supabase/client'
-import { markMessagesReadForMessageIds } from '@/lib/notifications/founding-welcome-read-sync'
 import { useNotifications, type Notification } from '@/hooks/useNotifications'
+import { useMessaging } from '@/hooks/useMessaging'
 import {
   buildNotificationDisplayRows,
   filterNotifications,
@@ -124,6 +123,7 @@ function NotificationRow({
 }) {
   const router = useRouter()
   const { markNotificationRead } = useNotifications()
+  const { refetch: refetchMessages } = useMessaging()
   const { identity, user } = useIdentity()
   const unread = !n.readAt
   const actor = n.actor
@@ -146,11 +146,8 @@ function NotificationRow({
 
   const openContent = () => {
     void markNotificationRead(n.id)
-    if (n.type === 'founding_creator' && user?.id) {
-      const linked = (n.data as { message_id?: string } | null)?.message_id
-      if (linked) {
-        void markMessagesReadForMessageIds(createClient(), user.id, [linked])
-      }
+    if (n.type === 'founding_creator') {
+      void refetchMessages()
     }
     if (desktop && (n.type === 'resonate' || n.type === 'lyric_back') && n.postId) {
       onOpenDesktop(n)
@@ -183,7 +180,9 @@ function NotificationRow({
         WebkitTapHighlightColor: 'transparent',
       }}
     >
-      {actor ? (
+      {n.type === 'founding_creator' ? (
+        <MargoSystemAvatar size="sm" />
+      ) : actor ? (
         <MargoAvatar
           size="sm"
           imageUrl={actor.avatarUrl}

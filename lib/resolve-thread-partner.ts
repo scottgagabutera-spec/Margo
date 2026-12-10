@@ -1,6 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchProfilePeek } from '@/lib/profile-warm'
 import { isPartnerUuid } from '@/lib/messages/partner-key'
+import {
+  isOfficialMessagingPartnerId,
+  OFFICIAL_MESSAGING_PARTNER_DISPLAY_NAME,
+  OFFICIAL_MESSAGING_PARTNER_USERNAME,
+} from '@/lib/messaging/official-sender-partner'
 
 export type ThreadPartnerRow = {
   id: string
@@ -32,6 +37,15 @@ export async function resolveThreadPartner(
         whoCanMessage: data.who_can_message,
       }
     }
+    if (isOfficialMessagingPartnerId(partnerKey)) {
+      return {
+        id: partnerKey,
+        username: OFFICIAL_MESSAGING_PARTNER_USERNAME,
+        displayName: OFFICIAL_MESSAGING_PARTNER_DISPLAY_NAME,
+        avatarUrl: null,
+        whoCanMessage: 'everyone',
+      }
+    }
     return null
   }
 
@@ -48,6 +62,23 @@ export async function resolveThreadPartner(
       displayName: data.display_name,
       avatarUrl: data.avatar_url,
       whoCanMessage: data.who_can_message,
+    }
+  }
+
+  if (partnerKey === OFFICIAL_MESSAGING_PARTNER_USERNAME) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, username, display_name, avatar_url, who_can_message')
+      .eq('username', OFFICIAL_MESSAGING_PARTNER_USERNAME)
+      .maybeSingle()
+    if (data) {
+      return {
+        id: data.id,
+        username: data.username,
+        displayName: data.display_name,
+        avatarUrl: data.avatar_url,
+        whoCanMessage: data.who_can_message,
+      }
     }
   }
 

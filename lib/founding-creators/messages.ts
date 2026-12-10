@@ -2,6 +2,10 @@
 export const FOUNDING_CREATOR_MESSAGES: Record<string, string> = {
   welcome:
     'Welcome to Founding Creators — share a lyric each week and help shape Margo. We are glad you are here.',
+  reactivated:
+    'Welcome back to Founding Creators. Your program is active again — share a lyric this week when you are ready.',
+  program_ended:
+    'Your Founding Creator membership has ended. You can keep using Margo; reach out anytime if you have questions.',
   milestone_25: 'You are a quarter of the way there. One lyric this week still counts.',
   milestone_50: 'Halfway through your founding term — keep going, your voice matters.',
   milestone_75: 'Three quarters done. You are so close to sealing your founder chapter.',

@@ -13,7 +13,11 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useForegroundCatchup } from '@/hooks/useForegroundCatchup'
 import { reportMessage } from '@/lib/observability/report-error'
-import { dispatchFoundingProgramChanged } from '@/lib/founding-creators/program-live'
+import {
+  dispatchFoundingProgramChanged,
+  MARGO_FOUNDING_PROGRAM_CHANGED_EVENT,
+} from '@/lib/founding-creators/program-live'
+import { officialMessagingPartnerConversation } from '@/lib/messaging/official-sender-partner'
 import { isConversationAccepted } from '@/lib/messaging/conversation-accepted'
 import { buildBrandPartnerIdSet } from '@/lib/messaging/brand-partner-ids'
 
@@ -127,12 +131,13 @@ async function buildConversationsFromMessages(
       const iHaveReplied = thread.some(m => m.sender_id === uid)
       const mutual = iFollow.has(otherId) && followsMe.has(otherId)
       const profile = profileMap.get(otherId)
+      const official = officialMessagingPartnerConversation(otherId)
       return {
         otherUser: {
           id: otherId,
-          username: profile?.username || 'unknown',
-          displayName: profile?.display_name || 'Unknown',
-          avatarUrl: profile?.avatar_url || null,
+          username: profile?.username || official?.username || 'unknown',
+          displayName: profile?.display_name || official?.displayName || 'Unknown',
+          avatarUrl: profile?.avatar_url ?? official?.avatarUrl ?? null,
         },
         lastMessage: {
           body: typeof last.body === 'string' ? last.body : '',
@@ -322,6 +327,15 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
   }, [loadingMoreConversations])
 
   useForegroundCatchup(refetch, !!userId)
+
+  useEffect(() => {
+    if (!userId) return
+    const onFounding = () => {
+      void refetch()
+    }
+    window.addEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+    return () => window.removeEventListener(MARGO_FOUNDING_PROGRAM_CHANGED_EVENT, onFounding)
+  }, [userId, refetch])
 
   useEffect(() => {
     if (authLoading) return

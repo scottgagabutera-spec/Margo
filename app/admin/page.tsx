@@ -1451,7 +1451,15 @@ function FoundingCreatorsOverviewTable() {
         setActionMessage(typeof body.error === 'string' ? body.error : 'Activate failed')
         return
       }
-      setActionMessage(`Activated @${body.username ?? q}`)
+      const lifecycle = body.lifecycle === 'reactivation' ? 'Reactivated' : 'Activated'
+      const note = body.delivery?.notification === 'skipped' && body.delivery?.message === 'skipped'
+        ? ' (already delivered for this cycle)'
+        : ''
+      const dm =
+        body.delivery?.message === 'sent' || body.delivery?.message === 'skipped'
+          ? ' Hub message queued.'
+          : ''
+      setActionMessage(`${lifecycle} @${body.username ?? q}${note}.${dm}`)
       await loadOverview()
       await runSearch()
     } finally {
@@ -1527,7 +1535,13 @@ function FoundingCreatorsOverviewTable() {
         setActionMessage(typeof body.error === 'string' ? body.error : 'End failed')
         return
       }
-      setActionMessage(`Ended @${body.username ?? q}`)
+      const endNote =
+        body.delivery?.notification === 'sent' || body.delivery?.message === 'sent'
+          ? ' End notification and DM sent.'
+          : body.delivery
+            ? ' Saved; check delivery status if Hub is quiet.'
+            : ''
+      setActionMessage(`Ended Founding membership for @${body.username ?? q}.${endNote}`)
       await loadOverview()
       await runSearch()
     } finally {
