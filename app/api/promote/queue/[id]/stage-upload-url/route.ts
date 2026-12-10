@@ -11,7 +11,7 @@ export const maxDuration = 30
  * Video bytes never pass through Vercel.
  */
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const session = await requirePromoteSession()
@@ -55,13 +55,22 @@ export async function POST(
     || (typeof queue.artist_name === 'string' ? queue.artist_name.trim() : '')
   const songTitle = typeof queue.song_title === 'string' ? queue.song_title.trim() : ''
 
+  let variant: 'default' | 'tiktok_clean' = 'default'
+  const contentType = request.headers.get('content-type') || ''
+  if (contentType.includes('application/json')) {
+    try {
+      const body = (await request.json()) as { variant?: unknown }
+      if (body.variant === 'tiktok_clean') variant = 'tiktok_clean'
+    } catch { /* default */ }
+  }
+
   try {
     const presigned = await presignedPutPromoteStagingVideo({
       profileId: session.userId,
       queueId,
       artistSlug,
       songTitle,
-    })
+    }, variant)
     return NextResponse.json({
       url: presigned.url,
       headers: presigned.headers,

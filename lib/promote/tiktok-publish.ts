@@ -1,20 +1,15 @@
 import { TIKTOK_OPEN_API } from '@/lib/promote/tiktok-oauth'
-import { fetchTikTokCreatorInfo } from '@/lib/promote/tiktok-creator-info'
-import {
-  pickTikTokPublishPrivacyLevel,
-  resolveTikTokPromotePrivacyPreference,
-  type TikTokPrivacyLevel,
-} from '@/lib/promote/tiktok-privacy'
+import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 import { formatTikTokApiError } from '@/lib/promote/publish-error'
+import type { TikTokResolvedPostInfo } from '@/lib/promote/tiktok-publish-post'
 
 export type { TikTokPrivacyLevel }
 
 export interface TikTokPublishInput {
   accessToken: string
-  title: string
   /** TikTok @handle without @ — used to build post URL when publish completes. */
   creatorUsername?: string | null
-  privacyLevel?: TikTokPrivacyLevel
+  postInfo: TikTokResolvedPostInfo
 }
 
 export interface TikTokPullPublishInput extends TikTokPublishInput {
@@ -80,28 +75,6 @@ function buildPostUrl(username: string | null | undefined, postId: string): stri
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-async function resolvePostInfoForPublish(
-  accessToken: string,
-  title: string,
-  privacyOverride?: TikTokPrivacyLevel,
-) {
-  const creator = await fetchTikTokCreatorInfo(accessToken)
-  const preference = privacyOverride ?? resolveTikTokPromotePrivacyPreference()
-  const privacyLevel = pickTikTokPublishPrivacyLevel(creator.privacyLevelOptions, preference)
-  return {
-    postInfo: {
-      title,
-      privacy_level: privacyLevel,
-      disable_comment: creator.commentDisabled,
-      disable_duet: creator.duetDisabled,
-      disable_stitch: creator.stitchDisabled,
-      brand_content_toggle: false,
-      brand_organic_toggle: false,
-    },
-    creatorUsernameFromApi: creator.creatorUsername,
-  }
 }
 
 function fileUploadChunkPlan(videoSize: number): { chunkSize: number; totalChunkCount: number } {
@@ -193,18 +166,12 @@ async function waitForTikTokPublishComplete(
 export async function publishVideoToTikTokViaFileUpload({
   accessToken,
   videoBytes,
-  title,
   creatorUsername,
-  privacyLevel,
+  postInfo,
 }: TikTokFilePublishInput): Promise<TikTokPublishResult> {
   const videoSize = videoBytes.length
   const { chunkSize, totalChunkCount } = fileUploadChunkPlan(videoSize)
-  const { postInfo, creatorUsernameFromApi } = await resolvePostInfoForPublish(
-    accessToken,
-    title,
-    privacyLevel,
-  )
-  const postAs = creatorUsername ?? creatorUsernameFromApi
+  const postAs = creatorUsername
 
   const init = await tikTokPostJson<{ publish_id?: string; upload_url?: string }>(
     '/v2/post/publish/video/init/',
@@ -237,16 +204,10 @@ export async function publishVideoToTikTokViaFileUpload({
 export async function publishVideoToTikTokViaUrl({
   accessToken,
   videoUrl,
-  title,
   creatorUsername,
-  privacyLevel,
+  postInfo,
 }: TikTokPullPublishInput): Promise<TikTokPublishResult> {
-  const { postInfo, creatorUsernameFromApi } = await resolvePostInfoForPublish(
-    accessToken,
-    title,
-    privacyLevel,
-  )
-  const postAs = creatorUsername ?? creatorUsernameFromApi
+  const postAs = creatorUsername
 
   const init = await tikTokPostJson<{ publish_id?: string }>(
     '/v2/post/publish/video/init/',
@@ -277,9 +238,8 @@ export async function publishVideoToTikTok(
     return publishVideoToTikTokViaUrl({
       accessToken: input.accessToken,
       videoUrl: input.videoUrl,
-      title: input.title,
       creatorUsername: input.creatorUsername,
-      privacyLevel: input.privacyLevel,
+      postInfo: input.postInfo,
     })
   }
   return publishVideoToTikTokViaFileUpload(input)

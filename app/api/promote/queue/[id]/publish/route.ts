@@ -9,7 +9,18 @@ import {
   getPromoteVideoBytesFromR2,
   uploadPromoteVideo,
 } from '@/lib/promote/r2-promote-upload'
-import { promoteStagingObjectKey } from '@/lib/promote/promote-staging-path'
+import {
+  promoteStagingObjectKey,
+  promoteTikTokCleanStagingObjectKey,
+} from '@/lib/promote/promote-staging-path'
+import { promoteVideoDurationSecFromSnippet } from '@/lib/promote/promote-export-duration'
+import { getValidTikTokAccessToken } from '@/lib/promote/connections'
+import { fetchTikTokCreatorInfo } from '@/lib/promote/tiktok-creator-info'
+import {
+  parseTikTokPublishPostWire,
+  resolveTikTokPostInfoForApi,
+  type TikTokResolvedPostInfo,
+} from '@/lib/promote/tiktok-publish-post'
 import {
   legacyPromoteStagingFlatKey,
   legacyPromoteStagingReadableKey,
@@ -18,10 +29,7 @@ import { isPromotePlatformLive } from '@/lib/promote/platforms'
 import { publishVideoToPlatform } from '@/lib/promote/publish-to-platform'
 import { resolveQueueStatusFromTargets } from '@/lib/promote/resolve-queue-status'
 import { resolveQueueVisualPrefs, type PromotePlatform } from '@/lib/promote/types'
-import {
-  parseTikTokPublishPrivacyServer,
-  parseYouTubePublishPrivacy,
-} from '@/lib/promote/promote-publish-privacy'
+import { parseYouTubePublishPrivacy } from '@/lib/promote/promote-publish-privacy'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -36,7 +44,8 @@ async function readPublishVideoBuffer(
       buffer: Buffer
       stagingKey: string
       youtubePrivacy?: ReturnType<typeof parseYouTubePublishPrivacy>
-      tiktokPrivacy?: ReturnType<typeof parseTikTokPublishPrivacyServer>
+      tiktokPost?: ReturnType<typeof parseTikTokPublishPostWire>
+      tiktokStagingKey?: string
     }
   | { error: string; status: number }
 > {
@@ -47,7 +56,8 @@ async function readPublishVideoBuffer(
       stagingKey?: unknown
       storagePath?: unknown
       youtubePrivacy?: unknown
-      tiktokPrivacy?: unknown
+      tiktokPost?: unknown
+      tiktokStagingKey?: unknown
     }
     try {
       body = await request.json()
@@ -55,7 +65,9 @@ async function readPublishVideoBuffer(
       return { error: 'Invalid JSON body — expected { stagingKey }', status: 400 }
     }
     const youtubePrivacy = parseYouTubePublishPrivacy(body.youtubePrivacy)
-    const tiktokPrivacy = parseTikTokPublishPrivacyServer(body.tiktokPrivacy)
+    const tiktokPost = parseTikTokPublishPostWire(body.tiktokPost)
+    const tiktokStagingKey =
+      typeof body.tiktokStagingKey === 'string' ? body.tiktokStagingKey.trim() : ''
     const stagingKey =
       (typeof body.stagingKey === 'string' ? body.stagingKey.trim() : '')
       || (typeof body.storagePath === 'string' ? body.storagePath.trim() : '')
@@ -98,7 +110,13 @@ async function readPublishVideoBuffer(
     }
     try {
       const buffer = await getPromoteVideoBytesFromR2(stagingKey)
-      return { buffer, stagingKey, youtubePrivacy, tiktokPrivacy }
+      return {
+        buffer,
+        stagingKey,
+        youtubePrivacy,
+        tiktokPost,
+        tiktokStagingKey: tiktokStagingKey || undefined,
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not read staged video'
       return { error: msg, status: 400 }
@@ -163,9 +181,10 @@ export async function POST(
   const youtubePrivacy = parseYouTubePublishPrivacy(
     'youtubePrivacy' in videoResult ? videoResult.youtubePrivacy : undefined,
   )
-  const tiktokPrivacy = parseTikTokPublishPrivacyServer(
-    'tiktokPrivacy' in videoResult ? videoResult.tiktokPrivacy : undefined,
-  )
+  const tiktokPostWire =
+    'tiktokPost' in videoResult ? videoResult.tiktokPost ?? null : null
+  const tiktokStagingKey =
+    'tiktokStagingKey' in videoResult ? videoResult.tiktokStagingKey : undefined
 
   const { data: queue, error: queueErr } = await admin
     .from('promote_queue')
@@ -310,6 +329,95 @@ export async function POST(
     .eq('id', session.userId)
     .maybeSingle()
 
+  const pendingTikTok = publishableTargets.some(
+    (t) => t.platform === 'tiktok' && t.status !== 'published',
+  )
+  const pendingYouTube = publishableTargets.some(
+    (t) => t.platform === 'youtube' && t.status !== 'published',
+  )
+
+  const videoDurationSec = promoteVideoDurationSecFromSnippet(
+    queue.snippet_start_sec,
+    queue.snippet_end_sec,
+  )
+
+  let tiktokResolvedPostInfo: TikTokResolvedPostInfo | undefined
+  let tiktokVideoBuffer: Buffer | null = null
+
+  if (pendingTikTok) {
+    if (!tiktokPostWire) {
+      return NextResponse.json(
+        { error: 'TikTok posting choices are required before publishing to TikTok.' },
+        { status: 400 },
+      )
+    }
+    if (videoDurationSec == null) {
+      return NextResponse.json(
+        { error: 'This queue item is missing audio snippet bounds for TikTok duration checks.' },
+        { status: 400 },
+      )
+    }
+
+    const artistSlugForKeys =
+      (typeof publisher?.username === 'string' ? publisher.username.trim() : '')
+      || (typeof queue.artist_name === 'string' ? queue.artist_name.trim() : '')
+    const songTitleForKeys = typeof queue.song_title === 'string' ? queue.song_title.trim() : ''
+    const expectedTikTokClean =
+      artistSlugForKeys && songTitleForKeys
+        ? promoteTikTokCleanStagingObjectKey({
+            profileId: session.userId,
+            queueId,
+            artistSlug: artistSlugForKeys,
+            songTitle: songTitleForKeys,
+          })
+        : null
+
+    if (pendingYouTube) {
+      if (!tiktokStagingKey || !expectedTikTokClean || tiktokStagingKey !== expectedTikTokClean) {
+        return NextResponse.json(
+          { error: 'TikTok video staging key is missing or invalid for this queue item.' },
+          { status: 400 },
+        )
+      }
+      try {
+        tiktokVideoBuffer = await getPromoteVideoBytesFromR2(tiktokStagingKey)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not read TikTok staged video'
+        return NextResponse.json({ error: msg }, { status: 400 })
+      }
+    } else {
+      tiktokVideoBuffer = videoBuffer
+    }
+
+    const { data: tiktokConnection, error: tiktokConnErr } = await admin
+      .from('artist_social_connections')
+      .select('*')
+      .eq('profile_id', session.userId)
+      .eq('platform', 'tiktok')
+      .maybeSingle()
+
+    if (tiktokConnErr || !tiktokConnection) {
+      return NextResponse.json(
+        { error: 'Connect TikTok in Settings before publishing.' },
+        { status: 400 },
+      )
+    }
+
+    try {
+      const accessToken = await getValidTikTokAccessToken(admin, tiktokConnection)
+      const creator = await fetchTikTokCreatorInfo(accessToken)
+      const validated = resolveTikTokPostInfoForApi(creator, tiktokPostWire, videoDurationSec)
+      if (!validated.ok) {
+        return NextResponse.json({ error: validated.error }, { status: 400 })
+      }
+      tiktokResolvedPostInfo = validated.postInfo
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'TikTok creator validation failed'
+      console.error('[promote/publish] TikTok creator validation', err)
+      return NextResponse.json({ error: message }, { status: 502 })
+    }
+  }
+
   const publishResults: Array<{
     platform: PromotePlatform
     videoId: string
@@ -358,18 +466,20 @@ export async function POST(
       .eq('id', target.id)
 
     try {
+      const platformVideoBuffer =
+        target.platform === 'tiktok' && tiktokVideoBuffer ? tiktokVideoBuffer : videoBuffer
       const result = await publishVideoToPlatform(
         admin,
         target.platform,
         connection,
-        videoBuffer,
+        platformVideoBuffer,
         {
           songTitle: queue.song_title,
           lyricText: queue.lyric_text,
           artistName: queue.artist_name,
           publisherUsername: publisher?.username,
           privacyStatus: target.platform === 'youtube' ? youtubePrivacy : undefined,
-          tiktokPrivacyLevel: target.platform === 'tiktok' ? tiktokPrivacy : undefined,
+          tiktokPostInfo: target.platform === 'tiktok' ? tiktokResolvedPostInfo : undefined,
           videoPublicUrl,
         },
       )

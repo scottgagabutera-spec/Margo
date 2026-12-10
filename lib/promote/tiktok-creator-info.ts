@@ -5,6 +5,7 @@ import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 export interface TikTokCreatorInfo {
   creatorUsername: string | null
   creatorNickname: string | null
+  creatorAvatarUrl: string | null
   privacyLevelOptions: TikTokPrivacyLevel[]
   commentDisabled: boolean
   duetDisabled: boolean
@@ -16,6 +17,7 @@ type CreatorInfoEnvelope = {
   data?: {
     creator_username?: string
     creator_nickname?: string
+    creator_avatar_url?: string
     privacy_level_options?: string[]
     comment_disabled?: boolean
     duet_disabled?: boolean
@@ -59,6 +61,7 @@ export async function fetchTikTokCreatorInfo(accessToken: string): Promise<TikTo
   return {
     creatorUsername: data?.creator_username?.trim() || null,
     creatorNickname: data?.creator_nickname?.trim() || null,
+    creatorAvatarUrl: data?.creator_avatar_url?.trim() || null,
     privacyLevelOptions: parsePrivacyOptions(data?.privacy_level_options),
     commentDisabled: Boolean(data?.comment_disabled),
     duetDisabled: Boolean(data?.duet_disabled),

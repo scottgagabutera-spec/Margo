@@ -17,8 +17,11 @@ import {
 } from '@/lib/r2/config'
 import {
   promoteStagingObjectKey,
+  promoteTikTokCleanStagingObjectKey,
   type PromoteStagingKeyInput,
 } from '@/lib/promote/promote-staging-path'
+
+export type PromoteStagingVariant = 'default' | 'tiktok_clean'
 import {
   legacyPromoteFinalKey,
   promoteFinalVideoObjectKey,
@@ -163,8 +166,11 @@ export interface PromoteStagingPresignedPut {
 
 export async function presignedPutPromoteStagingVideo(
   input: PromoteStagingKeyInput,
+  variant: PromoteStagingVariant = 'default',
 ): Promise<PromoteStagingPresignedPut> {
-  const key = promoteStagingObjectKey(input)
+  const key = variant === 'tiktok_clean'
+    ? promoteTikTokCleanStagingObjectKey(input)
+    : promoteStagingObjectKey(input)
   const client = r2Client()
   const expiresInSec = promoteStagingPutExpirySec()
   const url = await getSignedUrl(

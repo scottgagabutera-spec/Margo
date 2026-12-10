@@ -3,12 +3,11 @@ import { getFacebookPageAccessToken, getValidTikTokAccessToken, getValidYouTubeA
 import { buildFacebookPromoteCopy } from '@/lib/promote/facebook-copy'
 import { uploadVideoToFacebookPage } from '@/lib/promote/facebook-publish'
 import { isPromotePlatformLive } from '@/lib/promote/platforms'
-import { buildTikTokPromoteCaption } from '@/lib/promote/tiktok-copy'
 import { publishVideoToTikTok } from '@/lib/promote/tiktok-publish'
+import type { TikTokResolvedPostInfo } from '@/lib/promote/tiktok-publish-post'
 import { buildYouTubePromoteCopy, isMargoArtistAccount } from '@/lib/promote/youtube-copy'
 import { uploadVideoToYouTube } from '@/lib/promote/youtube-publish'
 import type { PromotePlatform } from '@/lib/promote/types'
-import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
 
 type ConnectionRow = {
   id: string
@@ -33,7 +32,7 @@ export interface PlatformPublishInput {
   artistName: string
   publisherUsername?: string | null
   privacyStatus?: 'public' | 'unlisted' | 'private'
-  tiktokPrivacyLevel?: TikTokPrivacyLevel
+  tiktokPostInfo?: TikTokResolvedPostInfo
   /** Public HTTPS MP4 URL — required for TikTok PULL_FROM_URL. */
   videoPublicUrl?: string | null
 }
@@ -77,11 +76,9 @@ export async function publishVideoToPlatform(
       }
     }
     case 'tiktok': {
-      const title = buildTikTokPromoteCaption({
-        songTitle: input.songTitle,
-        lyricText: input.lyricText,
-        artistName: input.artistName,
-      })
+      if (!input.tiktokPostInfo) {
+        throw new Error('TikTok publish details are missing. Return to Studio and try again.')
+      }
       const accessToken = await getValidTikTokAccessToken(admin, connection)
       const meta = connection.platform_meta as { username?: string | null } | undefined
       const creatorUsername = meta?.username
@@ -91,9 +88,8 @@ export async function publishVideoToPlatform(
         accessToken,
         videoBytes,
         videoUrl: input.videoPublicUrl,
-        title,
         creatorUsername,
-        privacyLevel: input.tiktokPrivacyLevel,
+        postInfo: input.tiktokPostInfo,
       })
       const postId = result.postId || result.publishId
       const postUrl = result.postUrl

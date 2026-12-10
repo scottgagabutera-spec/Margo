@@ -47,6 +47,11 @@ export interface EncodeMomentProgress {
   frameCount?: number
 }
 
+export interface EncodeMomentOptions {
+  /** Omit corner Margo mark (TikTok promote). */
+  hideMark?: boolean
+}
+
 export interface EncodeMomentResult {
   blob: Blob
   durationSec: number
@@ -145,7 +150,9 @@ export async function encodeMargoMomentMp4(
   moment: MargoMoment,
   onProgress?: (p: EncodeMomentProgress) => void,
   signal?: AbortSignal,
+  options?: EncodeMomentOptions,
 ): Promise<EncodeMomentResult> {
+  const hideMark = options?.hideMark === true
   if (!canEncodeMomentVideo(moment)) {
     throw new Error('This Moment needs a playable audio snippet for video export')
   }
@@ -300,6 +307,7 @@ export async function encodeMargoMomentMp4(
         assets,
         renderTimeSec,
         moment.exportAtmosphereId,
+        hideMark ? { hideMark: true } : undefined,
       )
       commitVideoFrame(pipeline)
       await videoSource.add(timeSec, frameDuration)
@@ -370,7 +378,7 @@ export async function encodeMargoMomentMp4(
       assets,
       contentSec,
       moment.exportAtmosphereId,
-      { atmosphereTimeSec: clockSec },
+      hideMark ? { atmosphereTimeSec: clockSec, hideMark: true } : { atmosphereTimeSec: clockSec },
     )
     commitVideoFrame(pipeline)
     await videoSource.add(clockSec, frameDuration)
