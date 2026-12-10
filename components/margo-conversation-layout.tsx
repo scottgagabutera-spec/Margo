@@ -1,7 +1,10 @@
 'use client'
 
 import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { useMessageThreadViewport } from '@/hooks/useMessageThreadViewport'
+import {
+  useMessageThreadViewport,
+  type MessageThreadViewportScrollRefs,
+} from '@/hooks/useMessageThreadViewport'
 
 export interface MargoConversationLayoutProps {
   header: ReactNode
@@ -17,6 +20,8 @@ export interface MargoConversationLayoutProps {
   compactTopChrome?: boolean
   /** Keep short threads anchored just above the composer. */
   anchorMessagesToBottom?: boolean
+  /** Mobile thread visualViewport scroll sync (single keyboard owner). */
+  threadViewportScroll?: MessageThreadViewportScrollRefs | null
 }
 
 const shellBase: CSSProperties = {
@@ -36,7 +41,7 @@ const scrollRegion: CSSProperties = {
   paddingTop: '16px',
   paddingLeft: '20px',
   paddingRight: '20px',
-  paddingBottom: 'calc(var(--margo-cta-bar-h, 72px) + 12px)',
+  paddingBottom: '12px',
 }
 
 /**
@@ -51,15 +56,30 @@ export function MargoConversationLayout({
   onScroll,
   compactTopChrome = false,
   anchorMessagesToBottom = false,
+  threadViewportScroll = null,
 }: MargoConversationLayoutProps) {
   const shellRef = useRef<HTMLDivElement>(null)
-  useMessageThreadViewport(shellRef, compactTopChrome)
+  const shellOwnsKeyboard = compactTopChrome && !!threadViewportScroll
+
+  const viewportScrollFallback: MessageThreadViewportScrollRefs = {
+    scrollRef: { current: null },
+    isNearBottomRef: { current: true },
+    midPriorityRef: { current: false },
+    focusMessageId: null,
+    programmaticScrollRef: { current: false },
+  }
+
+  useMessageThreadViewport({
+    enabled: shellOwnsKeyboard,
+    shellRef,
+    scroll: threadViewportScroll ?? viewportScrollFallback,
+  })
 
   const shellStyle: CSSProperties = compactTopChrome
     ? {
         ...shellBase,
         position: 'fixed',
-        top: 'var(--margo-thread-vv-offset-top, 0px)',
+        top: 0,
         left: 0,
         right: 0,
         width: '100%',
@@ -73,6 +93,10 @@ export function MargoConversationLayout({
         marginTop: 'var(--nav-height, 72px)',
       }
 
+  const scrollPaddingBottom = shellOwnsKeyboard
+    ? '12px'
+    : 'calc(var(--margo-cta-bar-h, 72px) + 12px)'
+
   return (
     <>
       <div
@@ -82,7 +106,11 @@ export function MargoConversationLayout({
         style={shellStyle}
       >
         {header}
-        <div ref={scrollRef} onScroll={onScroll} style={scrollRegion}>
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          style={{ ...scrollRegion, paddingBottom: scrollPaddingBottom }}
+        >
           <div
             style={{
               maxWidth: '560px',
@@ -98,8 +126,9 @@ export function MargoConversationLayout({
             {children}
           </div>
         </div>
+        {shellOwnsKeyboard ? composer : null}
       </div>
-      {composer}
+      {!shellOwnsKeyboard ? composer : null}
     </>
   )
 }
