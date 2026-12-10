@@ -6,6 +6,7 @@ import { useAuthGate } from '@/components/supabase-auth-provider'
 import { useAdminShellGateVerified } from '@/components/admin-shell-gate'
 import { AdminChrome } from '@/components/admin/admin-chrome'
 import { AdminLoginForm } from '@/components/admin/admin-login-form'
+import { AdminCountsProvider } from '@/components/admin/admin-counts-context'
 import { AdminOverviewProvider, useAdminOverview } from '@/components/admin/admin-overview-provider'
 import { ADMIN_PAGE_BG } from '@/components/admin/admin-shared'
 import { signOutBrowser } from '@/lib/supabase/client'
@@ -88,8 +89,10 @@ function AdminOperatorInner({ children }: { children: ReactNode }) {
 
 export function AdminOperatorRoot({ children }: { children: ReactNode }) {
   return (
-    <AdminOverviewProvider>
-      <AdminOperatorInner>{children}</AdminOperatorInner>
-    </AdminOverviewProvider>
+    <AdminCountsProvider>
+      <AdminOverviewProvider>
+        <AdminOperatorInner>{children}</AdminOperatorInner>
+      </AdminOverviewProvider>
+    </AdminCountsProvider>
   )
 }

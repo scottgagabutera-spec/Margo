@@ -1,28 +1,42 @@
 'use client'
 
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { AdminSectionHeader } from '@/components/admin/admin-section-header'
+import { useAdminCounts } from '@/components/admin/admin-counts-context'
 
 const PostReportsTab = dynamic(
   () => import('@/components/post-reports-tab').then((m) => m.PostReportsTab),
-  {
-    loading: () => (
-      <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', padding: '24px 0' }}>
-        Loading…
-      </p>
-    ),
-  },
+  { ssr: false },
 )
 
-export default function AdminReportsPage() {
+function ReportsInner() {
+  const params = useSearchParams()
+  const filterParam = params.get('filter') || 'pending'
+  const initialFilter =
+    filterParam === 'reviewed' || filterParam === 'dismissed' || filterParam === 'all'
+      ? filterParam
+      : 'pending'
+  const { counts, invalidateCounts } = useAdminCounts()
+  const pending = counts?.pending_reports_total ?? 0
+
   return (
     <div>
       <AdminSectionHeader
-        showBackOnMobile={false}
         title="Reports"
-        description="User-filed post and profile reports."
+        description={pending > 0 ? `${pending} to review. Post and profile reports, pending.` : 'Post and profile reports.'}
+        showBackOnMobile={false}
       />
-      <PostReportsTab />
+      <PostReportsTab initialFilter={initialFilter} onActionDone={invalidateCounts} />
     </div>
+  )
+}
+
+export default function AdminReportsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ReportsInner />
+    </Suspense>
   )
 }

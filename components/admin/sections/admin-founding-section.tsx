@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { AdminApplicationConfirmModal } from '@/components/admin-application-confirm-modal'
 import { AdminSectionHeader } from '@/components/admin/admin-section-header'
+import { useAdminCounts } from '@/components/admin/admin-counts-context'
+import { AdminListPageSkeleton } from '@/components/admin/admin-skeletons'
 import { adminFetch, adminStyles as S } from '@/components/admin/admin-shared'
 
 const PAGE_SIZE = 25
@@ -50,6 +52,8 @@ function downloadCsv(rows: FounderRow[], filename: string) {
 }
 
 export function AdminFoundingSection() {
+  const { counts, invalidateCounts } = useAdminCounts()
+  const [totalRows, setTotalRows] = useState(0)
   const [rows, setRows] = useState<FounderRow[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -91,7 +95,10 @@ export function AdminFoundingSection() {
     setListLoading(true)
     setListError(null)
     try {
-      const res = await adminFetch('/api/admin/founding-creators')
+      const offset = page * PAGE_SIZE
+      const res = await adminFetch(
+        `/api/admin/founding-creators?offset=${offset}&limit=${PAGE_SIZE}`,
+      )
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
         setListError(typeof body.error === 'string' ? body.error : 'Failed to load founders')
@@ -99,13 +106,15 @@ export function AdminFoundingSection() {
         return
       }
       setRows(Array.isArray(body.rows) ? body.rows : [])
+      if (typeof body.total === 'number') setTotalRows(body.total)
+      else if (counts) setTotalRows(counts.founding_enrolled)
     } catch (e: unknown) {
       setListError(e instanceof Error ? e.message : 'Failed to load founders')
       setRows([])
     } finally {
       setListLoading(false)
     }
-  }, [])
+  }, [page, counts])
 
   useEffect(() => {
     void loadList()
@@ -126,8 +135,9 @@ export function AdminFoundingSection() {
     setPage(0)
   }, [statusFilter, rows.length])
 
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE))
-  const pageRows = filteredRows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+  const enrolledTotal = totalRows || counts?.founding_enrolled || 0
+  const pageCount = Math.max(1, Math.ceil(enrolledTotal / PAGE_SIZE))
+  const pageRows = filteredRows
 
   const runSearch = useCallback(async () => {
     const q = searchUsername.trim().replace(/^@/, '')
@@ -187,10 +197,11 @@ export function AdminFoundingSection() {
       )
       await loadList()
       await runSearch()
+      invalidateCounts()
     } finally {
       setActionBusy(false)
     }
-  }, [searchUsername, activateSource, activateNotes, loadList, runSearch])
+  }, [searchUsername, activateSource, activateNotes, loadList, runSearch, invalidateCounts])
 
   const endFounder = useCallback(async () => {
     const q = searchUsername.trim().replace(/^@/, '')
@@ -220,10 +231,11 @@ export function AdminFoundingSection() {
       )
       await loadList()
       await runSearch()
+      invalidateCounts()
     } finally {
       setActionBusy(false)
     }
-  }, [searchUsername, loadList, runSearch])
+  }, [searchUsername, loadList, runSearch, invalidateCounts])
 
   const previewTestReset = useCallback(async () => {
     const profileId = searchResult?.profile?.id
@@ -330,7 +342,7 @@ export function AdminFoundingSection() {
     <div>
       <AdminSectionHeader
         title="Founding Creators"
-        description="Private founding program. Search a member, review the roster, activate or end enrollment."
+        description={`${enrolledTotal} member${enrolledTotal === 1 ? '' : 's'}. Search, filter, and review the roster.`}
         showBackOnMobile={false}
       />
 
@@ -470,7 +482,7 @@ export function AdminFoundingSection() {
       </div>
 
       {listLoading ? (
-        <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', fontSize: '0.75rem' }}>Loading founders…</p>
+        <AdminListPageSkeleton cards={2} />
       ) : listError ? (
         <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.85rem', padding: '12px 0' }}>
           Could not load roster: {listError}
@@ -508,7 +520,7 @@ export function AdminFoundingSection() {
         <div>{pageRows.map(renderMemberCard)}</div>
       )}
 
-      {filteredRows.length > PAGE_SIZE ? (
+      {enrolledTotal > PAGE_SIZE ? (
         <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"

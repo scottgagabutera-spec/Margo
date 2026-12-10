@@ -1,28 +1,40 @@
 'use client'
 
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { AdminSectionHeader } from '@/components/admin/admin-section-header'
+import { useAdminCounts } from '@/components/admin/admin-counts-context'
 
 const AdminPostsSection = dynamic(
   () => import('@/components/admin/sections/admin-posts-section').then((m) => m.AdminPostsSection),
-  {
-    loading: () => (
-      <p style={{ fontFamily: 'var(--font-lora), serif', color: 'rgba(255,255,255,0.35)', padding: '24px 0' }}>
-        Loading…
-      </p>
-    ),
-  },
+  { ssr: false },
 )
 
-export default function AdminPostsPage() {
+function PostsPageInner() {
+  const params = useSearchParams()
+  const filter = params.get('filter') || 'active'
+  const { counts } = useAdminCounts()
+  const byStatus = counts?.posts_top_level_by_status ?? {}
+  const activeN = byStatus.active ?? 0
+  const hiddenN = byStatus.hidden ?? 0
+
   return (
     <div>
       <AdminSectionHeader
-        showBackOnMobile={false}
         title="Posts"
-        description="Feed and Discover posts. Click a row for full text, lyric backs, and hide or show. Hide removes a post from public feeds."
+        description={`${activeN} active, ${hiddenN} hidden. Feed and Discover posts.`}
+        showBackOnMobile={false}
       />
-      <AdminPostsSection />
+      <AdminPostsSection initialFilter={filter} />
     </div>
+  )
+}
+
+export default function AdminPostsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PostsPageInner />
+    </Suspense>
   )
 }

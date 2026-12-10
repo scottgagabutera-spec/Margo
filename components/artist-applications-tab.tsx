@@ -107,10 +107,16 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 // ── Applications section ──
-function ApplicationsSection() {
+function ApplicationsSection({
+  initialFilter = 'pending',
+  onActionDone,
+}: {
+  initialFilter?: 'pending' | 'approved' | 'rejected' | 'all'
+  onActionDone?: () => void
+}) {
   const [applications, setApplications] = useState<ArtistApplicationRow[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending')
+  const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>(initialFilter)
   const [actioningId, setActioningId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -124,6 +130,10 @@ function ApplicationsSection() {
 
   const priorFor = (app: ArtistApplicationRow) =>
     applications.filter((a) => a.profile_id === app.profile_id && a.id !== app.id)
+
+  useEffect(() => {
+    setFilter(initialFilter)
+  }, [initialFilter])
 
   const load = async () => {
     setLoading(true)
@@ -164,6 +174,7 @@ function ApplicationsSection() {
       if (!res.ok) throw new Error(body.error || 'Could not save decision')
       setConfirmPhase('success')
       toast.success(decision === 'approved' ? 'Artist approved' : 'Application rejected')
+      onActionDone?.()
       window.setTimeout(async () => {
         setConfirm(null)
         setConfirmPhase('confirm')
@@ -407,7 +418,7 @@ function ApplicationsSection() {
 }
 
 // ── Moderation section (approved artists — warn/freeze/remove) ──
-function ModerationSection() {
+function ModerationSection({ onActionDone }: { onActionDone?: () => void }) {
   const [artists, setArtists] = useState<ArtistProfileRow[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'active' | 'warned' | 'frozen' | 'removed' | 'all'>('all')
@@ -455,6 +466,7 @@ function ModerationSection() {
       setActionTarget(null)
       setReason('')
       await load()
+      onActionDone?.()
     } catch (e: any) {
       console.error('Failed to apply moderation action:', e)
       setError(e?.message || 'Failed to apply moderation action')
@@ -471,6 +483,7 @@ function ModerationSection() {
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status))
       await load()
+      onActionDone?.()
     } catch (e: any) {
       console.error('Failed to restore artist:', e)
       setError(e?.message || 'Failed to restore artist')
@@ -629,17 +642,23 @@ function ModerationSection() {
 }
 
 // ── Main tab — replaces the old Firebase-backed ArtistsTab ──
-export function ArtistApplicationsTab() {
-  const [section, setSection] = useState<'applications' | 'moderation'>('applications')
+export function ArtistApplicationsTab({
+  initialApplicationsFilter = 'pending',
+  initialSection = 'applications',
+  onActionDone,
+}: {
+  initialApplicationsFilter?: 'pending' | 'approved' | 'rejected' | 'all'
+  initialSection?: 'applications' | 'moderation'
+  onActionDone?: () => void
+}) {
+  const [section, setSection] = useState<'applications' | 'moderation'>(initialSection)
+
+  useEffect(() => {
+    setSection(initialSection)
+  }, [initialSection])
 
   return (
     <div>
-      <p style={{ fontFamily: 'var(--font-lora), serif', fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginBottom: '20px', lineHeight: 1.6 }}>
-        Applications become artists on approval. This sets profiles.is_artist directly via a
-        database trigger. Once approved, use Moderation to warn, freeze, or remove standing as
-        issues come up. Click a row to expand details and actions.
-      </p>
-
       <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         {(['applications', 'moderation'] as const).map(s => (
           <button key={s} type="button" onClick={() => setSection(s)} style={{
@@ -654,7 +673,11 @@ export function ArtistApplicationsTab() {
         ))}
       </div>
 
-      {section === 'applications' ? <ApplicationsSection /> : <ModerationSection />}
+      {section === 'applications' ? (
+        <ApplicationsSection initialFilter={initialApplicationsFilter} onActionDone={onActionDone} />
+      ) : (
+        <ModerationSection onActionDone={onActionDone} />
+      )}
     </div>
   )
 }
