@@ -1,3 +1,4 @@
+import { resolveAdminCountQuery } from '@/lib/admin/resolve-admin-count-query'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { nowMs } from '@/lib/perf-trace'
 
@@ -142,26 +143,12 @@ export async function fetchAdminOperatorCounts(): Promise<FetchAdminOperatorCoun
     statusAggP,
   ])
 
-  const failures = [
-    pendingPostReportsRes.error,
-    pendingProfileReportsRes.error,
-    pendingAppsRes.error,
-    flaggedPostsRes.error,
-    liveSongsRes.error,
-    approvedArtistsRes.error,
-    artistsAttentionRes.error,
-    foundingEnrolledRes.error,
-    foundingActiveRes.error,
-    signupsTotalRes.error,
-    statusAggRes.error ? { message: statusAggRes.error } : null,
-  ].filter(Boolean)
-
-  if (failures.length) {
-    return { ok: false, error: failures[0]!.message }
+  if (statusAggRes.error) {
+    console.error('[admin/counts] posts_status_aggregate', statusAggRes.error)
   }
 
-  const pendingPost = pendingPostReportsRes.count ?? 0
-  const pendingProfile = pendingProfileReportsRes.count ?? 0
+  const pendingPost = resolveAdminCountQuery('pending_post_reports', pendingPostReportsRes)
+  const pendingProfile = resolveAdminCountQuery('pending_profile_reports', pendingProfileReportsRes)
 
   const queryMs: Record<string, number> = {
     pending_post_reports: pendingPostReportsRes.ms,
@@ -185,16 +172,16 @@ export async function fetchAdminOperatorCounts(): Promise<FetchAdminOperatorCoun
       pending_post_reports: pendingPost,
       pending_profile_reports: pendingProfile,
       pending_reports_total: pendingPost + pendingProfile,
-      pending_artist_applications: pendingAppsRes.count ?? 0,
-      posts_top_level_total: statusAggRes.total,
-      posts_top_level_by_status: statusAggRes.byStatus,
-      posts_flagged_top_level: flaggedPostsRes.count ?? 0,
-      songs_live: liveSongsRes.count ?? 0,
-      artists_approved: approvedArtistsRes.count ?? 0,
-      artists_needing_attention: artistsAttentionRes.count ?? 0,
-      founding_enrolled: foundingEnrolledRes.count ?? 0,
-      founding_active: foundingActiveRes.count ?? 0,
-      signups_total: signupsTotalRes.count ?? 0,
+      pending_artist_applications: resolveAdminCountQuery('pending_artist_applications', pendingAppsRes),
+      posts_top_level_total: statusAggRes.error ? 0 : statusAggRes.total,
+      posts_top_level_by_status: statusAggRes.error ? {} : statusAggRes.byStatus,
+      posts_flagged_top_level: resolveAdminCountQuery('posts_flagged_top_level', flaggedPostsRes),
+      songs_live: resolveAdminCountQuery('songs_live', liveSongsRes),
+      artists_approved: resolveAdminCountQuery('artists_approved', approvedArtistsRes),
+      artists_needing_attention: resolveAdminCountQuery('artists_needing_attention', artistsAttentionRes),
+      founding_enrolled: resolveAdminCountQuery('founding_enrolled', foundingEnrolledRes),
+      founding_active: resolveAdminCountQuery('founding_active', foundingActiveRes),
+      signups_total: resolveAdminCountQuery('signups_total', signupsTotalRes),
     },
     queryMs,
   }

@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { ADMIN_NAV_ITEMS } from '@/components/admin/admin-nav'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
+import { AdminCountsUnavailable } from '@/components/admin/admin-counts-unavailable'
 import { AdminLauncherRow } from '@/components/admin/admin-launcher-row'
 import { AdminStatCard } from '@/components/admin/admin-stat-card'
 import { AdminHomeSkeleton } from '@/components/admin/admin-skeletons'
@@ -26,16 +27,6 @@ export function AdminLauncherHome() {
   if (countsLoading && !counts) {
     return <AdminHomeSkeleton />
   }
-
-  if (countsError && !counts) {
-    return (
-      <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.85rem', padding: '24px 0' }}>
-        {countsError}
-      </p>
-    )
-  }
-
-  if (!counts) return null
 
   return (
     <div className="admin-home-content">
@@ -63,33 +54,39 @@ export function AdminLauncherHome() {
         Margo Admin
       </h1>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-          gap: 12,
-          marginBottom: 24,
-        }}
-      >
-        {counts.pending_reports_total > 0 ? (
-          <AdminStatCard
-            href="/admin/reports?filter=pending"
-            value={counts.pending_reports_total}
-            label="Reports to review"
-            subtitle="Post and profile reports, pending"
-            tone="action"
-          />
-        ) : null}
-        {counts.pending_artist_applications > 0 ? (
-          <AdminStatCard
-            href="/admin/artists?filter=pending"
-            value={counts.pending_artist_applications}
-            label="Artist application"
-            subtitle="Artist applications, status pending"
-            tone="action"
-          />
-        ) : null}
-      </div>
+      {countsError ? (
+        <AdminCountsUnavailable busy={countsLoading} onRetry={() => void refreshCounts({ force: true })} />
+      ) : null}
+
+      {counts ? (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+            gap: 12,
+            marginBottom: 24,
+          }}
+        >
+          {counts.pending_reports_total > 0 ? (
+            <AdminStatCard
+              href="/admin/reports?filter=pending"
+              value={counts.pending_reports_total}
+              label="Reports to review"
+              subtitle="Post and profile reports, pending"
+              tone="action"
+            />
+          ) : null}
+          {counts.pending_artist_applications > 0 ? (
+            <AdminStatCard
+              href="/admin/artists?filter=pending"
+              value={counts.pending_artist_applications}
+              label="Artist application"
+              subtitle="Artist applications, status pending"
+              tone="action"
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <p style={rowLabel}>Sections</p>
       {ADMIN_NAV_ITEMS.filter((item) => item.key !== 'home' && item.key !== 'launcher').map((item) => (
@@ -99,7 +96,7 @@ export function AdminLauncherHome() {
           label={item.label}
           purpose={item.purpose}
           iconKey={item.key}
-          badge={item.badgeFromCounts?.(counts) ?? null}
+          badge={counts ? item.badgeFromCounts?.(counts) ?? null : null}
         />
       ))}
     </div>

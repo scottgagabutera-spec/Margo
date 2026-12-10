@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAdminCounts } from '@/components/admin/admin-counts-context'
 import { AdminStatCard } from '@/components/admin/admin-stat-card'
 import { useAdminOverview } from '@/components/admin/admin-overview-provider'
+import { AdminCountsUnavailable } from '@/components/admin/admin-counts-unavailable'
 import { AdminHomeSkeleton } from '@/components/admin/admin-skeletons'
 import { adminStyles as S } from '@/components/admin/admin-shared'
 
@@ -55,17 +56,7 @@ export function AdminOverviewDashboard() {
     return <AdminHomeSkeleton />
   }
 
-  if (countsError && !counts) {
-    return (
-      <p style={{ fontFamily: 'var(--font-lora), serif', color: '#ff6060', fontSize: '0.85rem', padding: '24px 0' }}>
-        {countsError}
-      </p>
-    )
-  }
-
-  if (!counts) return null
-
-  const byStatus = counts.posts_top_level_by_status
+  const byStatus = counts?.posts_top_level_by_status ?? {}
   const activePosts = byStatus.active ?? 0
   const hiddenPosts = byStatus.hidden ?? 0
 
@@ -103,6 +94,12 @@ export function AdminOverviewDashboard() {
         Overview
       </h1>
 
+      {countsError ? (
+        <AdminCountsUnavailable busy={countsLoading} onRetry={() => void refreshCounts({ force: true })} />
+      ) : null}
+
+      {!counts ? null : (
+        <>
       <p style={rowLabel}>Needs attention</p>
       <div
         style={{
@@ -271,6 +268,8 @@ export function AdminOverviewDashboard() {
           </div>
         )}
       </button>
+        </>
+      )}
     </div>
   )
 }

@@ -47,8 +47,15 @@ export function AdminCountsProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch('/api/admin/counts', { credentials: 'include', cache: 'no-store' })
         const body = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status)
+        if (!res.ok) {
+          const msg =
+            typeof body.error === 'string' && body.error.trim()
+              ? body.error.trim()
+              : 'HTTP ' + res.status
+          throw new Error(msg)
+        }
         setCounts(body as AdminOperatorCounts)
+        setError(null)
         lastFetchRef.current = Date.now()
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Failed to load counts')
