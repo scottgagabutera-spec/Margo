@@ -125,8 +125,12 @@ export function useTextFieldFocus() {
   return focused
 }
 
-export function useKeyboardSafeChrome(enabled = true) {
-  const metrics = useVisualViewport({ publishCssVars: enabled })
+export function useKeyboardSafeChrome(
+  enabled = true,
+  options?: { publishCssVars?: boolean },
+) {
+  const publishCssVars = options?.publishCssVars ?? enabled
+  const metrics = useVisualViewport({ publishCssVars: enabled && publishCssVars })
   const textFocused = useTextFieldFocus()
   const keyboardOpen = enabled && (metrics.keyboardOpen || textFocused)
 

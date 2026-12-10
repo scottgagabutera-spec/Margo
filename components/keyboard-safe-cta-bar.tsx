@@ -27,6 +27,10 @@ interface KeyboardSafeCtaBarProps {
    * Use on memory create so the bar does not ride above the keyboard and cover inputs.
    */
   pinToLayoutBottom?: boolean
+  /**
+   * DM thread mobile: composer lives inside the vv-sized shell (no --margo-keyboard-inset).
+   */
+  threadShellComposer?: boolean
 }
 
 /**
@@ -53,6 +57,7 @@ export function KeyboardSafeCtaBar({
   contentMaxWidth = 640,
   bottomGutter = 12,
   pinToLayoutBottom = false,
+  threadShellComposer = false,
 }: KeyboardSafeCtaBarProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
 
@@ -74,7 +79,24 @@ export function KeyboardSafeCtaBar({
   const pageBottom = 'var(--margo-page-bottom, var(--margo-tabbar-h, 0px))'
   const safeBottom = 'var(--margo-safe-bottom, env(safe-area-inset-bottom, 0px))'
 
-  const style: CSSProperties = {
+  const style: CSSProperties = threadShellComposer
+    ? {
+        position: 'relative',
+        left: 'auto',
+        right: 'auto',
+        bottom: 'auto',
+        zIndex: 'auto',
+        flexShrink: 0,
+        paddingTop: '12px',
+        paddingLeft: '24px',
+        paddingRight: '24px',
+        paddingBottom: `calc(${bottomGutter}px + ${safeBottom})`,
+        background: solidBackground ? 'var(--bg)' : 'var(--bg)',
+        pointerEvents: 'none',
+        boxSizing: 'border-box',
+        width: '100%',
+      }
+    : {
     position: 'fixed',
     left: 0,
     right: 0,

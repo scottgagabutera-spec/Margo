@@ -1,6 +1,10 @@
 'use client'
 
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import {
+  useMessageThreadViewport,
+  type MessageThreadViewportScrollRefs,
+} from '@/hooks/useMessageThreadViewport'
 
 export interface MargoConversationLayoutProps {
   header: ReactNode
@@ -14,6 +18,10 @@ export interface MargoConversationLayoutProps {
    * Desktop: offset below --nav-height.
    */
   compactTopChrome?: boolean
+  /** Keep short threads anchored just above the composer. */
+  anchorMessagesToBottom?: boolean
+  /** Mobile thread visualViewport scroll sync (single keyboard owner). */
+  threadViewportScroll?: MessageThreadViewportScrollRefs | null
 }
 
 const shellBase: CSSProperties = {
@@ -33,7 +41,7 @@ const scrollRegion: CSSProperties = {
   paddingTop: '16px',
   paddingLeft: '20px',
   paddingRight: '20px',
-  paddingBottom: 'calc(var(--margo-cta-bar-h, 72px) + 12px)',
+  paddingBottom: '12px',
 }
 
 /**
@@ -47,37 +55,80 @@ export function MargoConversationLayout({
   scrollRef,
   onScroll,
   compactTopChrome = false,
+  anchorMessagesToBottom = false,
+  threadViewportScroll = null,
 }: MargoConversationLayoutProps) {
+  const shellRef = useRef<HTMLDivElement>(null)
+  const shellOwnsKeyboard = compactTopChrome && !!threadViewportScroll
+
+  const viewportScrollFallback: MessageThreadViewportScrollRefs = {
+    scrollRef: { current: null },
+    isNearBottomRef: { current: true },
+    midPriorityRef: { current: false },
+    focusMessageId: null,
+    programmaticScrollRef: { current: false },
+  }
+
+  useMessageThreadViewport({
+    enabled: shellOwnsKeyboard,
+    shellRef,
+    scroll: threadViewportScroll ?? viewportScrollFallback,
+  })
+
+  const shellStyle: CSSProperties = compactTopChrome
+    ? {
+        ...shellBase,
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        width: '100%',
+        height: 'var(--margo-thread-vv-height, 100dvh)',
+        marginTop: 0,
+        zIndex: 1,
+      }
+    : {
+        ...shellBase,
+        height: 'calc(100dvh - var(--nav-height, 72px))',
+        marginTop: 'var(--nav-height, 72px)',
+      }
+
+  const scrollPaddingBottom = shellOwnsKeyboard
+    ? '12px'
+    : 'calc(var(--margo-cta-bar-h, 72px) + 12px)'
+
   return (
     <>
       <div
+        ref={shellRef}
         className="margo-conversation-shell"
         data-compact-top={compactTopChrome ? '1' : '0'}
-        style={{
-          ...shellBase,
-          height: compactTopChrome
-            ? '100dvh'
-            : 'calc(100dvh - var(--nav-height, 72px))',
-          marginTop: compactTopChrome ? 0 : 'var(--nav-height, 72px)',
-        }}
+        style={shellStyle}
       >
         {header}
-        <div ref={scrollRef} onScroll={onScroll} style={scrollRegion}>
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          style={{ ...scrollRegion, paddingBottom: scrollPaddingBottom }}
+        >
           <div
             style={{
               maxWidth: '560px',
               width: '100%',
               margin: '0 auto',
+              minHeight: anchorMessagesToBottom ? '100%' : undefined,
               display: 'flex',
               flexDirection: 'column',
+              justifyContent: anchorMessagesToBottom ? 'flex-end' : 'flex-start',
               gap: '10px',
             }}
           >
             {children}
           </div>
         </div>
+        {shellOwnsKeyboard ? composer : null}
       </div>
-      {composer}
+      {!shellOwnsKeyboard ? composer : null}
     </>
   )
 }

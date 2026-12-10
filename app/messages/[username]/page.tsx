@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { SignInLink } from '@/components/signin-link'
@@ -65,33 +65,40 @@ export default function ThreadPage() {
   const { partner, messages, loading, loadError, canSend, blockedReason, eligibilityReady, sending, sendMessage } = useThread(partnerKey)
   const [draft, setDraft] = useState('')
   const [isMobile, setIsMobile] = useState(false)
+  const compactTopChrome = isMobile
 
-  const { keyboardOpen } = useKeyboardSafeChrome()
+  const { keyboardOpen } = useKeyboardSafeChrome(true, { publishCssVars: !isMobile })
 
   const threadReady = !!partner && !loading && !loadError
   const composerReady = threadReady && eligibilityReady
-  const { scrollRef, handleScroll, scrollToLatestAfterSend } = useConversationScroll({
+  const {
+    scrollRef,
+    handleScroll,
+    scrollToLatestAfterSend,
+    isNearBottomRef,
+    midPriorityRef,
+    programmaticScrollRef,
+  } = useConversationScroll({
     ready: threadReady,
     loading,
     messagesLength: messages.length,
     keyboardOpen,
+    shellOwnsViewport: isMobile,
+    focusMessageId,
   })
 
-  useEffect(() => {
-    if (!focusMessageId || !threadReady) return
-    const id = requestAnimationFrame(() => {
-      const el = scrollRef.current?.querySelector(
-        `[data-message-id="${CSS.escape(focusMessageId)}"]`,
-      )
-      if (el instanceof HTMLElement) {
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      }
-    })
-    return () => cancelAnimationFrame(id)
-  }, [focusMessageId, threadReady, messages.length, scrollRef])
+  const threadViewportScroll = useMemo(() => {
+    if (!isMobile) return null
+    return {
+      scrollRef,
+      isNearBottomRef,
+      midPriorityRef,
+      programmaticScrollRef,
+      focusMessageId,
+    }
+  }, [isMobile, focusMessageId, scrollRef, isNearBottomRef, midPriorityRef, programmaticScrollRef])
 
   const isSignedIn = !!user && !user.isAnonymous
-  const compactTopChrome = isMobile
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)')
@@ -102,10 +109,14 @@ export default function ThreadPage() {
   }, [])
 
   useEffect(() => {
-    const prev = document.body.style.overflow
+    const prevBody = document.body.style.overflow
+    const prevHtml = document.documentElement.style.overflow
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    if (window.scrollY !== 0) window.scrollTo(0, 0)
     return () => {
-      document.body.style.overflow = prev
+      document.body.style.overflow = prevBody
+      document.documentElement.style.overflow = prevHtml
     }
   }, [])
 
@@ -144,6 +155,7 @@ export default function ThreadPage() {
       keyboardOpen={keyboardOpen}
       solidBackground
       contentMaxWidth={560}
+      threadShellComposer={isMobile}
     >
       {!canSend ? (
         <p style={{ fontFamily: uiFont, fontSize: TYPE.secondary, color: 'var(--text-secondary)', textAlign: 'center', margin: 0, lineHeight: 1.45 }}>
@@ -212,6 +224,8 @@ export default function ThreadPage() {
   return (
     <MargoConversationLayout
       compactTopChrome={compactTopChrome}
+      anchorMessagesToBottom={messages.length > 0 && messages.length <= 3}
+      threadViewportScroll={threadViewportScroll}
       scrollRef={scrollRef}
       onScroll={handleScroll}
       header={

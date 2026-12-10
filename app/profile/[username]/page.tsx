@@ -953,7 +953,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                                 if (!messageEligibility.canOpenThread) e.preventDefault()
                               }}
                             >
-                              <MemoryIconMessage size={16} />
+                              <MemoryIconMessage size={20} />
                             </Link>
                             <button
                               type="button"
@@ -962,7 +962,7 @@ function ProfilePageInner({ username: usernameProp }: { username?: string } = {}
                               disabled={shareBusy}
                               onClick={() => { void handleShareProfile() }}
                             >
-                              <MemoryIconShareTray size={16} />
+                              <MemoryIconShareTray size={20} />
                             </button>
                           </>
                         ) : null}

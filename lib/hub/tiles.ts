@@ -2,7 +2,6 @@
  * Hub launcher tiles — single config list. New surfaces (Playlists, Studio, …)
  * are one entry here; no layout redesign.
  */
-import { formatCountBadge } from '../format-count.ts'
 
 export type HubTileId =
   | 'stage'
@@ -126,7 +125,10 @@ export type ResolvedHubTile = HubTileConfig & {
 }
 
 export function hubTileBadgeLabel(count: number): string {
-  return formatCountBadge(count)
+  if (!Number.isFinite(count) || count <= 0) return ''
+  const n = Math.floor(count)
+  if (n > 9) return '9+'
+  return String(n)
 }
 
 export function resolveHubTiles(input: {
