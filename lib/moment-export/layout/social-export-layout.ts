@@ -1,14 +1,7 @@
 import { resolveExportPaintTheme } from '../../moment/stage-theme.ts'
-import {
-  adaptiveTextColorOnBackground,
-  ADAPTIVE_TEXT_CREAM,
-  ADAPTIVE_TEXT_GOLD,
-  ADAPTIVE_TEXT_INK,
-} from '../../ui/adaptive-text-color.ts'
+import { resolveStageCardTextColors } from '../stage-card-text-colors.ts'
 import {
   CREDIT_PLATE_ART_PX,
-  CREDIT_PLATE_BORDER,
-  CREDIT_PLATE_FILL,
 } from './credit-plate.ts'
 import {
   roundStageToken,
@@ -182,17 +175,20 @@ export function resolveSocialExportLayout(
   const lyricLeading = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.lineHeight : ref.lyric.lineHeight
   const lyricGapEm = isShorts ? STAGE_SHORTS_LAYOUT_REF.lyric.stanzaGapEm : ref.lyric.stanzaGapEm
 
+  const lyricScale = input.lyricReadabilityScale && input.lyricReadabilityScale > 0
+    ? input.lyricReadabilityScale
+    : 1
   const safeLyricSpan = lyricBottom - lyricTop
   const maxLyricHeight = Math.max(
-    roundStageToken(lyricMinRef, W) * lyricLeading,
+    roundStageToken(lyricMinRef, W) * lyricLeading * lyricScale,
     safeLyricSpan,
   )
 
   const presented = presentLyricTextFillRegion(input.lyric || '', lyricColWidth, measure, {
     fontStyle: ref.lyric.fontStyle,
     fontFamily: ref.lyric.fontFamily,
-    maxFontSize: roundStageToken(lyricSizeRef, W),
-    minFontSize: roundStageToken(lyricMinRef, W),
+    maxFontSize: roundStageToken(lyricSizeRef, W) * lyricScale,
+    minFontSize: roundStageToken(lyricMinRef, W) * lyricScale,
     maxHeightPx: maxLyricHeight,
     lineHeight: lyricLeading,
     stanzaGapEm: lyricGapEm,
@@ -216,13 +212,10 @@ export function resolveSocialExportLayout(
     ? plateY + platePad + Math.max(0, (innerRowH - metaHeight) / 2)
     : artY + Math.max(0, (artSize - metaHeight) / 2)
 
-  const lyricChoice = adaptiveTextColorOnBackground(theme.bg)
-  const lyricColor =
-    lyricChoice === 'ink'
-      ? ADAPTIVE_TEXT_INK
-      : lyricChoice === 'gold'
-        ? ADAPTIVE_TEXT_GOLD
-        : ADAPTIVE_TEXT_CREAM
+  const textColors = resolveStageCardTextColors(theme.bg, {
+    onLightCard: theme.markVariant === 'on-light',
+  })
+  const lyricColor = textColors.lyric
 
   const lyricLines = placeLyricLines(presented.lines, cursorY, lyricLineHeight, stanzaGap)
   const lyric: LayoutLyricBlock = {
@@ -253,8 +246,8 @@ export function resolveSocialExportLayout(
         width: plateW,
         height: plateH,
         radius: plateRadius,
-        fill: CREDIT_PLATE_FILL,
-        border: CREDIT_PLATE_BORDER,
+        fill: textColors.creditPlateFill,
+        border: textColors.creditPlateBorder,
       }
     : null
 
@@ -279,7 +272,7 @@ export function resolveSocialExportLayout(
             fontWeight: 500,
             fontSize: songFS,
             lineHeight: ref.meta.song.lineHeight,
-            color: ADAPTIVE_TEXT_CREAM,
+            color: textColors.songTitle,
           },
           y: metaCursor,
           truncated: songTrunc !== songTitle,
@@ -300,7 +293,7 @@ export function resolveSocialExportLayout(
           fontWeight: ref.meta.artist.fontWeight,
           fontSize: artistFS,
           lineHeight: ref.meta.artist.lineHeight,
-          color: ADAPTIVE_TEXT_GOLD,
+          color: textColors.artist,
         },
         y: metaCursor,
         truncated: truncated !== artistName,

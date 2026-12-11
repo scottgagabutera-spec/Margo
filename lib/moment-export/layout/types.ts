@@ -143,6 +143,8 @@ export interface StageCardLayoutInput {
   outputHeightPx?: number
   /** When false, vibe pill is omitted from layout height (preview-only footers) */
   includeVibePill?: boolean
+  /** Multiplier on resolved lyric type (9:16 readability); preview and export share this. */
+  lyricReadabilityScale?: number
 }
 
 export type TextMeasureFn = (text: string, font: string) => number

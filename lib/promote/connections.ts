@@ -53,7 +53,7 @@ export async function getValidTikTokAccessToken(
   if (!connection.refresh_token_enc) {
     await admin
       .from('artist_social_connections')
-      .update({ status: 'expired', last_error: 'TikTok refresh token missing — reconnect in Settings.' })
+      .update({ status: 'expired', last_error: 'TikTok refresh token missing. Reconnect in Settings.' })
       .eq('id', connection.id)
     throw new Error('TikTok connection expired')
   }
@@ -101,7 +101,7 @@ export async function getValidYouTubeAccessToken(
   if (!connection.refresh_token_enc) {
     await admin
       .from('artist_social_connections')
-      .update({ status: 'expired', last_error: 'YouTube refresh token missing — reconnect in Settings.' })
+      .update({ status: 'expired', last_error: 'YouTube refresh token missing. Reconnect in Settings.' })
       .eq('id', connection.id)
     throw new Error('YouTube connection expired')
   }

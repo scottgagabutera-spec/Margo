@@ -4,7 +4,7 @@ import {
   composeMoment,
   type MomentComposition,
 } from '@/lib/moment/compose'
-import type { NormalizedMomentLine } from '@/lib/moment/types'
+import type { MomentShapeId, NormalizedMomentLine } from '@/lib/moment/types'
 import {
   buildCanvasTextMeasure,
   resolveStageCardLayout,
@@ -15,6 +15,7 @@ import { renderStageCardFrame } from '@/lib/moment-export/render-stage-card-fram
 import { loadMomentArtwork } from '@/lib/moment-export/video/load-artwork'
 import { drawExportAtmosphere } from '@/lib/moment-export/draw-export-atmosphere'
 import { resolveExportPaintTheme } from '@/lib/moment/stage-theme'
+import { lyricReadabilityScaleForShape } from '@/lib/moment-export/stage-export-visual-spec'
 
 export { STAGE_CARD_EXPORT_WIDTH }
 
@@ -58,10 +59,16 @@ export const THEMES: ExportTheme[] = [
 ]
 
 /* ─── Shapes ────────────────────────────────────────────────── */
-export const SHAPES = [
-  { id: 'square',   label: 'Square',  ratio: '1:1',   w: 1080, h: 1080 },
-  { id: 'vertical', label: 'Shorts',  ratio: '9:16',  w: 1080, h: 1920 },
-  { id: 'wide',     label: 'Wide',    ratio: '16:9',  w: 1600, h: 900 },
+export const SHAPES: ReadonlyArray<{
+  id: MomentShapeId
+  label: string
+  ratio: string
+  w: number
+  h: number
+}> = [
+  { id: 'square', label: 'Square', ratio: '1:1', w: 1080, h: 1080 },
+  { id: 'vertical', label: 'Shorts', ratio: '9:16', w: 1080, h: 1920 },
+  { id: 'wide', label: 'Wide', ratio: '16:9', w: 1600, h: 900 },
 ]
 
 /* ─── Font loader ────────────────────────────────────────────── */
@@ -658,6 +665,7 @@ async function renderStageMomentCardToCanvas(
     includeVibePill: !!options.vibeLabel,
     format: isShorts ? 'shorts' : 'feed',
     layoutVariant,
+    lyricReadabilityScale: lyricReadabilityScaleForShape(shape.id),
   }, buildCanvasTextMeasure(measureCtx), geist)
 
   const artworkImg = await loadMomentArtwork(line.artworkUrl)

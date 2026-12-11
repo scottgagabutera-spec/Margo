@@ -67,7 +67,7 @@ export function PromotePublishPrivacySection({
       </p>
       {showYouTube ? (
         <div style={{ marginBottom: showTikTok ? '12px' : 0 }}>
-          <div style={labelStyle()}>YouTube</div>
+          {showTikTok ? <div style={labelStyle()}>YouTube</div> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {YOUTUBE_PUBLISH_PRIVACY_OPTIONS.map((opt) => (
               <button
@@ -96,7 +96,7 @@ export function PromotePublishPrivacySection({
       ) : null}
       {showTikTok ? (
         <div>
-          <div style={labelStyle()}>TikTok</div>
+          {showYouTube ? <div style={labelStyle()}>TikTok</div> : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {tikTokOptions.map((opt) => (
               <button
