@@ -70,7 +70,8 @@ const font = UI_FONT
  */
 export function MargoNav() {
   const pathname = usePathname()
-  const { activeTab, barTab, isTabPending, isTabAcked } = usePrimaryTab()
+  const { activeTab, barTab, deepNavPaintPath, isTabPending, isTabAcked } = usePrimaryTab()
+  const chromePath = deepNavPaintPath ?? pathname
   const feedLink = usePrimaryTabLinkProps('/feed', 'feed')
   const discoverLink = usePrimaryTabLinkProps('/discover', 'discover')
   const composeLink = usePrimaryTabLinkProps('/compose', 'compose')
@@ -80,8 +81,9 @@ export function MargoNav() {
   const { loading: authLoading } = useAuthGate()
   const authPhase = resolveAuthUiPhase(authLoading, user)
   const navBackOverride = useNavBackOverride()
-  const pathBack = navBackForPath(pathname)
-  const navBack = activeTab === 'you' ? null : (navBackOverride ?? pathBack)
+  const pathBack = navBackForPath(chromePath)
+  const navBack =
+    activeTab === 'you' && !deepNavPaintPath ? null : (navBackOverride ?? pathBack)
 
   const isOnFeed = barTab === 'feed' || (barTab === null && pathname === '/feed')
   // Full lockup (mark + MARGO) only on Feed home. Landing has its own lockup.
@@ -104,19 +106,19 @@ export function MargoNav() {
     return () => mq.removeEventListener('change', sync)
   }, [])
   const mobileChromeSurface = useMemo(
-    () => (isMobile ? resolveMobilePrimaryChromeSurface(pathname) : null),
-    [isMobile, pathname],
+    () => (isMobile ? resolveMobilePrimaryChromeSurface(chromePath) : null),
+    [isMobile, chromePath],
   )
   const mobilePrimaryLogoBar = mobileChromeSurface === 'feed' && !navBack
-  const discoverPrimaryLogoBar = isMobile && pathname === '/discover'
+  const discoverPrimaryLogoBar = isMobile && chromePath === '/discover'
   const discoverScrollChrome =
-    isMobile && isDiscoverScrollChromePath(pathname)
+    isMobile && isDiscoverScrollChromePath(chromePath)
   const mobileWordmarkLockup = mobilePrimaryLogoBar || discoverPrimaryLogoBar
   const isLanding = pathname === '/'
   const hideSongSearch = isInfoOrHelpPath(pathname)
   // Landing uses app top bar at ≥640px (Stage 3); phone keeps in-page landing nav + bottom tab bar.
   const isProfileRoute =
-    !!pathname?.startsWith('/profile') || pathname === '/you'
+    !!chromePath?.startsWith('/profile') || chromePath === '/you'
   const shellHidden =
     (hidesAppNav(pathname) && !(isLanding && !isMobile)) ||
     (isMobile && isMessageThreadPath(pathname)) ||

@@ -439,7 +439,7 @@ export function ProfilePageSkeleton() {
 /** Edit profile form — matches /profile/edit chrome (no spinner flash). */
 export function EditProfilePageSkeleton() {
   return (
-    <main style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <main style={{ minHeight: '100vh', background: 'var(--bg)' }} data-margo-edit-profile-page-skeleton="1">
       <div style={{
         paddingTop: 'calc(var(--nav-height, 72px) + 8px)',
         paddingBottom: 'var(--margo-page-padding-bottom)',
@@ -548,9 +548,74 @@ export function ProfileSocialActionsSkeleton() {
   return <ProfileSurfaceIdentitySkeleton />
 }
 
+/** Account settings — depth page shell (no copy, no logo). */
+export function SettingsPageSkeleton() {
+  return (
+    <main
+      style={{ minHeight: '100vh', background: 'var(--bg)' }}
+      data-margo-settings-page-skeleton="1"
+    >
+      <div style={{
+        maxWidth: 640,
+        margin: '0 auto',
+        padding: 'calc(var(--nav-height, 72px) + 12px) 20px var(--margo-page-padding-bottom)',
+        boxSizing: 'border-box',
+      }}>
+        <PulseStyle />
+        <div style={bone({ height: 28, width: '52%', borderRadius: 6, border: 'none', marginBottom: 24 }, 0)} />
+        {[0, 1, 2].map((i) => (
+          <div key={i} style={{ marginBottom: 20 }}>
+            <div style={bone({ height: 14, width: 96, borderRadius: 4, border: 'none', marginBottom: 12 }, 40 + i * 60)} />
+            <div style={bone({ height: 64, width: '100%', borderRadius: 12, border: 'none' }, 60 + i * 60)} />
+          </div>
+        ))}
+        <div style={bone({ height: 44, width: '100%', borderRadius: 12, border: 'none' }, 260)} />
+      </div>
+    </main>
+  )
+}
+
+/** Artist studio dashboard — header + poster grid silhouette. */
+export function StudioPageSkeleton() {
+  return (
+    <main
+      style={{ minHeight: '100vh', background: 'var(--bg)' }}
+      data-margo-studio-page-skeleton="1"
+    >
+      <div style={{
+        maxWidth: 860,
+        margin: '0 auto',
+        padding: 'calc(var(--nav-height, 72px) + 12px) 20px var(--margo-page-padding-bottom)',
+        boxSizing: 'border-box',
+      }}>
+        <PulseStyle />
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 28 }}>
+          <div style={{ flex: 1 }}>
+            <div style={bone({ height: 10, width: 48, borderRadius: 4, border: 'none', marginBottom: 8 }, 0)} />
+            <div style={bone({ height: 26, width: 120, borderRadius: 6, border: 'none' }, 20)} />
+          </div>
+          <div style={bone({ height: 36, width: 96, borderRadius: 999, border: 'none' }, 40)} />
+        </div>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+          gap: 16,
+        }}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} style={bone({ width: '100%', aspectRatio: '4/5', borderRadius: 14, border: 'none' }, i * 35)} />
+          ))}
+        </div>
+      </div>
+    </main>
+  )
+}
+
 /** Inbox / notifications / library shape while a Hub tile route is committing. */
 export function HubDeepNavSkeleton({ href }: { href: string }) {
   const path = href.split('?')[0]
+  if (path === '/settings') return <SettingsPageSkeleton />
+  if (path === '/studio') return <StudioPageSkeleton />
+  if (path === '/profile/edit') return <EditProfilePageSkeleton />
   const title =
     path === '/messages'
       ? 'Messages'

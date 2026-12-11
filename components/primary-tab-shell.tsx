@@ -454,6 +454,8 @@ let lastTabPointerSeq = 0
 
 interface PrimaryTabContextValue {
   activeTab: PrimaryTabId | null
+  /** Fixed chrome uses this path while a deep-nav skeleton is visible. */
+  deepNavPaintPath: string | null
   /** Instant tab-bar target: painted → acked → route (Hub uses its own slot). */
   barTab: PrimaryTabId | null
   /** Gold selection for the mobile tab bar (never pathname fallback while a tap is in flight). */
@@ -480,6 +482,7 @@ interface PrimaryTabContextValue {
 
 const PrimaryTabContext = createContext<PrimaryTabContextValue>({
   activeTab: null,
+  deepNavPaintPath: null,
   barTab: null,
   selectionTab: null,
   paintedTab: null,
@@ -658,6 +661,7 @@ export function PrimaryTabShell({
   const currentPath = normalizeTabPath(pathname)
   const deepNavInFlight =
     !!intentDeepPath && currentPath.toLowerCase() !== intentDeepPath.toLowerCase()
+  const deepNavPaintPath = deepNavInFlight && deepNavHref ? normalizeTabPath(deepNavHref) : null
   const feedStackOverlay = feedStackPinned && isFeedStackPath(currentPath)
   const suppressKeepalive =
     (deepNavInFlight || (deepNavHref !== null && routeTab !== null)) && !feedStackOverlay
@@ -1047,10 +1051,10 @@ export function PrimaryTabShell({
     setNavPending(false)
   }, [navPending, paintedTab, routeTab, ackedTab])
 
-  const selectionTab = useMemo(
-    () => resolvePrimaryTabBarSelection({ hubOpen: false, paintedTab, ackedTab, routeTab }),
-    [paintedTab, ackedTab, routeTab],
-  )
+  const selectionTab = useMemo(() => {
+    if (deepNavPaintPath) return null
+    return resolvePrimaryTabBarSelection({ hubOpen: false, paintedTab, ackedTab, routeTab })
+  }, [deepNavPaintPath, paintedTab, ackedTab, routeTab])
 
   const navigatePrimaryTab = useCallback((href: string, event?: MouseEvent<HTMLAnchorElement>, tabHint?: PrimaryTabId) => {
     if (event && isModifiedClick(event)) return false
@@ -1402,6 +1406,7 @@ export function PrimaryTabShell({
   const ctx = useMemo<PrimaryTabContextValue>(
     () => ({
       activeTab,
+      deepNavPaintPath,
       barTab,
       selectionTab,
       paintedTab,
@@ -1420,7 +1425,7 @@ export function PrimaryTabShell({
       setStripOffset,
       endPeek,
     }),
-    [activeTab, barTab, selectionTab, paintedTab, ackedTab, routeTab, peekTab, navPending, ringTab, hasCachedTab, acknowledgePrimaryTab, navigatePrimaryTab, beginPeek, setStripOffset, endPeek]
+    [activeTab, deepNavPaintPath, barTab, selectionTab, paintedTab, ackedTab, routeTab, peekTab, navPending, ringTab, hasCachedTab, acknowledgePrimaryTab, navigatePrimaryTab, beginPeek, setStripOffset, endPeek]
   )
 
   usePrimaryTabSwipeGesture(enableSwipeGesture, ownProfileHref, {
