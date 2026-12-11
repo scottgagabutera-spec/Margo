@@ -19,6 +19,7 @@ import {
   waitForExportFonts,
   type ResolvedStageCardLayout,
 } from '@/lib/moment-export/layout'
+import { lyricReadabilityScaleForShape } from '@/lib/moment-export/stage-export-visual-spec'
 import { renderMomentFrame } from '@/lib/moment-export/video/render-moment-frame'
 import { loadMomentArtwork } from '@/lib/moment-export/video/load-artwork'
 import {
@@ -197,9 +198,11 @@ export async function encodeMargoMomentMp4(
   const measure = buildCanvasTextMeasure(measureCtx)
 
   const isVertical = moment.shapeId === 'vertical'
+  const isWide = moment.shapeId === 'wide'
   const layoutOutputWidthPx = isVertical
     ? STAGE_CARD_EXPORT_WIDTH * MOMENT_SHORTS_VIDEO_RENDER_SCALE
     : STAGE_CARD_EXPORT_WIDTH
+  const layoutVariant = isVertical ? 'shorts' : isWide ? 'wide' : 'square'
   const layout = resolveStageCardLayout({
     lyric: line.lyric,
     songTitle: line.songTitle,
@@ -211,6 +214,8 @@ export async function encodeMargoMomentMp4(
     outputWidthPx: layoutOutputWidthPx,
     includeVibePill: !!moment.vibeLabel?.trim(),
     format: isVertical ? 'shorts' : 'feed',
+    layoutVariant,
+    lyricReadabilityScale: lyricReadabilityScaleForShape(moment.shapeId),
   }, measure, geistFamily)
 
   const pipeline = createVideoFramePipeline(isVertical, layout)

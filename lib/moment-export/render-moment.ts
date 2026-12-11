@@ -15,6 +15,7 @@ import { renderStageCardFrame } from '@/lib/moment-export/render-stage-card-fram
 import { loadMomentArtwork } from '@/lib/moment-export/video/load-artwork'
 import { drawExportAtmosphere } from '@/lib/moment-export/draw-export-atmosphere'
 import { resolveExportPaintTheme } from '@/lib/moment/stage-theme'
+import { lyricReadabilityScaleForShape } from '@/lib/moment-export/stage-export-visual-spec'
 
 export { STAGE_CARD_EXPORT_WIDTH }
 
@@ -658,6 +659,7 @@ async function renderStageMomentCardToCanvas(
     includeVibePill: !!options.vibeLabel,
     format: isShorts ? 'shorts' : 'feed',
     layoutVariant,
+    lyricReadabilityScale: lyricReadabilityScaleForShape(shape.id),
   }, buildCanvasTextMeasure(measureCtx), geist)
 
   const artworkImg = await loadMomentArtwork(line.artworkUrl)

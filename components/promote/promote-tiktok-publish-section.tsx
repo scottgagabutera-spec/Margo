@@ -13,6 +13,7 @@ import {
   type TikTokPublishPostDraft,
 } from '@/lib/promote/tiktok-publish-post'
 import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
+import { MargoPromoteCheckbox, MargoPromoteSwitch } from '@/components/promote/margo-promote-control'
 
 const font = UI_FONT
 
@@ -82,6 +83,8 @@ export function PromoteTikTokPublishSection({
   draft,
   onDraftChange,
   onValidityChange,
+  highlightTitle,
+  highlightMusic,
 }: {
   active: boolean
   disabled?: boolean
@@ -89,6 +92,8 @@ export function PromoteTikTokPublishSection({
   draft: TikTokPublishPostDraft
   onDraftChange: (next: TikTokPublishPostDraft) => void
   onValidityChange: (ok: boolean) => void
+  highlightTitle?: boolean
+  highlightMusic?: boolean
 }) {
   const [creator, setCreator] = useState<TikTokCreatorInfo | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -212,6 +217,7 @@ export function PromoteTikTokPublishSection({
       <div style={{ marginBottom: 12 }}>
         <div style={labelStyle()}>Title</div>
         <textarea
+          data-promote-field="tiktok-title"
           value={draft.title}
           disabled={disabled || loading}
           onChange={(e) => onDraftChange({ ...draft, title: e.target.value })}
@@ -224,13 +230,16 @@ export function PromoteTikTokPublishSection({
             fontSize: TYPE.body,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid var(--border)',
+            border: `1px solid ${highlightTitle ? 'var(--gold-border)' : 'var(--border)'}`,
             background: 'var(--surface)',
             color: 'var(--text)',
             resize: 'vertical',
             minHeight: 72,
           }}
         />
+        {highlightTitle ? (
+          <p style={{ ...hintStyle(), color: 'var(--gold)', marginTop: 4 }}>Add a title for TikTok.</p>
+        ) : null}
       </div>
 
       <div style={{ marginBottom: 12 }}>
@@ -264,76 +273,43 @@ export function PromoteTikTokPublishSection({
             ['allowDuet', 'Duet', creator?.duetDisabled] as const,
             ['allowStitch', 'Stitch', creator?.stitchDisabled] as const,
           ]).map(([key, label, accountOff]) => (
-            <label
+            <MargoPromoteSwitch
               key={key}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                color: 'var(--text)',
-                opacity: accountOff ? 0.5 : 1,
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={draft[key]}
-                disabled={disabled || accountOff}
-                onChange={(e) => onDraftChange({ ...draft, [key]: e.target.checked })}
-              />
-              {label}
-              {accountOff ? ' (off in TikTok app)' : ''}
-            </label>
+              checked={draft[key]}
+              disabled={disabled || accountOff}
+              onChange={(next) => onDraftChange({ ...draft, [key]: next })}
+              label={`${label}${accountOff ? ' (off in TikTok app)' : ''}`}
+            />
           ))}
         </div>
       </div>
 
       <div style={{ marginBottom: 12 }}>
-        <label style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10,
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--text)',
-        }}
-        >
-          <input
-            type="checkbox"
-            checked={draft.commercialDisclosure}
-            disabled={disabled}
-            onChange={(e) => onDraftChange({
-              ...draft,
-              commercialDisclosure: e.target.checked,
-              yourBrand: e.target.checked ? draft.yourBrand : false,
-              brandedContent: e.target.checked ? draft.brandedContent : false,
-            })}
-          />
-          <span>
-            This video promotes goods or services (commercial content disclosure)
-          </span>
-        </label>
+        <MargoPromoteCheckbox
+          checked={draft.commercialDisclosure}
+          disabled={disabled}
+          onChange={(next) => onDraftChange({
+            ...draft,
+            commercialDisclosure: next,
+            yourBrand: next ? draft.yourBrand : false,
+            brandedContent: next ? draft.brandedContent : false,
+          })}
+          label="This video promotes goods or services (commercial content disclosure)"
+        />
         {draft.commercialDisclosure ? (
-          <div style={{ marginTop: 10, paddingLeft: 28, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label style={{ display: 'flex', gap: 10, fontFamily: font, fontSize: TYPE.secondary }}>
-              <input
-                type="checkbox"
-                checked={draft.yourBrand}
-                disabled={disabled}
-                onChange={(e) => onDraftChange({ ...draft, yourBrand: e.target.checked })}
-              />
-              Your brand
-            </label>
-            <label style={{ display: 'flex', gap: 10, fontFamily: font, fontSize: TYPE.secondary }}>
-              <input
-                type="checkbox"
-                checked={draft.brandedContent}
-                disabled={disabled}
-                onChange={(e) => onDraftChange({ ...draft, brandedContent: e.target.checked })}
-              />
-              Branded content
-            </label>
+          <div style={{ marginTop: 10, paddingLeft: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <MargoPromoteCheckbox
+              checked={draft.yourBrand}
+              disabled={disabled}
+              onChange={(next) => onDraftChange({ ...draft, yourBrand: next })}
+              label="Your brand"
+            />
+            <MargoPromoteCheckbox
+              checked={draft.brandedContent}
+              disabled={disabled}
+              onChange={(next) => onDraftChange({ ...draft, brandedContent: next })}
+              label="Branded content"
+            />
             {brandedBlocksPrivate ? (
               <p style={{ ...hintStyle(), color: 'var(--gold)', marginTop: 0 }}>
                 Branded content cannot be private. Choose public, followers, or mutual follows.
@@ -344,46 +320,25 @@ export function PromoteTikTokPublishSection({
       </div>
 
       <div style={{ marginBottom: 8 }}>
-        <label style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10,
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--text)',
-        }}
-        >
-          <input
-            type="checkbox"
+        <div data-promote-field="tiktok-music">
+          <MargoPromoteCheckbox
             checked={draft.consentMusicUsage}
             disabled={disabled}
-            onChange={(e) => onDraftChange({ ...draft, consentMusicUsage: e.target.checked })}
+            highlight={highlightMusic}
+            onChange={(next) => onDraftChange({ ...draft, consentMusicUsage: next })}
+            label="Music usage confirmation: I have the rights to use the music in this video for TikTok."
           />
-          <span>
-            Music Usage Confirmation: I confirm I have the rights to use the music in this video for TikTok.
-          </span>
-        </label>
+          {highlightMusic ? (
+            <p style={{ ...hintStyle(), color: 'var(--gold)', marginTop: 4 }}>Confirm music usage before posting.</p>
+          ) : null}
+        </div>
         {draft.brandedContent ? (
-          <label style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 10,
-            fontFamily: font,
-            fontSize: TYPE.secondary,
-            color: 'var(--text)',
-            marginTop: 10,
-          }}
-          >
-            <input
-              type="checkbox"
-              checked={draft.consentBrandedPolicy}
-              disabled={disabled}
-              onChange={(e) => onDraftChange({ ...draft, consentBrandedPolicy: e.target.checked })}
-            />
-            <span>
-              I agree to TikTok&apos;s Branded Content Policy for this post.
-            </span>
-          </label>
+          <MargoPromoteCheckbox
+            checked={draft.consentBrandedPolicy}
+            disabled={disabled}
+            onChange={(next) => onDraftChange({ ...draft, consentBrandedPolicy: next })}
+            label="I agree to TikTok's Branded Content Policy for this post."
+          />
         ) : null}
       </div>
 

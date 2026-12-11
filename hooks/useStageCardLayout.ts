@@ -24,6 +24,7 @@ export interface UseStageCardLayoutArgs {
   exportAtmosphereId?: StageCardLayoutInput['exportAtmosphereId']
   outputHeightPx?: number
   shapeId?: 'square' | 'vertical' | 'wide'
+  lyricReadabilityScale?: number
 }
 
 function defaultWidth(): number {
@@ -67,6 +68,7 @@ export function useStageCardLayout(
     format: args.format,
     layoutVariant: args.layoutVariant,
     exportAtmosphereId: args.exportAtmosphereId,
+    lyricReadabilityScale: args.lyricReadabilityScale,
   }), [
     args.lyric,
     args.songTitle,
@@ -78,6 +80,7 @@ export function useStageCardLayout(
     args.format,
     args.layoutVariant,
     args.exportAtmosphereId,
+    args.lyricReadabilityScale,
     outputHeightPx,
     width,
   ])

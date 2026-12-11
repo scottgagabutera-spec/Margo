@@ -539,9 +539,18 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
             disabled={saving}
           />
           <span style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-            Post automatically to the platforms you select using the Moment&apos;s export look
+            Post to YouTube Shorts automatically
           </span>
         </label>
+        <p style={{
+          fontFamily: font,
+          fontSize: TYPE.secondary,
+          color: 'var(--text-muted)',
+          margin: '8px 0 0 28px',
+          lineHeight: 1.45,
+        }}>
+          TikTok always needs your review before each post.
+        </p>
       </div>
 
       <Link

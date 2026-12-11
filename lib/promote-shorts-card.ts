@@ -6,8 +6,10 @@ import { STAGE_SHORTS_LAYOUT_REF, STAGE_CARD_LAYOUT_REF } from './moment-export/
 import { resolveSocialExportLayout } from './moment-export/layout/social-export-layout.ts'
 import type { ResolvedStageCardLayout, StageCardLayoutInput, TextMeasureFn } from './moment-export/layout/types.ts'
 
-/** Promote queue preview — weak-eyesight bump on measured lyric size (main). */
-export const PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE = 1.22
+import { STAGE_VERTICAL_LYRIC_READABILITY_SCALE } from './moment-export/stage-export-visual-spec.ts'
+
+/** @deprecated Use layout lyricReadabilityScale; kept for feed Shorts until migrated. */
+export const PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE = STAGE_VERTICAL_LYRIC_READABILITY_SCALE
 
 export { STAGE_SHORTS_LAYOUT_REF, STAGE_CARD_LAYOUT_REF }
 

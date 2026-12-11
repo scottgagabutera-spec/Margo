@@ -9,7 +9,6 @@ import {
   type CSSProperties,
 } from 'react'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
-import { PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE } from '@/lib/promote-shorts-card'
 import { SpeakerIcon } from '@/components/speaker-icon'
 import { MargoSongLine } from '@/components/margo-song-line'
 import { toast } from 'sonner'
@@ -34,24 +33,17 @@ import {
   publishQueueMomentVideo,
 } from '@/lib/promote/publish-client'
 import { clearMomentVideoCache } from '@/lib/moment-export/video/moment-video-cache'
-import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
+import { PromoteQueuePlatformFrame } from '@/components/promote/promote-queue-platform-frame'
+import { findFirstPromoteClientIssue } from '@/lib/promote/promote-queue-action-validation'
 import { MargoCtaButton } from '@/components/margo-cta-button'
 import { DEPTH_PAGE } from '@/lib/depth-page-brand'
-import {
-  PromotePublishPrivacySection,
-  promotePublishPrivacyDefaults,
-} from '@/components/promote/promote-publish-privacy-section'
+import { promotePublishPrivacyDefaults } from '@/components/promote/promote-publish-privacy-section'
 import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privacy'
 import { promoteVideoDurationSecFromSnippet } from '@/lib/promote/promote-export-duration'
 import type { TikTokPublishPostDraft } from '@/lib/promote/tiktok-publish-post'
-import {
-  defaultTikTokPublishPostDraft,
-  PromoteTikTokPublishSection,
-} from '@/components/promote/promote-tiktok-publish-section'
-import { hasPublishableSelection } from '@/lib/promote/queue-item-platforms'
+import { defaultTikTokPublishPostDraft } from '@/components/promote/promote-tiktok-publish-section'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import type { PromotePlatform, PromoteQueueRow } from '@/lib/promote/types'
-import { getPromotePlatformDef } from '@/lib/promote/platforms'
 import type { AtmosphereId } from '@/lib/atmosphere'
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { StageCardThemeId } from '@/lib/moment/stage-theme'
@@ -107,8 +99,14 @@ export function PromoteQueueCard({
   )
   const [shapeId, setShapeId] = useState<MomentShapeId>(item.overrideShapeId ?? item.defaultShapeId)
   const [selectedPlatforms, setSelectedPlatforms] = useState<PromotePlatform[]>(
-    item.targets.filter((t) => t.status === 'pending' || t.status === 'publishing').map((t) => t.platform),
+    item.targets
+      .filter((t) => t.status === 'pending' || t.status === 'publishing' || t.status === 'failed')
+      .map((t) => t.platform),
   )
+  const [platformTab, setPlatformTab] = useState<'youtube' | 'tiktok' | 'instagram'>('youtube')
+  const [clientValidationMessage, setClientValidationMessage] = useState<string | null>(null)
+  const [fieldHighlight, setFieldHighlight] = useState<string | null>(null)
+  const overrideSaveTimerRef = useRef<number | null>(null)
   const [platformRows, setPlatformRows] = useState<QueueItemPlatformRow[]>([])
   const [youtubePrivacy, setYoutubePrivacy] = useState<YouTubePublishPrivacy>(
     promotePublishPrivacyDefaults.youtube,
@@ -144,7 +142,9 @@ export function PromoteQueueCard({
     setAtmosphereId(item.overrideAtmosphereId ?? item.defaultAtmosphereId)
     setShapeId(item.overrideShapeId ?? item.defaultShapeId)
     setSelectedPlatforms(
-      item.targets.filter((t) => t.status === 'pending' || t.status === 'publishing').map((t) => t.platform),
+      item.targets
+        .filter((t) => t.status === 'pending' || t.status === 'publishing' || t.status === 'failed')
+        .map((t) => t.platform),
     )
     setPlatformRows([])
     setConfirmPublish(false)
@@ -341,14 +341,26 @@ export function PromoteQueueCard({
   }, [item.id])
 
   useEffect(() => {
-    if (item.status !== 'pending_review' && item.status !== 'approved') return
-    const timer = window.setTimeout(() => {
+    if (item.status !== 'pending_review' && item.status !== 'approved' && item.status !== 'partial') return
+    if (overrideSaveTimerRef.current) window.clearTimeout(overrideSaveTimerRef.current)
+    overrideSaveTimerRef.current = window.setTimeout(() => {
+      overrideSaveTimerRef.current = null
       void saveOverrides().catch((err) => {
         pushErrorToast(err instanceof Error ? err.message : 'Could not save changes')
       })
     }, 400)
-    return () => window.clearTimeout(timer)
+    return () => {
+      if (overrideSaveTimerRef.current) window.clearTimeout(overrideSaveTimerRef.current)
+    }
   }, [item.status, themeId, atmosphereId, shapeId, selectedPlatforms, saveOverrides, pushErrorToast])
+
+  const flushOverrides = useCallback(async () => {
+    if (overrideSaveTimerRef.current) {
+      window.clearTimeout(overrideSaveTimerRef.current)
+      overrideSaveTimerRef.current = null
+    }
+    await saveOverrides()
+  }, [saveOverrides])
 
   useEffect(() => {
     if (!busy) {
@@ -369,13 +381,51 @@ export function PromoteQueueCard({
     setSelectedPlatforms(payload.selectedPlatforms)
   }, [])
 
-  const canPublishToSelection = hasPublishableSelection(platformRows, selectedPlatforms)
   const tiktokSelected = selectedPlatforms.includes('tiktok')
   const publishDurationSec = useMemo(
     () => promoteVideoDurationSecFromSnippet(resolvedStart, resolvedEnd),
     [resolvedStart, resolvedEnd],
   )
-  const tiktokGateOk = !tiktokSelected || tiktokFormValid
+  const tiktokNeedsAttention = tiktokSelected && !tiktokFormValid
+  const tiktokOnlyPreview = selectedPlatforms.length === 1 && selectedPlatforms.includes('tiktok')
+  const youtubeAndTiktok = selectedPlatforms.includes('youtube') && selectedPlatforms.includes('tiktok')
+
+  const scrollToPromoteField = useCallback((field: string | null) => {
+    if (typeof document === 'undefined' || !field) return
+    const el = cardRef.current?.querySelector(`[data-promote-field="${field}"]`)
+    if (el && 'scrollIntoView' in el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [])
+
+  const runClientValidationOrNull = useCallback(() => {
+    const issue = findFirstPromoteClientIssue({
+      platformRows,
+      selectedPlatforms,
+      tiktokSelected,
+      tiktokDraft,
+      tiktokCreator: null,
+      tiktokClientAudited: false,
+      videoDurationSec: publishDurationSec,
+    })
+    if (!issue) {
+      setClientValidationMessage(null)
+      setFieldHighlight(null)
+      return null
+    }
+    setPlatformTab(issue.tab)
+    setClientValidationMessage(issue.message)
+    setFieldHighlight(issue.field)
+    window.setTimeout(() => scrollToPromoteField(issue.field), 80)
+    return issue
+  }, [
+    platformRows,
+    selectedPlatforms,
+    tiktokSelected,
+    tiktokDraft,
+    publishDurationSec,
+    scrollToPromoteField,
+  ])
 
   const cancelPublish = useCallback(() => {
     publishAbortRef.current?.abort()
@@ -406,7 +456,7 @@ export function PromoteQueueCard({
 
     setLocalStatus('publishing')
     try {
-      await saveOverrides()
+      await flushOverrides()
       if (ac.signal.aborted) throw new DOMException('Publish cancelled', 'AbortError')
 
       clearMomentVideoCache()
@@ -460,7 +510,7 @@ export function PromoteQueueCard({
     }
   }, [
     item.id,
-    saveOverrides,
+    flushOverrides,
     buildMomentForPublish,
     onUpdated,
     youtubePrivacy,
@@ -476,17 +526,18 @@ export function PromoteQueueCard({
       pushErrorToast(audioReady.message)
       return
     }
+    if (runClientValidationOrNull()) return
     actionLockRef.current = true
     setBusy('Approving…')
     try {
-      await saveOverrides()
+      await flushOverrides()
       const res = await fetch(`/api/promote/queue/${item.id}/approve`, {
         method: 'POST',
         credentials: 'include',
       })
       if (!res.ok) throw new Error('Approve failed')
       setLocalStatus('approved')
-      promoteStatusToast('Approved — you can still change color or effect.')
+      promoteStatusToast('Approved. You can still change color or effect.')
       actionLockRef.current = false
       setBusy(null)
       await onUpdated({ silent: true })
@@ -519,6 +570,7 @@ export function PromoteQueueCard({
       pushErrorToast(audioReady.message)
       return
     }
+    if (runClientValidationOrNull()) return
     setConfirmPublish(true)
   }
 
@@ -549,15 +601,18 @@ export function PromoteQueueCard({
     }
   }
 
-  const publishedTargets = item.targets.filter((t) => t.status === 'published' && t.externalPostUrl)
   const status = localStatus
   const isPublished = status === 'published' || status === 'partial'
-  const canCustomizeVisuals = (status === 'pending_review' || status === 'approved') && !busy
-  const showPlatformPicker = !isPublished && status !== 'rejected' && status !== 'failed'
+  const canCustomizeVisuals = (
+    status === 'pending_review'
+    || status === 'approved'
+    || status === 'partial'
+  ) && !busy
+  const showPlatformFrame = status !== 'rejected' && status !== 'cancelled'
   const canPublish = status === 'approved' || status === 'partial'
   const canApprove = status === 'pending_review'
   const isPublishing = status === 'publishing' || !!busy
-  const actionsLocked = !!busy || isPublishing || isPublished
+  const actionsLocked = !!busy || isPublishing
   const engine = useAudioEngine()
   const previewActive =
     engine.mode === 'snippet'
@@ -615,7 +670,7 @@ export function PromoteQueueCard({
             }}
             style={{ flexShrink: 0, opacity: busy || publishInFlightRef.current ? 0.5 : 1 }}
           >
-            Remove
+            {isPublished ? 'Remove from Margo' : 'Remove'}
           </MargoCtaButton>
         )}
       </div>
@@ -633,7 +688,8 @@ export function PromoteQueueCard({
             vibeLabel={previewMoment.vibeLabel}
             hideVibeChrome
             previewVibeChip
-            lyricPreviewScale={PROMOTE_SHORTS_LYRIC_PREVIEW_SCALE}
+            lyricPreviewScale={1}
+            hideShortsMark={tiktokOnlyPreview}
             cardThemeId={themeId}
             atmosphereId={atmosphereId}
             shapeId={shapeId}
@@ -674,6 +730,19 @@ export function PromoteQueueCard({
           />
         </button>
       </div>
+      {youtubeAndTiktok ? (
+        <p style={{
+          fontFamily: font,
+          fontSize: TYPE.secondary,
+          color: 'var(--text-muted)',
+          textAlign: 'center',
+          margin: '6px auto 0',
+          maxWidth: 360,
+          lineHeight: 1.4,
+        }}>
+          The TikTok version is exported without the Margo mark.
+        </p>
+      ) : null}
       {canCustomizeVisuals && (
         <MomentExportCustomizeBar
           cardThemeId={themeId}
@@ -690,102 +759,29 @@ export function PromoteQueueCard({
       )}
 
       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {showPlatformPicker ? (
-          <div>
-            <p style={{
-              fontFamily: 'var(--font-sora), sans-serif',
-              fontSize: TYPE.body,
-              fontWeight: 600,
-              color: 'var(--text)',
-              margin: '0 0 8px',
-            }}>
-              Platforms
-            </p>
-            <PromoteQueuePlatformPicker
-              queueId={item.id}
-              shapeId={shapeId}
-              disabled={actionsLocked}
-              rowBusyPlatforms={rowBusyPlatforms}
-              selected={selectedPlatforms}
-              onSelectedChange={setSelectedPlatforms}
-              onPlatformsLoaded={handlePlatformsLoaded}
-            />
-            {canCustomizeVisuals && !canPublishToSelection ? (
-              <p style={{
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                color: 'var(--gold)',
-                margin: '8px 0 0',
-                lineHeight: 1.4,
-              }}>
-                Select at least one connected platform that supports this size before approving or publishing.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {showPlatformPicker ? (
-          <PromotePublishPrivacySection
-            showYouTube={selectedPlatforms.includes('youtube')}
-            showTikTok={false}
+        {showPlatformFrame ? (
+          <PromoteQueuePlatformFrame
+            queueId={item.id}
+            shapeId={shapeId}
+            itemTargets={item.targets}
+            disabled={actionsLocked}
+            rowBusyPlatforms={rowBusyPlatforms}
+            selected={selectedPlatforms}
+            onSelectedChange={setSelectedPlatforms}
+            onPlatformsLoaded={handlePlatformsLoaded}
             youtubePrivacy={youtubePrivacy}
-            tiktokPrivacy={promotePublishPrivacyDefaults.tiktok}
             onYouTubePrivacy={setYoutubePrivacy}
-            onTikTokPrivacy={() => {}}
-            disabled={actionsLocked}
+            tiktokDraft={tiktokDraft}
+            onTiktokDraftChange={setTiktokDraft}
+            onTiktokValidityChange={handleTiktokValidity}
+            tiktokNeedsAttention={tiktokNeedsAttention}
+            publishDurationSec={publishDurationSec}
+            activeTab={platformTab}
+            onActiveTabChange={setPlatformTab}
+            validationMessage={clientValidationMessage}
+            fieldHighlight={fieldHighlight}
           />
         ) : null}
-
-        {showPlatformPicker && tiktokSelected ? (
-          <PromoteTikTokPublishSection
-            active={tiktokSelected}
-            disabled={actionsLocked}
-            videoDurationSec={publishDurationSec}
-            draft={tiktokDraft}
-            onDraftChange={setTiktokDraft}
-            onValidityChange={handleTiktokValidity}
-          />
-        ) : null}
-
-        {publishedTargets.length > 0 && (
-          <div style={{
-            padding: '12px 14px',
-            borderRadius: 12,
-            border: '1px solid var(--gold-border)',
-            background: 'var(--gold-faint)',
-          }}>
-            <p style={{
-              fontFamily: font,
-              fontSize: TYPE.secondary,
-              fontWeight: 600,
-              color: 'var(--text)',
-              margin: '0 0 8px',
-            }}>
-              {status === 'partial' ? 'Published to some platforms' : 'Published'}
-            </p>
-            {publishedTargets.map((target) => {
-              const label = getPromotePlatformDef(target.platform)?.label ?? target.platform
-              if (!target.externalPostUrl) return null
-              return (
-                <a
-                  key={target.id}
-                  href={target.externalPostUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: 'block',
-                    fontFamily: font,
-                    color: 'var(--gold)',
-                    fontSize: TYPE.secondary,
-                    marginBottom: 4,
-                  }}
-                >
-                  View on {label} →
-                </a>
-              )
-            })}
-          </div>
-        )}
 
         <div style={{
           display: 'flex',
@@ -793,19 +789,7 @@ export function PromoteQueueCard({
           alignItems: 'center',
           minHeight: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX,
         }}>
-          {isPublished ? (
-            <span style={{
-              flex: 1,
-              textAlign: 'center',
-              fontFamily: font,
-              fontSize: TYPE.label,
-              letterSpacing: '1.2px',
-              textTransform: 'uppercase',
-              color: 'var(--gold)',
-            }}>
-              Published
-            </span>
-          ) : (
+          {!canApprove && !canPublish ? null : (
             <>
               <button
                 type="button"
@@ -814,24 +798,21 @@ export function PromoteQueueCard({
                   if (canApprove) void approve()
                   else if (canPublish) requestPublish()
                 }}
-                disabled={
-                  actionsLocked
-                  || !canPublishToSelection
-                  || (!canApprove && !canPublish)
-                  || (canPublish && !tiktokGateOk)
-                }
-                style={{ ...primaryBtn, flex: 1, opacity: !canApprove && !canPublish ? 0.45 : 1 }}
+                disabled={actionsLocked}
+                style={{ ...primaryBtn, flex: 1 }}
               >
                 {primaryLabel}
               </button>
-              <button
-                type="button"
-                onClick={() => { if (!actionsLocked) void reject() }}
-                disabled={actionsLocked}
-                style={ghostBtn}
-              >
-                {busy === 'Rejecting…' ? 'Rejecting…' : 'Reject'}
-              </button>
+              {canApprove ? (
+                <button
+                  type="button"
+                  onClick={() => { if (!actionsLocked) void reject() }}
+                  disabled={actionsLocked}
+                  style={ghostBtn}
+                >
+                  {busy === 'Rejecting…' ? 'Rejecting…' : 'Reject'}
+                </button>
+              ) : null}
             </>
           )}
         </div>
