@@ -7,7 +7,13 @@ test('promote queue card mounts privacy section with reserved height', async () 
     new URL('../../components/promote/promote-queue-card.tsx', import.meta.url),
     'utf8',
   )
-  assert.match(card, /PromotePublishPrivacySection/)
+  assert.match(card, /PromoteQueuePlatformFrame/)
+  const frame = await readFile(
+    new URL('../../components/promote/promote-queue-platform-frame.tsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(frame, /PromotePublishPrivacySection/)
+  assert.match(frame, /PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX/)
   const section = await readFile(
     new URL('../../components/promote/promote-publish-privacy-section.tsx', import.meta.url),
     'utf8',
