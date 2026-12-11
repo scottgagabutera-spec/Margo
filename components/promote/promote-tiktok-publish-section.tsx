@@ -26,6 +26,8 @@ export type TikTokCreatorInfoResponse = {
   duetDisabled: boolean
   stitchDisabled: boolean
   maxVideoPostDurationSec: number | null
+  /** Server truth for TikTok app review (matches publish API). */
+  promoteAppAudited?: boolean
 }
 
 function creatorFromResponse(raw: TikTokCreatorInfoResponse): TikTokCreatorInfo {
@@ -98,7 +100,11 @@ export function PromoteTikTokPublishSection({
   const [creator, setCreator] = useState<TikTokCreatorInfo | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const clientAudited = isTikTokPromoteAppAuditedClient()
+  const [serverAudited, setServerAudited] = useState<boolean | null>(null)
+  const clientAudited =
+    serverAudited === null
+      ? isTikTokPromoteAppAuditedClient()
+      : serverAudited
 
   useEffect(() => {
     if (!active) {
@@ -118,6 +124,10 @@ export function PromoteTikTokPublishSection({
       .then((body) => {
         if (cancelled) return
         setCreator(creatorFromResponse(body))
+        setServerAudited(body.promoteAppAudited === true)
+        if (body.promoteAppAudited !== true && draft.privacyLevel !== 'SELF_ONLY') {
+          onDraftChange({ ...draft, privacyLevel: 'SELF_ONLY' })
+        }
       })
       .catch((err) => {
         if (cancelled) return

@@ -18,6 +18,8 @@ import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privac
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform, PromoteQueueTargetRow } from '@/lib/promote/types'
 import { getPromotePlatformDef } from '@/lib/promote/platforms'
+import { PromotePublishingSheet } from '@/components/promote/promote-publishing-sheet'
+import type { PromotePublishingSheetState } from '@/lib/promote/promote-publishing-sheet-state'
 /** Fixed scroll region height inside the platform frame (not min-height). */
 export const PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX = 320
 export const PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX = PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX
@@ -58,6 +60,8 @@ export function PromoteQueuePlatformFrame({
   onActiveTabChange,
   scrollRef,
   fieldHighlight,
+  publishingSheet,
+  onPublishingRetry,
 }: {
   queueId: string
   shapeId: MomentShapeId
@@ -81,6 +85,8 @@ export function PromoteQueuePlatformFrame({
   onActiveTabChange: (tab: TabId) => void
   scrollRef?: RefObject<HTMLDivElement | null>
   fieldHighlight?: string | null
+  publishingSheet?: PromotePublishingSheetState
+  onPublishingRetry?: (platform: 'youtube' | 'tiktok') => void
 }) {
   const [platformRows, setPlatformRows] = useState<QueueItemPlatformRow[]>([])
 
@@ -297,6 +303,16 @@ export function PromoteQueuePlatformFrame({
             Instagram Reels and Feed are coming soon.
           </p>
         </div>
+        <PromotePublishingSheet
+          state={publishingSheet ?? {
+            open: false,
+            videoStatus: 'waiting',
+            videoPercent: null,
+            youtubeStatus: 'waiting',
+            tiktokStatus: 'waiting',
+          }}
+          onRetry={onPublishingRetry}
+        />
       </div>
     </div>
   )

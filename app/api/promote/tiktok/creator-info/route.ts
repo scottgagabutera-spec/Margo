@@ -3,6 +3,7 @@ import { getPromoteAdmin } from '@/lib/promote/admin-client'
 import { requirePromoteSession } from '@/lib/promote/api-auth'
 import { getValidTikTokAccessToken } from '@/lib/promote/connections'
 import { fetchTikTokCreatorInfo } from '@/lib/promote/tiktok-creator-info'
+import { isTikTokPromoteAppAudited } from '@/lib/promote/tiktok-privacy'
 
 export const runtime = 'nodejs'
 
@@ -43,6 +44,7 @@ export async function GET() {
       duetDisabled: info.duetDisabled,
       stitchDisabled: info.stitchDisabled,
       maxVideoPostDurationSec: info.maxVideoPostDurationSec,
+      promoteAppAudited: isTikTokPromoteAppAudited(),
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Could not load TikTok creator info'
