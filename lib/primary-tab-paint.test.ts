@@ -40,6 +40,19 @@ test('A1 after route commits, deep skeleton clears and app children show', () =>
   assert.equal(feedPrimarySurfaceVisible(committed), false)
 })
 
+test('account settings deep nav from you hides primary keepalive', () => {
+  const state = resolvePrimaryTabPaint({
+    pathname: '/you',
+    ownProfileHref: '/profile/me',
+    paintedTab: 'you',
+    deepNavHref: '/settings',
+    hubRestorePending: false,
+  })
+  assert.equal(state.showKeepalivePanes, false)
+  assert.equal(state.showDeepNavSkeleton, true)
+  assert.equal(feedPrimarySurfaceVisible(state), false)
+})
+
 test('A1 back to hub restore keeps feed keepalive visible under overlay', () => {
   const state = resolvePrimaryTabPaint({
     pathname: '/feed',

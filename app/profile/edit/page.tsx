@@ -402,18 +402,10 @@ function EditProfilePageInner() {
     )
   }
 
-  const showBootSpinner = (loading && !identity) || (!user && loading)
+  const showBootSkeleton = (loading && !identity) || (!user && loading)
 
-  if (showBootSpinner) {
-    return (
-      <main style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', padding: '160px 0' }}>
-          {[0, 1, 2].map(i => (
-            <div key={i} style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--gold)', opacity: 0.5 }} />
-          ))}
-        </div>
-      </main>
-    )
+  if (showBootSkeleton) {
+    return <EditProfilePageSkeleton />
   }
 
   if (!identity) {

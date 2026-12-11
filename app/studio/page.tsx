@@ -13,7 +13,7 @@ import { MargoMenuSheet } from '@/components/margo-menu-sheet'
 import type { MargoMenuSheetRow } from '@/lib/margo-menu-sheet-types'
 import { StudioCoverMenuOverlay } from '@/components/studio/studio-cover-menu-overlay'
 import { MoreIcon } from '@/components/icons'
-import { LoadingRing } from '@/components/loading-ring'
+import { StudioPageSkeleton } from '@/components/margo-skeletons'
 import { shareSong } from '@/lib/song-share'
 import { UI_FONT } from '@/lib/fonts'
 import { MargoSongLine } from '@/components/margo-song-line'
@@ -461,11 +461,7 @@ export default function StudioPage() {
   }, [overflowSong, songActionIds, identity?.artistStatus, router])
 
   if (identityLoading) {
-    return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ fontFamily: font, color: 'var(--text-muted)' }}>Loading…</p>
-      </div>
-    )
+    return <StudioPageSkeleton />
   }
 
   if (!identity?.isArtist) {

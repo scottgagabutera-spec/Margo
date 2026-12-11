@@ -3,7 +3,9 @@
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { useIdentity } from '@/hooks/useIdentity'
+import { AccountDepthNavBridge } from '@/components/account-depth-nav-bridge'
 import { PrimaryTabShell } from '@/components/primary-tab-shell'
+import { ACCOUNT_DEPTH_NAV_HREFS } from '@/lib/hub-deep-nav'
 import { YouTabPage } from '@/components/you-tab-page'
 import { warmPrimaryTab } from '@/lib/primary-tab-prefetch'
 import { warmProfile } from '@/lib/profile-warm'
@@ -52,11 +54,13 @@ export function TabSwipeProvider({
     if (!isSignedIn) return
     router.prefetch('/you')
     warmPrimaryTab('/you')
+    for (const href of ACCOUNT_DEPTH_NAV_HREFS) router.prefetch(href)
     if (identity?.username) void warmProfile(identity.username)
   }, [isSignedIn, identity?.username, router])
 
   return (
     <div className="margo-tab-swipe-viewport">
+      <AccountDepthNavBridge />
       <PrimaryTabShell
         ownProfileHref={ownProfileHref}
         enableSwipeGesture

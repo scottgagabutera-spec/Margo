@@ -6,6 +6,7 @@ import { createClient, signOutBrowser } from '@/lib/supabase/client'
 import { useAuthGate } from '@/components/supabase-auth-provider'
 import { SignInLink } from '@/components/signin-link'
 import { TYPE, UI_FONT } from '@/lib/fonts'
+import { SettingsPageSkeleton } from '@/components/margo-skeletons'
 import { PromoteSettingsSection } from '@/components/promote/promote-settings-section'
 import {
   readAccountSettingsSessionCache,
@@ -450,11 +451,7 @@ export default function AccountSettingsPage() {
   }
 
   if ((authLoading && !profile) || (bootstrapping && !profile)) {
-    return (
-      <div style={{ padding: 'calc(var(--nav-height, 72px) + 24px) 24px', textAlign: 'center', color: 'var(--text-secondary)', fontFamily: font }}>
-        Loading your settings.
-      </div>
-    )
+    return <SettingsPageSkeleton />
   }
 
   if (!user) {
