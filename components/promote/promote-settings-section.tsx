@@ -2,51 +2,81 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  FacebookIcon,
-  InstagramIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-  type MargoIconProps,
-} from '@/components/icons'
 import { TYPE, UI_FONT } from '@/lib/fonts'
-import { isPromotePlatformLive, PROMOTE_PLATFORM_DEFS } from '@/lib/promote/platforms'
-import { PromoteComingSoonPlatformsRow } from '@/components/promote/promote-coming-soon-platforms-row'
-import { getPlatformSetupGuide } from '@/lib/promote/platform-setup-guide'
-import { connectionSettingsNotice } from '@/lib/promote/connection-settings-copy'
+import {
+  getPromotePlatformDef,
+  isPromotePlatformLive,
+  PROMOTE_PLATFORM_DEFS,
+  PROMOTE_PLATFORM_ORDER,
+} from '@/lib/promote/platforms'
 import {
   buildPathAfterPromoteOAuthHandled,
   readPromoteOAuthReturnParam,
 } from '@/lib/promote/oauth-return-redirect'
-import {
-  MARGO_AUTO_PROMOTE_SETTINGS_PATH,
-  scrollToAutoPromoteSettings,
-} from '@/lib/promote/settings-anchor'
+import { scrollToAutoPromoteSettings } from '@/lib/promote/settings-anchor'
 import {
   readPromoteConnectionsSessionCache,
   writePromoteConnectionsSessionCache,
 } from '@/lib/promote/promote-connections-session-cache'
-import { PromoteInlineStatus } from '@/components/promote/promote-page-shell'
-import { PromoteOAuthConnectButton } from '@/components/promote/promote-oauth-connect-button'
+import { PromoteSettingsAccountRow } from '@/components/promote/promote-settings-account-row'
 import type { PromotePlatform, PromotePublishMode, SocialConnectionPublic } from '@/lib/promote/types'
-import type { ComponentType } from 'react'
 
 const font = UI_FONT
-
-const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
-  youtube: YouTubeIcon,
-  tiktok: TikTokIcon,
-  instagram: InstagramIcon,
-  facebook: FacebookIcon,
-  x: XIcon,
-}
 
 interface PromoteSettingsSectionProps {
   /** Active verified artist only — parent gates on is_artist + artist_status active */
 }
 
 type FacebookPageOption = { id: string; name: string }
+
+function PublishModeOption({
+  checked,
+  label,
+  disabled,
+  onSelect,
+}: {
+  checked: boolean
+  label: string
+  disabled?: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 44,
+        width: '100%',
+        background: 'none',
+        border: 'none',
+        padding: 0,
+        fontFamily: font,
+        fontSize: TYPE.secondary,
+        color: 'var(--text-secondary)',
+        cursor: disabled ? 'default' : 'pointer',
+        textAlign: 'left',
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      <span
+        aria-hidden
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          border: checked ? '5px solid var(--gold)' : '1px solid var(--border)',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+        }}
+      />
+      {label}
+    </button>
+  )
+}
 
 export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
   const cachedOnMount = readPromoteConnectionsSessionCache()
@@ -56,8 +86,8 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
   const [publishMode, setPublishMode] = useState<PromotePublishMode>(
     () => cachedOnMount?.publishMode ?? 'review',
   )
-  const [bootstrapping, setBootstrapping] = useState(() => !cachedOnMount)
-  const [refreshing, setRefreshing] = useState(false)
+  const [connectionsReady, setConnectionsReady] = useState(() => cachedOnMount != null)
+  const [rowLoadingPlatform, setRowLoadingPlatform] = useState<PromotePlatform | null>(null)
   const lastFetchAtRef = useRef(cachedOnMount ? Date.now() : 0)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -67,10 +97,12 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
   const [facebookPagesLoading, setFacebookPagesLoading] = useState(false)
   const [platformHighlight, setPlatformHighlight] = useState<PromotePlatform | null>(null)
 
-  const load = useCallback(async (options?: { silent?: boolean }) => {
+  const load = useCallback(async (options?: {
+    silent?: boolean
+    loadingPlatform?: PromotePlatform | null
+  }) => {
     const silent = options?.silent ?? (readPromoteConnectionsSessionCache() != null)
-    if (silent) setRefreshing(true)
-    else setBootstrapping(true)
+    if (options?.loadingPlatform) setRowLoadingPlatform(options.loadingPlatform)
     try {
       const [connRes, settingsRes] = await Promise.all([
         fetch('/api/promote/connections', { credentials: 'include' }),
@@ -91,14 +123,20 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
       writePromoteConnectionsSessionCache(nextConnections, nextMode)
       lastFetchAtRef.current = Date.now()
     } finally {
-      setBootstrapping(false)
-      setRefreshing(false)
+      setConnectionsReady(true)
+      setRowLoadingPlatform(null)
     }
   }, [])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    if (!platformHighlight) return
+    const t = window.setTimeout(() => setPlatformHighlight(null), 6000)
+    return () => window.clearTimeout(t)
+  }, [platformHighlight])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -114,12 +152,11 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         window.location.search,
         window.location.hash,
       )
-      let oauthReturn = false
+      let oauthLoading: PromotePlatform | null = null
 
       if (promote === 'youtube_connected') {
         setPlatformHighlight('youtube')
-        setMessage('YouTube connected.')
-        oauthReturn = true
+        oauthLoading = 'youtube'
       }
       if (promote === 'youtube_error') setMessage('YouTube connection failed. Try again.')
       if (promote === 'youtube_denied') setMessage('YouTube connection was cancelled.')
@@ -128,8 +165,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
       }
       if (promote === 'facebook_connected') {
         setPlatformHighlight('facebook')
-        setMessage('Facebook Page connected.')
-        oauthReturn = true
+        oauthLoading = 'facebook'
       }
       if (promote === 'facebook_error') setMessage('Facebook connection failed. Try again.')
       if (promote === 'facebook_denied') setMessage('Facebook connection was cancelled.')
@@ -138,8 +174,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
       if (promote === 'facebook_pick_page') setShowFacebookPagePicker(true)
       if (promote === 'tiktok_connected') {
         setPlatformHighlight('tiktok')
-        setMessage('TikTok connected.')
-        oauthReturn = true
+        oauthLoading = 'tiktok'
       }
       if (promote === 'tiktok_error') {
         setMessage('TikTok could not connect. Try again, or contact support.')
@@ -165,8 +200,8 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         )
       }
 
-      if (oauthReturn || promote) {
-        await load({ silent: true })
+      if (promote) {
+        await load({ silent: true, loadingPlatform: oauthLoading })
         requestAnimationFrame(() => scrollToAutoPromoteSettings('smooth'))
       }
     })()
@@ -229,8 +264,8 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
     }
     setShowFacebookPagePicker(false)
     setFacebookPages([])
-    setMessage('Facebook Page connected.')
-    void load()
+    setPlatformHighlight('facebook')
+    void load({ silent: true, loadingPlatform: 'facebook' })
   }
 
   async function savePublishMode(next: PromotePublishMode) {
@@ -273,43 +308,42 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
     }
   }
 
-  if (bootstrapping && connections.length === 0) {
-    return <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>Loading connected accounts…</p>
-  }
-
-  const livePlatformDefs = PROMOTE_PLATFORM_DEFS.filter((p) => p.live)
   const legacyConnected = connections.filter(
     (c) => c.status === 'connected' && !isPromotePlatformLive(c.platform),
   )
 
   return (
     <div>
-      {refreshing && <PromoteInlineStatus message="Updating connected accounts…" tone="gold" />}
-      {message && (
-        <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--gold)', marginBottom: '12px' }}>{message}</p>
-      )}
-
-      <p style={{
-        fontFamily: font,
-        fontSize: TYPE.secondary,
-        color: 'var(--text-secondary)',
-        marginBottom: '20px',
-        lineHeight: 1.45,
-      }}>
-        Connect YouTube and TikTok here for auto-promote (Shorts / 9:16). In the export sheet, pick
-        any size (Feed, Shorts, or Wide) and use Export, Share, or download. Queue auto-promote
-        when Shorts is selected.
-      </p>
-
-      {showFacebookPagePicker && facebookPagesLoading && (
-        <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', marginBottom: '16px' }}>
-          Loading your Facebook Pages…
+      {message ? (
+        <p style={{
+          fontFamily: font,
+          fontSize: TYPE.secondary,
+          color: 'var(--gold)',
+          margin: '0 0 12px',
+          lineHeight: 1.45,
+        }}>
+          {message}
         </p>
-      )}
+      ) : null}
 
-      {showFacebookPagePicker && !facebookPagesLoading && facebookPages.length > 0 && (
+      {showFacebookPagePicker && facebookPagesLoading ? (
         <div style={{
-          marginBottom: '20px',
+          height: 120,
+          borderRadius: 12,
+          border: '1px solid var(--border)',
+          background: 'var(--surface-2)',
+          marginBottom: 12,
+          padding: 14,
+        }}
+        >
+          <div className="promote-skeleton" style={{ height: 14, width: '55%', marginBottom: 10 }} />
+          <div className="promote-skeleton" style={{ height: 12, width: '80%' }} />
+        </div>
+      ) : null}
+
+      {showFacebookPagePicker && !facebookPagesLoading && facebookPages.length > 0 ? (
+        <div style={{
+          marginBottom: '12px',
           padding: '16px',
           borderRadius: '12px',
           border: '1px solid var(--gold-border)',
@@ -354,149 +388,77 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
             Connect Page
           </button>
         </div>
-      )}
+      ) : null}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '16px' }}>
-        {livePlatformDefs.map((platform) => {
-          const Icon = PLATFORM_ICONS[platform.id]
-          const connection = connections.find((c) => c.platform === platform.id)
-          const connected = connection?.status === 'connected'
-          const connectionNotice = connection ? connectionSettingsNotice(connection) : null
+      <p style={{
+        fontFamily: font,
+        fontSize: TYPE.body,
+        fontWeight: 600,
+        color: 'var(--text)',
+        margin: '0 0 10px',
+      }}>
+        Connected accounts
+      </p>
 
+      <div style={{ marginBottom: 16 }}>
+        {PROMOTE_PLATFORM_ORDER.map((platformId) => {
+          const platform = getPromotePlatformDef(platformId)
+          if (!platform) return null
+          const connection = connections.find((c) => c.platform === platformId)
+          const showSkeleton = !connectionsReady || rowLoadingPlatform === platformId
           return (
-            <div key={platform.id}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                marginBottom: '6px',
-              }}>
-                <Icon size={18} color={connected ? 'var(--gold)' : 'var(--text-muted)'} />
-                <div style={{ fontFamily: font, fontSize: TYPE.body, fontWeight: 600, color: 'var(--text)' }}>
-                  {platform.label}
-                </div>
-              </div>
-
-              <p style={{
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                color: 'var(--text-muted)',
-                margin: '0 0 8px',
-                lineHeight: 1.45,
-              }}>
-                {getPlatformSetupGuide(platform.id).margoStatus}
-              </p>
-
-              {connected ? (
-                <div style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-                  {platformHighlight === platform.id && (
-                    <p style={{ color: 'var(--gold)', margin: '0 0 8px', fontWeight: 600 }}>
-                      Connected successfully.
-                    </p>
-                  )}
-                  Connected as {connection?.externalUsername || `${platform.label} account`}
-                  {connectionNotice && (
-                    <div style={{ color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.45, fontSize: TYPE.secondary }}>
-                      {connectionNotice}
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', gap: '12px', marginTop: '10px', flexWrap: 'wrap' }}>
-                    {platform.oauthPath && (
-                      <PromoteOAuthConnectButton
-                        platform={platform.id}
-                        oauthPath={platform.oauthPath}
-                        label="Reconnect"
-                        variant="textLink"
-                        disabled={saving}
-                        onNavigateError={setMessage}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void disconnectPlatform(platform.id)}
-                      disabled={saving}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        fontFamily: font,
-                        fontSize: TYPE.secondary,
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      Disconnect
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', marginBottom: '10px' }}>
-                    Connect {platform.label} to include it when you promote.
-                  </p>
-                  {platform.oauthPath && (
-                    <PromoteOAuthConnectButton
-                      platform={platform.id}
-                      oauthPath={platform.oauthPath}
-                      label={`Connect ${platform.label}`}
-                      disabled={saving}
-                      onNavigateError={setMessage}
-                    />
-                  )}
-                  {connection?.status === 'expired' && (
-                    <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)', marginTop: '8px', lineHeight: 1.45 }}>
-                      Session expired. Reconnect to publish again.
-                      {connectionNotice && (
-                        <>
-                          {' '}
-                          {connectionNotice}
-                        </>
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            <PromoteSettingsAccountRow
+              key={platformId}
+              platform={platform}
+              connection={connection}
+              rowLoading={showSkeleton}
+              connectedHighlight={platformHighlight === platformId}
+              saving={saving}
+              onNavigateError={setMessage}
+              onDisconnect={connection?.status === 'connected' && platform.live
+                ? () => void disconnectPlatform(platformId)
+                : undefined}
+            />
           )
         })}
       </div>
 
-      <PromoteComingSoonPlatformsRow />
-
-      {legacyConnected.length > 0 && (
-        <div style={{ marginBottom: '20px' }}>
+      {legacyConnected.length > 0 ? (
+        <div style={{ marginBottom: 16 }}>
           <p style={{
             fontFamily: font,
             fontSize: TYPE.secondary,
             color: 'var(--text-muted)',
-            margin: '0 0 10px',
+            margin: '0 0 8px',
             lineHeight: 1.45,
           }}>
             Older connections (not used for new auto-promote until those platforms launch):
           </p>
           {legacyConnected.map((connection) => {
             const def = PROMOTE_PLATFORM_DEFS.find((p) => p.id === connection.platform)
-            const Icon = PLATFORM_ICONS[connection.platform]
             return (
               <div
                 key={connection.platform}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '10px',
-                  flexWrap: 'wrap',
-                  marginBottom: '8px',
+                  gap: 10,
+                  marginBottom: 8,
+                  fontFamily: font,
+                  fontSize: TYPE.secondary,
+                  color: 'var(--text-secondary)',
                 }}
               >
-                <Icon size={16} color="var(--text-muted)" />
-                <span style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-                  {def?.label ?? connection.platform} connected as {connection.externalUsername || 'linked account'}
+                <span>{def?.label ?? connection.platform}</span>
+                <span style={{ color: 'var(--text-muted)' }}>
+                  {connection.externalUsername || 'linked account'}
                 </span>
                 <button
                   type="button"
                   onClick={() => void disconnectPlatform(connection.platform)}
                   disabled={saving}
                   style={{
+                    marginLeft: 'auto',
                     background: 'none',
                     border: 'none',
                     color: 'var(--text-muted)',
@@ -512,46 +474,37 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
             )
           })}
         </div>
-      )}
+      ) : null}
 
-      <div style={{ marginBottom: '16px' }}>
-        <div style={{ fontFamily: font, fontSize: TYPE.body, fontWeight: 600, color: 'var(--text)', marginBottom: '8px' }}>
-          Publishing preference
-        </div>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginBottom: '10px', cursor: 'pointer' }}>
-          <input
-            type="radio"
-            name="publish_mode"
-            checked={publishMode === 'review'}
-            onChange={() => void savePublishMode('review')}
-            disabled={saving}
-          />
-          <span style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-            Review each post before it publishes
-          </span>
-        </label>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
-          <input
-            type="radio"
-            name="publish_mode"
-            checked={publishMode === 'auto'}
-            onChange={() => void savePublishMode('auto')}
-            disabled={saving}
-          />
-          <span style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-secondary)' }}>
-            Post to YouTube Shorts automatically
-          </span>
-        </label>
-        <p style={{
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--text-muted)',
-          margin: '8px 0 0 28px',
-          lineHeight: 1.45,
-        }}>
-          TikTok always needs your review before each post.
-        </p>
-      </div>
+      <p style={{
+        fontFamily: font,
+        fontSize: TYPE.secondary,
+        color: 'var(--text-muted)',
+        margin: '6px 0 8px',
+      }}>
+        Publishing preference
+      </p>
+      <PublishModeOption
+        checked={publishMode === 'review'}
+        label="Review each post before it publishes"
+        disabled={saving}
+        onSelect={() => void savePublishMode('review')}
+      />
+      <PublishModeOption
+        checked={publishMode === 'auto'}
+        label="Post to YouTube Shorts automatically"
+        disabled={saving}
+        onSelect={() => void savePublishMode('auto')}
+      />
+      <p style={{
+        fontFamily: font,
+        fontSize: TYPE.secondary,
+        color: 'var(--text-muted)',
+        margin: '4px 0 16px',
+        lineHeight: 1.45,
+      }}>
+        TikTok always needs your review before each post.
+      </p>
 
       <Link
         href="/studio/promote"
@@ -562,7 +515,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
           textDecoration: 'none',
         }}
       >
-        Open promotion queue →
+        Open promotion queue
       </Link>
     </div>
   )
