@@ -7,16 +7,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
 } from 'react'
-import {
-  FacebookIcon,
-  InstagramIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-  type MargoIconProps,
-} from '@/components/icons'
+import { PromotePlatformIconPlate } from '@/components/promote/promote-platform-icon-plate'
 import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import {
@@ -26,19 +18,12 @@ import {
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform } from '@/lib/promote/types'
+import { MargoPromoteCheckbox } from '@/components/promote/margo-promote-control'
 
 const font = UI_FONT
 
-export const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+export const PLATFORM_ROW_MIN_HEIGHT_PX = 64
 export const PLATFORM_SKELETON_ROWS = PROMOTE_PLATFORM_ORDER.length
-
-const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
-  youtube: YouTubeIcon,
-  tiktok: TikTokIcon,
-  instagram: InstagramIcon,
-  facebook: FacebookIcon,
-  x: XIcon,
-}
 
 function formatPublishedDate(iso: string | null): string | null {
   if (!iso) return null
@@ -59,6 +44,10 @@ interface PromoteQueuePlatformPickerProps {
     platforms: QueueItemPlatformRow[]
     selectedPlatforms: PromotePlatform[]
   }) => void
+  /** When set, only render these platform rows (stable tab frame). */
+  platformFilter?: PromotePlatform[]
+  /** Load platform data only (no selection rows — connection lives in Settings). */
+  hideRows?: boolean
 }
 
 export function PromoteQueuePlatformPicker({
@@ -69,6 +58,8 @@ export function PromoteQueuePlatformPicker({
   selected,
   onSelectedChange,
   onPlatformsLoaded,
+  platformFilter,
+  hideRows = false,
 }: PromoteQueuePlatformPickerProps) {
   const [loading, setLoading] = useState(true)
   const [platforms, setPlatforms] = useState<QueueItemPlatformRow[]>([])
@@ -118,7 +109,16 @@ export function PromoteQueuePlatformPicker({
     onSelectedChange([...next])
   }
 
-  const listMinHeight = PLATFORM_SKELETON_ROWS * PLATFORM_ROW_MIN_HEIGHT_PX
+  const visibleOrder = platformFilter?.length
+    ? PROMOTE_PLATFORM_ORDER.filter((id) => platformFilter.includes(id))
+    : PROMOTE_PLATFORM_ORDER
+  const listMinHeight = visibleOrder.length * PLATFORM_ROW_MIN_HEIGHT_PX
+
+  if (hideRows) {
+    return (
+      <div style={{ display: 'none' }} aria-hidden data-promote-platform-loader="" />
+    )
+  }
 
   return (
     <div
@@ -130,8 +130,7 @@ export function PromoteQueuePlatformPicker({
       }}
       aria-busy={loading}
     >
-      {PROMOTE_PLATFORM_ORDER.map((platformId) => {
-        const Icon = PLATFORM_ICONS[platformId]
+      {visibleOrder.map((platformId) => {
         const def = getPromotePlatformDef(platformId)
         const label = def?.label ?? platformId
         const platform = rowsById.get(platformId)
@@ -144,30 +143,18 @@ export function PromoteQueuePlatformPicker({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-                padding: '8px 10px',
+                gap: 12,
+                height: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '0 10px',
                 borderRadius: 12,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-2)',
+                boxSizing: 'border-box',
               }}
               aria-label={`Loading ${label}`}
             >
-              <span style={{
-                width: 16,
-                height: 16,
-                borderRadius: 4,
-                background: 'rgba(255,255,255,0.06)',
-                flexShrink: 0,
-              }} />
-              <span style={{
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                fontWeight: 600,
-                color: 'var(--text-muted)',
-              }}>
-                {label}
-              </span>
+              <PromotePlatformIconPlate platform={platformId} />
+              <div className="promote-skeleton" style={{ height: 12, width: '40%' }} />
             </div>
           )
         }
@@ -179,19 +166,20 @@ export function PromoteQueuePlatformPicker({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-                padding: '8px 10px',
+                gap: 12,
+                height: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '0 10px',
                 borderRadius: 12,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-2)',
                 opacity: 0.45,
+                boxSizing: 'border-box',
               }}
             >
-              <Icon size={18} color="var(--text-muted)" />
+              <PromotePlatformIconPlate platform={platformId} faded />
               <span style={{
                 fontFamily: font,
-                fontSize: TYPE.secondary,
+                fontSize: TYPE.body,
                 fontWeight: 600,
                 color: 'var(--text-muted)',
               }}>
@@ -221,77 +209,61 @@ export function PromoteQueuePlatformPicker({
         }
 
         return (
-          <label
+          <div
             key={platform.id}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-              padding: '8px 10px',
+              height: PLATFORM_ROW_MIN_HEIGHT_PX,
+              padding: '0 6px',
               borderRadius: '12px',
               border: isChecked ? '1px solid var(--gold-border)' : '1px solid var(--border)',
-              background: isChecked ? 'var(--gold-faint)' : 'rgba(255,255,255,0.02)',
-              opacity: isComingSoon ? 0.38 : checkboxDisabled ? 0.55 : 1,
-              cursor: checkboxDisabled ? 'not-allowed' : 'pointer',
+              background: isChecked ? 'var(--gold-faint)' : 'var(--surface-2)',
+              opacity: isComingSoon ? 0.45 : checkboxDisabled && !isChecked ? 0.55 : 1,
+              boxSizing: 'border-box',
+              display: 'flex',
+              alignItems: 'center',
             }}
           >
-            <input
-              type="checkbox"
+            <MargoPromoteCheckbox
               checked={isChecked}
               disabled={checkboxDisabled}
               onChange={() => togglePlatform(platform)}
-              style={{ width: 16, height: 16, flexShrink: 0 }}
-            />
-            <Icon size={18} color={isChecked ? 'var(--gold)' : 'var(--text-secondary)'} />
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{
-                flex: 1,
-                minWidth: 0,
-                display: 'block',
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                fontWeight: 600,
-                color: isChecked ? 'var(--gold)' : 'var(--text)',
-              }}>
-                {platform.label}
-              </span>
-              {rowBusyPlatforms?.includes(platform.id) ? <MargoInlineSpinner size={14} /> : null}
-              {statusLine && (
-                <span style={{
-                  display: 'block',
-                  fontFamily: font,
-                  fontSize: TYPE.label,
-                  color: 'var(--text-muted)',
-                  lineHeight: 1.3,
-                  marginTop: '2px',
-                }}>
-                  {statusLine}
-                  {platform.state === 'not_connected' && platform.live && (
-                    <>
-                      {' · '}
-                      <Link href="/settings" style={{ color: 'var(--gold)', textDecoration: 'none' }}>
-                        Settings
-                      </Link>
-                    </>
-                  )}
-                  {platform.state === 'already_published' && platform.externalPostUrl && (
-                    <>
-                      {' · '}
-                      <a
-                        href={platform.externalPostUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: 'var(--gold)', textDecoration: 'none' }}
-                      >
-                        View
-                      </a>
-                    </>
-                  )}
+              label={(
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <PromotePlatformIconPlate platform={platform.id} faded={isComingSoon} />
+                  <span style={{ fontWeight: 600, color: isChecked ? 'var(--gold)' : 'var(--text)' }}>
+                    {platform.label}
+                  </span>
+                  {rowBusyPlatforms?.includes(platform.id) ? <MargoInlineSpinner size={14} /> : null}
+                  {statusLine ? (
+                    <span style={{ display: 'block', width: '100%', fontSize: TYPE.label, color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      {statusLine}
+                      {platform.state === 'not_connected' && platform.live && (
+                        <>
+                          {' · '}
+                          <Link href="/settings" style={{ color: 'var(--gold)', textDecoration: 'none' }}>
+                            Settings
+                          </Link>
+                        </>
+                      )}
+                      {platform.state === 'already_published' && platform.externalPostUrl && (
+                        <>
+                          {' · '}
+                          <a
+                            href={platform.externalPostUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: 'var(--gold)', textDecoration: 'none' }}
+                          >
+                            View
+                          </a>
+                        </>
+                      )}
+                    </span>
+                  ) : null}
                 </span>
               )}
-            </span>
-          </label>
+            />
+          </div>
         )
       })}
     </div>

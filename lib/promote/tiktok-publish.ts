@@ -155,7 +155,7 @@ async function waitForTikTokPublishComplete(
 
   throw new Error(
     `TikTok publish timed out after ${Math.round(POLL_TIMEOUT_MS / 1000)}s (publish_id=${publishId}). ` +
-    'The video may still finish processing on TikTok — check the creator account.',
+    'The video may still finish processing on TikTok. Check the creator account.',
   )
 }
 

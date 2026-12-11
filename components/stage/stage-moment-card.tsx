@@ -19,6 +19,7 @@ import { AtmospherePreviewRoom } from '@/components/atmosphere-layer'
 import { isLivingAtmosphere, type AtmosphereId } from '@/lib/atmosphere'
 import { resolveExportPaintTheme, type StageCardTheme, type StageCardThemeId } from '@/lib/moment/stage-theme'
 import type { MomentShapeId } from '@/lib/moment/types'
+import { stageLayoutInputsForMomentShape } from '@/lib/moment-export/stage-export-visual-spec'
 import { shouldShowExportArtist, sentenceCaseLabel } from '@/lib/moment-export/export-copy'
 import { StageSocialCardLayers } from '@/components/stage/stage-social-card-layers'
 
@@ -177,6 +178,7 @@ export function StageMomentCard({
   const showVibeFooter = !hideVibeChrome && !isShorts && !!vibeLabel
   const showPreviewVibeChip = previewVibeChip && !!vibeLabel?.trim()
 
+  const shapeLayout = stageLayoutInputsForMomentShape(effectiveShape)
   const layout = useStageCardLayout({
     lyric,
     songTitle: displaySong,
@@ -185,8 +187,9 @@ export function StageMomentCard({
     vibeLabel,
     themeId: cardThemeId,
     includeVibePill: false,
-    format: isShorts ? 'shorts' : 'feed',
-    layoutVariant: isShorts ? 'shorts' : 'square',
+    format: shapeLayout.format,
+    layoutVariant: shapeLayout.layoutVariant,
+    lyricReadabilityScale: shapeLayout.lyricReadabilityScale,
     exportAtmosphereId: paintAtmosphere,
     shapeId: effectiveShape,
   }, cardWidth)

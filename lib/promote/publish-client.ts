@@ -81,7 +81,7 @@ function assertStagingKeyAllowed(key: string, userId: string): void {
     && !key.startsWith(legacyFlatPrefix)
     && key.includes(`-${uid8}/`)
   if (!key.endsWith('.mp4') || (!isArtistStaging && !isLegacyFlat && !isLegacyReadable)) {
-    throw new Error('Upload URL key mismatch — try again')
+    throw new Error('Upload URL key mismatch. Try again.')
   }
 }
 
