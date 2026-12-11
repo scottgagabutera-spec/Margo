@@ -17,6 +17,7 @@ import {
 } from '@/lib/promote/promote-queue-session-cache'
 import type { PromoteQueueRow } from '@/lib/promote/types'
 import { PromoteInlineStatus, PromotePageFrame } from '@/components/promote/promote-page-shell'
+import { PromotePremiumMessageProvider } from '@/components/promote/promote-premium-message'
 import { PromoteQueueSkeleton } from '@/components/promote/promote-queue-skeleton'
 import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
 import { resolveExportMediaFetchUrl } from '@/lib/moment-export/video/resolve-export-media-url'
@@ -301,6 +302,7 @@ function StudioPromotePageInner() {
   }
 
   return (
+    <PromotePremiumMessageProvider>
     <PromotePageFrame>
       {refreshing && (
         <PromoteInlineStatus message="Updating queue…" tone="gold" />
@@ -352,6 +354,7 @@ function StudioPromotePageInner() {
         )}
       </div>
     </PromotePageFrame>
+    </PromotePremiumMessageProvider>
   )
 }
 
