@@ -11,7 +11,6 @@ export type PromotePublishingSheetState = {
 }
 
 const PUBLISH_BUSY_PREFIXES = [
-  'Saving choices',
   'Creating Moment',
   'Creating video',
   'Creating TikTok',
@@ -53,9 +52,7 @@ export function derivePromotePublishingSheetState(input: {
     videoStatus = 'uploading'
   }
 
-  if (label.startsWith('Saving choices')) {
-    videoStatus = 'waiting'
-  } else if (
+  if (
     label.startsWith('Creating Moment')
     || label.startsWith('Creating video')
     || label.startsWith('Creating TikTok')

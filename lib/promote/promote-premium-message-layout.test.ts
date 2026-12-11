@@ -15,11 +15,17 @@ test('promote premium message layer is fixed at ~42% viewport height', () => {
   assert.match(src, /aria-live="polite"/)
 })
 
-test('promote queue card keeps fixed 52px footer row', () => {
-  const src = fs.readFileSync(
+test('promote queue uses two fixed 52px action pills', () => {
+  const card = fs.readFileSync(
     path.join(root, 'components/promote/promote-queue-card.tsx'),
     'utf8',
   )
-  assert.match(src, /PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX = 52/)
-  assert.match(src, /height: PROMOTE_CARD_FOOTER_MIN_HEIGHT_PX/)
+  const pills = fs.readFileSync(
+    path.join(root, 'components/promote/promote-queue-action-pills.tsx'),
+    'utf8',
+  )
+  assert.match(card, /PromoteQueueActionPills/)
+  assert.match(pills, /PROMOTE_ACTION_PILL_HEIGHT_PX = 52/)
+  assert.match(pills, /1 Approve/)
+  assert.match(pills, /2 Publish/)
 })
