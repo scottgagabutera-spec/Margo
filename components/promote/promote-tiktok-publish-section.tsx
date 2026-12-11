@@ -88,7 +88,7 @@ export function PromoteTikTokPublishSection({
   videoDurationSec: number | null
   draft: TikTokPublishPostDraft
   onDraftChange: (next: TikTokPublishPostDraft) => void
-  onValidityChange: (ok: boolean, errors: string[]) => void
+  onValidityChange: (ok: boolean) => void
 }) {
   const [creator, setCreator] = useState<TikTokCreatorInfo | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -136,7 +136,7 @@ export function PromoteTikTokPublishSection({
   )
 
   useEffect(() => {
-    onValidityChange(validation.ok, validation.ok ? [] : validation.errors)
+    onValidityChange(validation.ok)
   }, [validation, onValidityChange])
 
   const brandedBlocksPrivate =
@@ -251,7 +251,7 @@ export function PromoteTikTokPublishSection({
         </div>
         {!clientAudited ? (
           <p style={hintStyle()}>
-            Stays private until Margo passes TikTok app review. Public options unlock after review.
+            Posts go to your TikTok as private. Open TikTok to make a post public.
           </p>
         ) : null}
       </div>

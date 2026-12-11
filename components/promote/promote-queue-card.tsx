@@ -743,7 +743,7 @@ export function PromoteQueueCard({
             videoDurationSec={publishDurationSec}
             draft={tiktokDraft}
             onDraftChange={setTiktokDraft}
-            onValidityChange={(ok) => setTiktokFormValid(ok)}
+            onValidityChange={handleTiktokValidity}
           />
         ) : null}
 

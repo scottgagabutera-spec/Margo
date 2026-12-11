@@ -212,7 +212,10 @@ export function resolveTikTokPostInfoForApi(
     wire.privacyLevel,
   )
   if (!audited && privacyLevel !== 'SELF_ONLY') {
-    return { ok: false, error: 'TikTok posts must stay private until the Margo app passes TikTok review.' }
+    return {
+      ok: false,
+      error: 'Posts go to your TikTok as private. Open TikTok to make a post public.',
+    }
   }
   if (!creator.privacyLevelOptions.includes(privacyLevel)) {
     return { ok: false, error: 'TikTok privacy choice is not allowed for this account.' }

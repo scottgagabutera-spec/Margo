@@ -142,7 +142,7 @@ export function PromoteSettingsSection(_props: PromoteSettingsSectionProps) {
         oauthReturn = true
       }
       if (promote === 'tiktok_error') {
-        setMessage('TikTok connection failed. Check sandbox credentials in Vercel, then try Connect again.')
+        setMessage('TikTok could not connect. Try again, or contact support.')
       }
       if (promote === 'tiktok_denied') setMessage('TikTok connection was cancelled.')
       if (promote === 'tiktok_invalid') {
