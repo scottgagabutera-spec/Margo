@@ -163,6 +163,16 @@ export function PromoteQueueCard({
     overrideShapeId: prefs.shapeId,
   }), [item])
 
+  const playbackResolveCtx = useMemo(() => {
+    if (!resolvedSongId) return undefined
+    return {
+      profileId: item.profileId,
+      songId: resolvedSongId,
+      songTitle: item.songTitle,
+      artistName: item.artistName,
+    }
+  }, [item.profileId, item.songTitle, item.artistName, resolvedSongId])
+
   const previewRow = useMemo(
     () => buildPreviewRow({ themeId, atmosphereId, shapeId }),
     [buildPreviewRow, themeId, atmosphereId, shapeId],
@@ -174,8 +184,8 @@ export function PromoteQueueCard({
       audioUrl,
       snippetStart: resolvedStart,
       snippetEnd: resolvedEnd,
-    }),
-    [previewRow, resolvedSongId, audioUrl, resolvedStart, resolvedEnd],
+    }, playbackResolveCtx),
+    [previewRow, resolvedSongId, audioUrl, resolvedStart, resolvedEnd, playbackResolveCtx],
   )
 
   const buildMomentForPublish = useCallback(() => {
@@ -185,8 +195,8 @@ export function PromoteQueueCard({
       audioUrl,
       snippetStart: resolvedStart,
       snippetEnd: resolvedEnd,
-    })
-  }, [buildPreviewRow, resolvedSongId, audioUrl, resolvedStart, resolvedEnd])
+    }, playbackResolveCtx)
+  }, [buildPreviewRow, resolvedSongId, audioUrl, resolvedStart, resolvedEnd, playbackResolveCtx])
 
   const canPlayInline = !!audioUrl?.trim()
     && !!resolvedSongId
@@ -198,16 +208,6 @@ export function PromoteQueueCard({
     () => validatePromoteMomentAudio(previewMoment),
     [previewMoment],
   )
-
-  const playbackResolveCtx = useMemo(() => {
-    if (!resolvedSongId) return undefined
-    return {
-      profileId: item.profileId,
-      songId: resolvedSongId,
-      songTitle: item.songTitle,
-      artistName: item.artistName,
-    }
-  }, [item.profileId, item.songTitle, item.artistName, resolvedSongId])
 
   const pushToast = useCallback((message: string) => {
     if (statusToastRef.current != null) toast.dismiss(statusToastRef.current)

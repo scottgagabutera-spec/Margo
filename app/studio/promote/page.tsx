@@ -21,6 +21,10 @@ import { PromoteQueueSkeleton } from '@/components/promote/promote-queue-skeleto
 import { resolveCatalogPlaybackMediaUrl } from '@/lib/r2/resolve-catalog-playback-url'
 import { resolveExportMediaFetchUrl } from '@/lib/moment-export/video/resolve-export-media-url'
 import { warmUrl } from '@/lib/audio-engine'
+import {
+  getPromoteQueueAudioEntry,
+  isPromoteQueueAudioReady,
+} from '@/lib/promote/promote-queue-audio-ready'
 
 const font = UI_FONT
 const supabase = createClient()
@@ -35,6 +39,7 @@ function StudioPromotePageInner() {
     snippetStart: number | null
     snippetEnd: number | null
   }>>({})
+  const [audioByPostHydrated, setAudioByPostHydrated] = useState(false)
   const [bootstrapping, setBootstrapping] = useState(() => !cachedOnMount)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -145,7 +150,11 @@ function StudioPromotePageInner() {
   )
 
   useEffect(() => {
-    if (postIds.length === 0 && songIds.length === 0) return
+    if (postIds.length === 0 && songIds.length === 0) {
+      setAudioByPostHydrated(true)
+      return
+    }
+    setAudioByPostHydrated(false)
     let cancelled = false
     void (async () => {
       const [postsRes, songsRes] = await Promise.all([
@@ -217,26 +226,35 @@ function StudioPromotePageInner() {
         }) ?? entry.audioUrl
       }
       setAudioByPost(map)
+      if (!cancelled) setAudioByPostHydrated(true)
     })()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      setAudioByPostHydrated(false)
+    }
   }, [postIds, songIds, items])
 
   useEffect(() => {
     const queueId = searchParams.get('autopublish')
-    if (!queueId || items.length === 0 || !audioByPost) return
+    if (!queueId || items.length === 0) return
     if (autopublishAttempted.current === queueId) return
     const item = items.find((i) => i.id === queueId && i.status === 'approved')
     if (!item) return
+    if (!isPromoteQueueAudioReady(item, audioByPost, audioByPostHydrated)) return
     autopublishAttempted.current = queueId
-    const audio = item.sourcePostId
-      ? audioByPost[item.sourcePostId]
-      : audioByPost[item.id]
+    const audio = getPromoteQueueAudioEntry(item, audioByPost)
+    const songId = audio?.songId ?? item.sourceSongId ?? null
     const moment = buildPromoteQueueMoment(item, {
-      songId: audio?.songId ?? item.sourceSongId,
+      songId,
       audioUrl: audio?.audioUrl ?? null,
       snippetStart: audio?.snippetStart ?? item.snippetStartSec,
       snippetEnd: audio?.snippetEnd ?? item.snippetEndSec,
-    })
+    }, songId ? {
+      profileId: item.profileId,
+      songId,
+      songTitle: item.songTitle,
+      artistName: item.artistName,
+    } : null)
     clearMomentVideoCache()
     void publishQueueMomentVideo(queueId, moment)
       .then(() => loadQueue({ silent: true }))
@@ -245,7 +263,7 @@ function StudioPromotePageInner() {
           setError(err instanceof Error ? err.message : 'Auto-publish failed')
         }
       })
-  }, [searchParams, items, audioByPost, loadQueue])
+  }, [searchParams, items, audioByPost, audioByPostHydrated, loadQueue])
 
   const handleBack = useCallback(() => {
     cancelPendingPublishes()

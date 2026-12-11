@@ -2,6 +2,7 @@ import type { PostLineSource } from '@/lib/post-lines'
 import type { AtmosphereId } from '@/lib/atmosphere'
 import type { MomentComposition } from '@/lib/moment/compose'
 import type { MomentListenResolution } from '@/lib/moment/listen'
+import type { CatalogPlaybackResolveContext } from '@/lib/r2/resolve-catalog-playback-url'
 
 /** Visual theme ids — poster: gold|dark; Stage card: gold|blush|sage|dusk */
 export type MomentThemeId = 'gold' | 'dark' | 'blush' | 'sage' | 'dusk'
@@ -69,6 +70,8 @@ export interface MargoMoment {
   listen?: MomentListenResolution | null
   /** Landing / campaign clip cap for MP4 export (seconds). Omit for studio default. */
   exportMaxVideoDurationSec?: number | null
+  /** Browser export only — same catalog URL resolution as promote preview playback. */
+  catalogPlaybackResolve?: CatalogPlaybackResolveContext | null
 }
 
 /** Normalized line shape used by the canvas renderer */

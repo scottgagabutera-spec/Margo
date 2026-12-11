@@ -1,6 +1,7 @@
 import type { MargoMoment } from '@/lib/moment/types'
 import { emotionToVibeLabel } from '@/lib/moment/vibe'
 import { resolveQueueVisualPrefs, type PromoteQueueRow } from '@/lib/promote/types'
+import type { CatalogPlaybackResolveContext } from '@/lib/r2/resolve-catalog-playback-url'
 
 /** Build a renderable MargoMoment from a queue row + optional loaded line audio fields. */
 export function buildPromoteQueueMoment(
@@ -11,6 +12,7 @@ export function buildPromoteQueueMoment(
     snippetStart?: number | null
     snippetEnd?: number | null
   },
+  catalogPlaybackResolve?: CatalogPlaybackResolveContext | null,
 ): MargoMoment {
   const prefs = resolveQueueVisualPrefs(row)
   const moodRaw = row.selectionReason?.mood ?? row.selectionReason?.modelMood
@@ -36,5 +38,6 @@ export function buildPromoteQueueMoment(
     exportAtmosphereId: prefs.exportAtmosphereId,
     postId: row.sourcePostId,
     seedKey: `promote:${row.id}`,
+    catalogPlaybackResolve: catalogPlaybackResolve ?? null,
   }
 }
