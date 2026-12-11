@@ -1,6 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
 import { PromotePublishPrivacySection } from '@/components/promote/promote-publish-privacy-section'
 import { PromoteTikTokPublishSection } from '@/components/promote/promote-tiktok-publish-section'
@@ -12,7 +19,9 @@ import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform, PromoteQueueTargetRow } from '@/lib/promote/types'
 import { getPromotePlatformDef } from '@/lib/promote/platforms'
 
-export const PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX = 320
+/** Fixed scroll region height inside the platform frame (not min-height). */
+export const PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX = 320
+export const PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX = PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX
 
 type TabId = 'youtube' | 'tiktok' | 'instagram'
 
@@ -48,7 +57,7 @@ export function PromoteQueuePlatformFrame({
   publishDurationSec,
   activeTab,
   onActiveTabChange,
-  validationMessage,
+  scrollRef,
   fieldHighlight,
 }: {
   queueId: string
@@ -71,7 +80,7 @@ export function PromoteQueuePlatformFrame({
   publishDurationSec: number | null
   activeTab: TabId
   onActiveTabChange: (tab: TabId) => void
-  validationMessage?: string | null
+  scrollRef?: RefObject<HTMLDivElement | null>
   fieldHighlight?: string | null
 }) {
   const [platformRows, setPlatformRows] = useState<QueueItemPlatformRow[]>([])
@@ -105,7 +114,7 @@ export function PromoteQueuePlatformFrame({
 
   const tabDot = (status: TabStatus) => {
     if (status === 'published') return statusDot('var(--success, #5cb85c)')
-    if (status === 'needs_attention') return statusDot('var(--gold)')
+    if (status === 'needs_attention') return statusDot('var(--warning)')
     if (status === 'publishing') return statusDot('var(--gold)')
     return statusDot('var(--text-muted)')
   }
@@ -162,10 +171,10 @@ export function PromoteQueuePlatformFrame({
         borderRadius: 14,
         background: 'var(--surface-2)',
         padding: 12,
-        minHeight: PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
+        overflowAnchor: 'none',
       }}
     >
       <div
@@ -189,6 +198,7 @@ export function PromoteQueuePlatformFrame({
               role="tab"
               aria-selected={active}
               disabled={!tab.enabled}
+              title={!tab.enabled ? 'Coming soon' : undefined}
               onClick={() => { if (tab.enabled) onActiveTabChange(tab.id) }}
               style={{
                 display: 'inline-flex',
@@ -210,38 +220,41 @@ export function PromoteQueuePlatformFrame({
             >
               <span aria-hidden style={tabDot(status)} />
               {tab.label}
-              {!tab.enabled ? (
-                <span style={{ fontSize: TYPE.label, fontWeight: 500, color: 'var(--text-muted)' }}>Coming soon</span>
-              ) : null}
             </button>
           )
         })}
       </div>
 
       <div
+        ref={scrollRef}
         role="tabpanel"
         style={{
-          flex: 1,
+          position: 'relative',
+          height: PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX,
           overflowY: 'auto',
-          maxHeight: 360,
+          overscrollBehavior: 'contain',
+          overflowAnchor: 'none',
           paddingRight: 4,
+          flexShrink: 0,
         }}
       >
-        {activeTab !== 'instagram' ? (
-          <PromoteQueuePlatformPicker
-            queueId={queueId}
-            shapeId={shapeId}
-            disabled={disabled}
-            rowBusyPlatforms={rowBusyPlatforms}
-            selected={selected}
-            onSelectedChange={onSelectedChange}
-            onPlatformsLoaded={handleLoaded}
-            platformFilter={[activeTab]}
-          />
-        ) : null}
+        <PromoteQueuePlatformPicker
+          queueId={queueId}
+          shapeId={shapeId}
+          disabled={disabled}
+          rowBusyPlatforms={rowBusyPlatforms}
+          selected={selected}
+          onSelectedChange={onSelectedChange}
+          onPlatformsLoaded={handleLoaded}
+          platformFilter={[activeTab === 'instagram' ? 'youtube' : activeTab]}
+        />
 
-        {activeTab === 'youtube' ? (
-          renderPublishedPanel('youtube') || (
+        <div
+          aria-hidden={activeTab !== 'youtube'}
+          className={activeTab === 'youtube' ? 'promote-platform-panel-in' : undefined}
+          style={{ display: activeTab === 'youtube' ? 'block' : 'none' }}
+        >
+          {renderPublishedPanel('youtube') || (
             <PromotePublishPrivacySection
               showYouTube
               showTikTok={false}
@@ -251,11 +264,15 @@ export function PromoteQueuePlatformFrame({
               onTikTokPrivacy={() => {}}
               disabled={disabled}
             />
-          )
-        ) : null}
+          )}
+        </div>
 
-        {activeTab === 'tiktok' ? (
-          renderPublishedPanel('tiktok') || (
+        <div
+          aria-hidden={activeTab !== 'tiktok'}
+          className={activeTab === 'tiktok' ? 'promote-platform-panel-in' : undefined}
+          style={{ display: activeTab === 'tiktok' ? 'block' : 'none' }}
+        >
+          {renderPublishedPanel('tiktok') || (
             <PromoteTikTokPublishSection
               active
               disabled={disabled}
@@ -266,27 +283,19 @@ export function PromoteQueuePlatformFrame({
               highlightTitle={fieldHighlight === 'tiktok-title'}
               highlightMusic={fieldHighlight === 'tiktok-music'}
             />
-          )
-        ) : null}
+          )}
+        </div>
 
-        {activeTab === 'instagram' ? (
+        <div
+          aria-hidden={activeTab !== 'instagram'}
+          className={activeTab === 'instagram' ? 'promote-platform-panel-in' : undefined}
+          style={{ display: activeTab === 'instagram' ? 'block' : 'none' }}
+        >
           <p style={{ fontFamily: font, fontSize: TYPE.secondary, color: 'var(--text-muted)', margin: '12px 4px' }}>
             Instagram Reels and Feed are coming soon.
           </p>
-        ) : null}
+        </div>
       </div>
-
-      {validationMessage ? (
-        <p style={{
-          fontFamily: font,
-          fontSize: TYPE.secondary,
-          color: 'var(--gold)',
-          margin: 0,
-          lineHeight: 1.4,
-        }}>
-          {validationMessage}
-        </p>
-      ) : null}
     </div>
   )
 }

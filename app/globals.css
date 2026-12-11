@@ -16162,4 +16162,23 @@ button.margo-feed-shorts-strip__more {
   }
 }
 
+@keyframes promotePlatformPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.promote-platform-panel-in {
+  animation: promotePlatformPanelIn 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .promote-platform-panel-in {
+    animation: none;
+  }
+}
+
 

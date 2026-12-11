@@ -13,7 +13,9 @@ test('promote queue card mounts privacy section with reserved height', async () 
     'utf8',
   )
   assert.match(frame, /PromotePublishPrivacySection/)
-  assert.match(frame, /PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX/)
+  assert.match(frame, /PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX/)
+  assert.match(frame, /overflowAnchor:\s*'none'/)
+  assert.match(card, /scrollToPromoteFieldInFrame/)
   const section = await readFile(
     new URL('../../components/promote/promote-publish-privacy-section.tsx', import.meta.url),
     'utf8',

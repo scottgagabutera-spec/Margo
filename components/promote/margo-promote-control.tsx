@@ -90,23 +90,27 @@ export function MargoPromoteCheckbox({
 export function MargoPromoteSwitch({
   checked,
   disabled,
+  dimmed,
   onChange,
   label,
   id,
 }: {
   checked: boolean
   disabled?: boolean
+  /** Account-level off (e.g. Duet disabled in TikTok app). */
+  dimmed?: boolean
   onChange: (next: boolean) => void
   label: ReactNode
   id?: string
 }) {
+  const faded = disabled && dimmed
   return (
     <label
       htmlFor={id}
       style={{
         ...rowBase,
         justifyContent: 'space-between',
-        opacity: disabled ? 0.5 : 1,
+        opacity: faded ? 0.4 : disabled ? 0.5 : 1,
       }}
     >
       <span style={{ flex: 1, paddingRight: 8, lineHeight: 1.45 }}>{label}</span>

@@ -277,6 +277,7 @@ export function PromoteTikTokPublishSection({
               key={key}
               checked={draft[key]}
               disabled={disabled || accountOff}
+              dimmed={!!accountOff}
               onChange={(next) => onDraftChange({ ...draft, [key]: next })}
               label={`${label}${accountOff ? ' (off in TikTok app)' : ''}`}
             />

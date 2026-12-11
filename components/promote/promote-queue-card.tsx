@@ -3,11 +3,13 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { StageMomentCard } from '@/components/stage/stage-moment-card'
 import { SpeakerIcon } from '@/components/speaker-icon'
 import { MargoSongLine } from '@/components/margo-song-line'
@@ -106,6 +108,8 @@ export function PromoteQueueCard({
   const [platformTab, setPlatformTab] = useState<'youtube' | 'tiktok' | 'instagram'>('youtube')
   const [clientValidationMessage, setClientValidationMessage] = useState<string | null>(null)
   const [fieldHighlight, setFieldHighlight] = useState<string | null>(null)
+  const platformFrameScrollRef = useRef<HTMLDivElement>(null)
+  const scrollByPlatformTab = useRef<Record<string, number>>({})
   const overrideSaveTimerRef = useRef<number | null>(null)
   const [platformRows, setPlatformRows] = useState<QueueItemPlatformRow[]>([])
   const [youtubePrivacy, setYoutubePrivacy] = useState<YouTubePublishPrivacy>(
@@ -390,12 +394,28 @@ export function PromoteQueueCard({
   const tiktokOnlyPreview = selectedPlatforms.length === 1 && selectedPlatforms.includes('tiktok')
   const youtubeAndTiktok = selectedPlatforms.includes('youtube') && selectedPlatforms.includes('tiktok')
 
-  const scrollToPromoteField = useCallback((field: string | null) => {
-    if (typeof document === 'undefined' || !field) return
-    const el = cardRef.current?.querySelector(`[data-promote-field="${field}"]`)
-    if (el && 'scrollIntoView' in el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
+  const selectPlatformTab = useCallback((next: 'youtube' | 'tiktok' | 'instagram') => {
+    scrollByPlatformTab.current[platformTab] = platformFrameScrollRef.current?.scrollTop ?? 0
+    setPlatformTab(next)
+  }, [platformTab])
+
+  useLayoutEffect(() => {
+    const frame = platformFrameScrollRef.current
+    if (!frame) return
+    frame.scrollTo({ top: scrollByPlatformTab.current[platformTab] ?? 0 })
+  }, [platformTab])
+
+  const scrollToPromoteFieldInFrame = useCallback((field: string) => {
+    const frame = platformFrameScrollRef.current
+    if (!frame) return
+    requestAnimationFrame(() => {
+      const el = frame.querySelector<HTMLElement>(`[data-promote-field="${field}"]`)
+      if (!el) return
+      frame.scrollTo({
+        top: Math.max(0, el.offsetTop - 12),
+        behavior: 'smooth',
+      })
+    })
   }, [])
 
   const runClientValidationOrNull = useCallback(() => {
@@ -413,18 +433,22 @@ export function PromoteQueueCard({
       setFieldHighlight(null)
       return null
     }
-    setPlatformTab(issue.tab)
-    setClientValidationMessage(issue.message)
-    setFieldHighlight(issue.field)
-    window.setTimeout(() => scrollToPromoteField(issue.field), 80)
+    scrollByPlatformTab.current[platformTab] = platformFrameScrollRef.current?.scrollTop ?? 0
+    flushSync(() => {
+      setPlatformTab(issue.tab)
+      setClientValidationMessage(issue.message)
+      setFieldHighlight(issue.field)
+    })
+    scrollToPromoteFieldInFrame(issue.field)
     return issue
   }, [
     platformRows,
+    platformTab,
     selectedPlatforms,
     tiktokSelected,
     tiktokDraft,
     publishDurationSec,
-    scrollToPromoteField,
+    scrollToPromoteFieldInFrame,
   ])
 
   const cancelPublish = useCallback(() => {
@@ -643,6 +667,7 @@ export function PromoteQueueCard({
         padding: DEPTH_PAGE.padX,
         marginBottom: DEPTH_PAGE.sectionGap,
         scrollMarginTop: 'calc(var(--nav-height, 72px) + 12px)',
+        overflowAnchor: 'none',
       }}
     >
       <div style={{
@@ -777,11 +802,25 @@ export function PromoteQueueCard({
             tiktokNeedsAttention={tiktokNeedsAttention}
             publishDurationSec={publishDurationSec}
             activeTab={platformTab}
-            onActiveTabChange={setPlatformTab}
-            validationMessage={clientValidationMessage}
+            onActiveTabChange={selectPlatformTab}
+            scrollRef={platformFrameScrollRef}
             fieldHighlight={fieldHighlight}
           />
         ) : null}
+
+        <p
+          aria-live="polite"
+          style={{
+            fontFamily: font,
+            fontSize: TYPE.secondary,
+            color: clientValidationMessage ? 'var(--gold)' : 'transparent',
+            margin: 0,
+            lineHeight: 1.35,
+            minHeight: 18,
+          }}
+        >
+          {clientValidationMessage || '\u00a0'}
+        </p>
 
         <div style={{
           display: 'flex',
