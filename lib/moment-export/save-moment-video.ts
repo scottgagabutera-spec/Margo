@@ -1,4 +1,5 @@
 import type { MargoMoment } from '@/lib/moment/types'
+import type { EncodeMomentOptions } from '@/lib/moment-export/video/encode-moment-mp4'
 import { canEncodeMomentVideo } from '@/lib/moment-export/visual-loop-export'
 import {
   getCachedMomentVideo,
@@ -28,10 +29,11 @@ export async function getOrCreateMomentVideoFile(
   moment: MargoMoment,
   onProgress?: (message: string) => void,
   signal?: AbortSignal,
+  encodeOptions?: EncodeMomentOptions,
 ): Promise<MomentVideoFileResult | null> {
   if (typeof document === 'undefined' || !canEncodeMomentVideo(moment)) return null
 
-  const cached = getCachedMomentVideo(moment)
+  const cached = getCachedMomentVideo(moment, encodeOptions)
   if (cached) {
     onProgress?.('Ready')
     return { file: cached.file, previewUrl: cached.previewUrl, fromCache: true }
@@ -40,8 +42,8 @@ export async function getOrCreateMomentVideoFile(
   const { encodeMargoMomentMp4 } = await import('@/lib/moment-export/video/encode-moment-mp4')
   const result = await encodeMargoMomentMp4(moment, (p) => {
     onProgress?.(progressMessage(p))
-  }, signal)
-  const entry = setCachedMomentVideo(moment, result)
+  }, signal, encodeOptions)
+  const entry = setCachedMomentVideo(moment, result, encodeOptions)
   return { file: entry.file, previewUrl: entry.previewUrl, fromCache: false }
 }
 

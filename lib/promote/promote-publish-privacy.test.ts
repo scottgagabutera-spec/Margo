@@ -18,13 +18,14 @@ test('publish route parses client privacy fields', () => {
     'utf8',
   )
   assert.match(route, /parseYouTubePublishPrivacy/)
-  assert.match(route, /parseTikTokPublishPrivacyServer/)
+  assert.match(route, /parseTikTokPublishPostWire/)
+  assert.match(route, /resolveTikTokPostInfoForApi/)
   assert.match(route, /youtubePrivacy/)
-  assert.match(route, /tiktokPrivacy/)
+  assert.match(route, /tiktokPost/)
 })
 
-test('publish client forwards privacy JSON', () => {
+test('publish client forwards YouTube privacy and TikTok post JSON', () => {
   const client = fs.readFileSync(path.join(root, 'lib/promote/publish-client.ts'), 'utf8')
-  assert.match(client, /youtubePrivacy: privacy\?\.youtubePrivacy/)
-  assert.match(client, /tiktokPrivacy: privacy\?\.tiktokPrivacy/)
+  assert.match(client, /youtubePrivacy: payload\?\.youtubePrivacy/)
+  assert.match(client, /tiktokPost: payload\?\.tiktokPost/)
 })

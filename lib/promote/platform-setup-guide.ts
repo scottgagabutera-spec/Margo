@@ -13,7 +13,8 @@ export const PLATFORM_SETUP_GUIDES: Record<PromotePlatform, PlatformSetupGuide> 
     artistSteps: [],
   },
   tiktok: {
-    margoStatus: 'Connect TikTok for Shorts auto-promote. Posts stay private until you set TIKTOK_PROMOTE_APP_AUDITED=true on Vercel.',
+    margoStatus:
+      'Connect TikTok for Shorts auto-promote. Posts go to your TikTok as private. Open TikTok to make a post public.',
     artistSteps: [],
   },
   instagram: {

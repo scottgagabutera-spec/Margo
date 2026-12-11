@@ -192,6 +192,8 @@ function globalAlphaAt(timeSec: number, timeline: MomentTimeline): number {
 export interface RenderMomentFrameOptions {
   /** When set, atmosphere loops on this clock while lyric/meta use timeSec. */
   atmosphereTimeSec?: number
+  /** Omit Margo mark badge (TikTok promote export). */
+  hideMark?: boolean
 }
 
 export function renderMomentFrame(
@@ -240,7 +242,9 @@ export function renderMomentFrame(
   ctx.strokeRect(0.5, 0.5, W - 1, H - 1)
   ctx.restore()
 
-  drawMarkBadge(ctx, layout, theme, alpha)
+  if (!frameOptions?.hideMark) {
+    drawMarkBadge(ctx, layout, theme, alpha)
+  }
 
   const lyric = layout.lyric
   ctx.font = `${lyric.style.fontStyle} ${lyric.style.fontSize}px ${lyric.style.fontFamily}`

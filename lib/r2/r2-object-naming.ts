@@ -71,6 +71,17 @@ export function promoteStagingObjectKeyParts(
   return `${artistRootPrefix(artistSlug, profileId)}/promote/staging/${base}`
 }
 
+/** Mark-free TikTok staging sibling when YouTube uses the default staging key. */
+export function promoteTikTokCleanStagingObjectKeyParts(
+  artistSlug: string,
+  profileId: string,
+  songTitle: string,
+  queueId: string,
+): string {
+  const base = `${slugifySegment(songTitle)}-${shortId8FromUuid(queueId)}-tiktok.mp4`
+  return `${artistRootPrefix(artistSlug, profileId)}/promote/staging/${base}`
+}
+
 /** Final public promote MP4 after copy/publish: .../promote/{song}-{queue8}.mp4 */
 export function promoteFinalVideoObjectKey(
   artistSlug: string,

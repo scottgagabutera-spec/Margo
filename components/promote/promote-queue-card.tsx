@@ -29,7 +29,10 @@ import { useAudioEngine } from '@/hooks/useAudioEngine'
 import { useSongAtmosphere } from '@/hooks/useSongAtmosphere'
 import { livingAtmosphereOrNull } from '@/lib/atmosphere'
 import { buildPromoteQueueMoment } from '@/lib/promote/build-queue-moment'
-import { publishQueueMomentVideo } from '@/lib/promote/publish-client'
+import {
+  platformsPayloadFromSelection,
+  publishQueueMomentVideo,
+} from '@/lib/promote/publish-client'
 import { clearMomentVideoCache } from '@/lib/moment-export/video/moment-video-cache'
 import { PromoteQueuePlatformPicker } from '@/components/promote/promote-queue-platform-picker'
 import { MargoCtaButton } from '@/components/margo-cta-button'
@@ -39,7 +42,12 @@ import {
   promotePublishPrivacyDefaults,
 } from '@/components/promote/promote-publish-privacy-section'
 import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privacy'
-import type { TikTokPrivacyLevel } from '@/lib/promote/tiktok-privacy'
+import { promoteVideoDurationSecFromSnippet } from '@/lib/promote/promote-export-duration'
+import type { TikTokPublishPostDraft } from '@/lib/promote/tiktok-publish-post'
+import {
+  defaultTikTokPublishPostDraft,
+  PromoteTikTokPublishSection,
+} from '@/components/promote/promote-tiktok-publish-section'
 import { hasPublishableSelection } from '@/lib/promote/queue-item-platforms'
 import type { QueueItemPlatformRow } from '@/lib/promote/queue-item-platforms'
 import type { PromotePlatform, PromoteQueueRow } from '@/lib/promote/types'
@@ -105,9 +113,11 @@ export function PromoteQueueCard({
   const [youtubePrivacy, setYoutubePrivacy] = useState<YouTubePublishPrivacy>(
     promotePublishPrivacyDefaults.youtube,
   )
-  const [tiktokPrivacy, setTiktokPrivacy] = useState<TikTokPrivacyLevel>(
-    promotePublishPrivacyDefaults.tiktok,
-  )
+  const [tiktokDraft, setTiktokDraft] = useState<TikTokPublishPostDraft>(defaultTikTokPublishPostDraft)
+  const [tiktokFormValid, setTiktokFormValid] = useState(false)
+  const handleTiktokValidity = useCallback((ok: boolean) => {
+    setTiktokFormValid(ok)
+  }, [])
 
   const publishInFlightRef = useRef(false)
   const actionLockRef = useRef(false)
@@ -360,6 +370,12 @@ export function PromoteQueueCard({
   }, [])
 
   const canPublishToSelection = hasPublishableSelection(platformRows, selectedPlatforms)
+  const tiktokSelected = selectedPlatforms.includes('tiktok')
+  const publishDurationSec = useMemo(
+    () => promoteVideoDurationSecFromSnippet(resolvedStart, resolvedEnd),
+    [resolvedStart, resolvedEnd],
+  )
+  const tiktokGateOk = !tiktokSelected || tiktokFormValid
 
   const cancelPublish = useCallback(() => {
     publishAbortRef.current?.abort()
@@ -407,7 +423,24 @@ export function PromoteQueueCard({
           setBusy(short.length > 48 ? short.slice(0, 48) : short)
         },
         ac.signal,
-        { youtubePrivacy, tiktokPrivacy },
+        {
+          youtubePrivacy,
+          platforms: platformsPayloadFromSelection(selectedPlatforms),
+          tiktokPost: tiktokSelected
+            ? {
+                title: tiktokDraft.title,
+                privacyLevel: tiktokDraft.privacyLevel,
+                allowComment: tiktokDraft.allowComment,
+                allowDuet: tiktokDraft.allowDuet,
+                allowStitch: tiktokDraft.allowStitch,
+                commercialDisclosure: tiktokDraft.commercialDisclosure,
+                yourBrand: tiktokDraft.yourBrand,
+                brandedContent: tiktokDraft.brandedContent,
+                consentMusicUsage: tiktokDraft.consentMusicUsage,
+                consentBrandedPolicy: tiktokDraft.consentBrandedPolicy,
+              }
+            : undefined,
+        },
       )
       setBusy(null)
       promotePublishSuccessToast()
@@ -425,7 +458,17 @@ export function PromoteQueueCard({
       publishInFlightRef.current = false
       if (publishAbortRef.current === ac) publishAbortRef.current = null
     }
-  }, [item.id, saveOverrides, buildMomentForPublish, onUpdated, youtubePrivacy, tiktokPrivacy, pushErrorToast])
+  }, [
+    item.id,
+    saveOverrides,
+    buildMomentForPublish,
+    onUpdated,
+    youtubePrivacy,
+    tiktokDraft,
+    tiktokSelected,
+    selectedPlatforms,
+    pushErrorToast,
+  ])
 
   async function approve() {
     if (actionLockRef.current || publishInFlightRef.current || busy) return
@@ -684,12 +727,23 @@ export function PromoteQueueCard({
         {showPlatformPicker ? (
           <PromotePublishPrivacySection
             showYouTube={selectedPlatforms.includes('youtube')}
-            showTikTok={selectedPlatforms.includes('tiktok')}
+            showTikTok={false}
             youtubePrivacy={youtubePrivacy}
-            tiktokPrivacy={tiktokPrivacy}
+            tiktokPrivacy={promotePublishPrivacyDefaults.tiktok}
             onYouTubePrivacy={setYoutubePrivacy}
-            onTikTokPrivacy={setTiktokPrivacy}
+            onTikTokPrivacy={() => {}}
             disabled={actionsLocked}
+          />
+        ) : null}
+
+        {showPlatformPicker && tiktokSelected ? (
+          <PromoteTikTokPublishSection
+            active={tiktokSelected}
+            disabled={actionsLocked}
+            videoDurationSec={publishDurationSec}
+            draft={tiktokDraft}
+            onDraftChange={setTiktokDraft}
+            onValidityChange={handleTiktokValidity}
           />
         ) : null}
 
@@ -764,6 +818,7 @@ export function PromoteQueueCard({
                   actionsLocked
                   || !canPublishToSelection
                   || (!canApprove && !canPublish)
+                  || (canPublish && !tiktokGateOk)
                 }
                 style={{ ...primaryBtn, flex: 1, opacity: !canApprove && !canPublish ? 0.45 : 1 }}
               >
