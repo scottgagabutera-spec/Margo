@@ -7,16 +7,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentType,
 } from 'react'
-import {
-  FacebookIcon,
-  InstagramIcon,
-  TikTokIcon,
-  XIcon,
-  YouTubeIcon,
-  type MargoIconProps,
-} from '@/components/icons'
+import { PromotePlatformIconPlate } from '@/components/promote/promote-platform-icon-plate'
 import { MargoInlineSpinner } from '@/components/margo-inline-spinner'
 import { TYPE, UI_FONT } from '@/lib/fonts'
 import {
@@ -30,16 +22,8 @@ import { MargoPromoteCheckbox } from '@/components/promote/margo-promote-control
 
 const font = UI_FONT
 
-export const PLATFORM_ROW_MIN_HEIGHT_PX = 60
+export const PLATFORM_ROW_MIN_HEIGHT_PX = 64
 export const PLATFORM_SKELETON_ROWS = PROMOTE_PLATFORM_ORDER.length
-
-const PLATFORM_ICONS: Record<PromotePlatform, ComponentType<MargoIconProps>> = {
-  youtube: YouTubeIcon,
-  tiktok: TikTokIcon,
-  instagram: InstagramIcon,
-  facebook: FacebookIcon,
-  x: XIcon,
-}
 
 function formatPublishedDate(iso: string | null): string | null {
   if (!iso) return null
@@ -138,7 +122,6 @@ export function PromoteQueuePlatformPicker({
       aria-busy={loading}
     >
       {visibleOrder.map((platformId) => {
-        const Icon = PLATFORM_ICONS[platformId]
         const def = getPromotePlatformDef(platformId)
         const label = def?.label ?? platformId
         const platform = rowsById.get(platformId)
@@ -151,30 +134,18 @@ export function PromoteQueuePlatformPicker({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-                padding: '8px 10px',
+                gap: 12,
+                height: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '0 10px',
                 borderRadius: 12,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-2)',
+                boxSizing: 'border-box',
               }}
               aria-label={`Loading ${label}`}
             >
-              <span style={{
-                width: 16,
-                height: 16,
-                borderRadius: 4,
-                background: 'rgba(255,255,255,0.06)',
-                flexShrink: 0,
-              }} />
-              <span style={{
-                fontFamily: font,
-                fontSize: TYPE.secondary,
-                fontWeight: 600,
-                color: 'var(--text-muted)',
-              }}>
-                {label}
-              </span>
+              <PromotePlatformIconPlate platform={platformId} />
+              <div className="promote-skeleton" style={{ height: 12, width: '40%' }} />
             </div>
           )
         }
@@ -186,19 +157,20 @@ export function PromoteQueuePlatformPicker({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-                padding: '8px 10px',
+                gap: 12,
+                height: PLATFORM_ROW_MIN_HEIGHT_PX,
+                padding: '0 10px',
                 borderRadius: 12,
                 border: '1px solid var(--border)',
-                background: 'rgba(255,255,255,0.02)',
+                background: 'var(--surface-2)',
                 opacity: 0.45,
+                boxSizing: 'border-box',
               }}
             >
-              <Icon size={18} color="var(--text-muted)" />
+              <PromotePlatformIconPlate platform={platformId} faded />
               <span style={{
                 fontFamily: font,
-                fontSize: TYPE.secondary,
+                fontSize: TYPE.body,
                 fontWeight: 600,
                 color: 'var(--text-muted)',
               }}>
@@ -231,12 +203,15 @@ export function PromoteQueuePlatformPicker({
           <div
             key={platform.id}
             style={{
-              minHeight: PLATFORM_ROW_MIN_HEIGHT_PX,
-              padding: '4px 6px',
+              height: PLATFORM_ROW_MIN_HEIGHT_PX,
+              padding: '0 6px',
               borderRadius: '12px',
               border: isChecked ? '1px solid var(--gold-border)' : '1px solid var(--border)',
-              background: isChecked ? 'var(--gold-faint)' : 'rgba(255,255,255,0.02)',
-              opacity: isComingSoon ? 0.38 : checkboxDisabled ? 0.55 : 1,
+              background: isChecked ? 'var(--gold-faint)' : 'var(--surface-2)',
+              opacity: isComingSoon ? 0.45 : checkboxDisabled && !isChecked ? 0.55 : 1,
+              boxSizing: 'border-box',
+              display: 'flex',
+              alignItems: 'center',
             }}
           >
             <MargoPromoteCheckbox
@@ -244,8 +219,8 @@ export function PromoteQueuePlatformPicker({
               disabled={checkboxDisabled}
               onChange={() => togglePlatform(platform)}
               label={(
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <Icon size={18} color={isChecked ? 'var(--gold)' : 'var(--text-secondary)'} />
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <PromotePlatformIconPlate platform={platform.id} faded={isComingSoon} />
                   <span style={{ fontWeight: 600, color: isChecked ? 'var(--gold)' : 'var(--text)' }}>
                     {platform.label}
                   </span>

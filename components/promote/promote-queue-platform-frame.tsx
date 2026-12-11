@@ -18,6 +18,7 @@ import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privac
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform, PromoteQueueTargetRow } from '@/lib/promote/types'
 import { getPromotePlatformDef } from '@/lib/promote/platforms'
+import { PromotePlatformBrandMark } from '@/components/promote/promote-platform-brand-icons'
 
 /** Fixed scroll region height inside the platform frame (not min-height). */
 export const PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX = 320
@@ -203,13 +204,16 @@ export function PromoteQueuePlatformFrame({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 8,
+                justifyContent: 'center',
+                gap: 6,
+                flex: '1 1 0',
+                minWidth: 88,
                 minHeight: 44,
-                padding: '8px 14px',
-                borderRadius: 999,
+                padding: '8px 6px',
+                borderRadius: 10,
                 border: `1px solid ${active ? 'var(--gold-border)' : 'var(--border)'}`,
-                background: active ? 'var(--gold-faint)' : 'transparent',
-                color: tab.enabled ? 'var(--text)' : 'var(--text-muted)',
+                background: active ? 'var(--gold-faint)' : 'var(--surface)',
+                color: active && tab.enabled ? 'var(--gold)' : tab.enabled ? 'var(--text)' : 'var(--text-muted)',
                 fontFamily: font,
                 fontSize: TYPE.secondary,
                 fontWeight: 600,
@@ -218,6 +222,9 @@ export function PromoteQueuePlatformFrame({
                 cursor: tab.enabled ? 'pointer' : 'not-allowed',
               }}
             >
+              {tab.enabled ? (
+                <PromotePlatformBrandMark platform={tab.id} size={14} />
+              ) : null}
               <span aria-hidden style={tabDot(status)} />
               {tab.label}
             </button>
