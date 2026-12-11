@@ -18,8 +18,6 @@ import type { YouTubePublishPrivacy } from '@/lib/promote/promote-publish-privac
 import type { MomentShapeId } from '@/lib/moment/types'
 import type { PromotePlatform, PromoteQueueTargetRow } from '@/lib/promote/types'
 import { getPromotePlatformDef } from '@/lib/promote/platforms'
-import { PromotePlatformBrandMark } from '@/components/promote/promote-platform-brand-icons'
-
 /** Fixed scroll region height inside the platform frame (not min-height). */
 export const PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX = 320
 export const PROMOTE_PLATFORM_FRAME_MIN_HEIGHT_PX = PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX
@@ -178,6 +176,17 @@ export function PromoteQueuePlatformFrame({
         overflowAnchor: 'none',
       }}
     >
+      <PromoteQueuePlatformPicker
+        queueId={queueId}
+        shapeId={shapeId}
+        disabled={disabled}
+        rowBusyPlatforms={rowBusyPlatforms}
+        selected={selected}
+        onSelectedChange={onSelectedChange}
+        onPlatformsLoaded={handleLoaded}
+        hideRows
+      />
+
       <div
         role="tablist"
         aria-label="Platforms"
@@ -222,9 +231,6 @@ export function PromoteQueuePlatformFrame({
                 cursor: tab.enabled ? 'pointer' : 'not-allowed',
               }}
             >
-              {tab.enabled ? (
-                <PromotePlatformBrandMark platform={tab.id} size={14} />
-              ) : null}
               <span aria-hidden style={tabDot(status)} />
               {tab.label}
             </button>
@@ -245,17 +251,6 @@ export function PromoteQueuePlatformFrame({
           flexShrink: 0,
         }}
       >
-        <PromoteQueuePlatformPicker
-          queueId={queueId}
-          shapeId={shapeId}
-          disabled={disabled}
-          rowBusyPlatforms={rowBusyPlatforms}
-          selected={selected}
-          onSelectedChange={onSelectedChange}
-          onPlatformsLoaded={handleLoaded}
-          platformFilter={[activeTab === 'instagram' ? 'youtube' : activeTab]}
-        />
-
         <div
           aria-hidden={activeTab !== 'youtube'}
           className={activeTab === 'youtube' ? 'promote-platform-panel-in' : undefined}

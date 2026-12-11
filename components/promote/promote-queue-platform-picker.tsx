@@ -46,6 +46,8 @@ interface PromoteQueuePlatformPickerProps {
   }) => void
   /** When set, only render these platform rows (stable tab frame). */
   platformFilter?: PromotePlatform[]
+  /** Load platform data only (no selection rows — connection lives in Settings). */
+  hideRows?: boolean
 }
 
 export function PromoteQueuePlatformPicker({
@@ -57,6 +59,7 @@ export function PromoteQueuePlatformPicker({
   onSelectedChange,
   onPlatformsLoaded,
   platformFilter,
+  hideRows = false,
 }: PromoteQueuePlatformPickerProps) {
   const [loading, setLoading] = useState(true)
   const [platforms, setPlatforms] = useState<QueueItemPlatformRow[]>([])
@@ -110,6 +113,12 @@ export function PromoteQueuePlatformPicker({
     ? PROMOTE_PLATFORM_ORDER.filter((id) => platformFilter.includes(id))
     : PROMOTE_PLATFORM_ORDER
   const listMinHeight = visibleOrder.length * PLATFORM_ROW_MIN_HEIGHT_PX
+
+  if (hideRows) {
+    return (
+      <div style={{ display: 'none' }} aria-hidden data-promote-platform-loader="" />
+    )
+  }
 
   return (
     <div

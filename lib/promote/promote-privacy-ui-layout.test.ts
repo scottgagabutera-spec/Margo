@@ -13,6 +13,7 @@ test('promote queue card mounts privacy section with reserved height', async () 
     'utf8',
   )
   assert.match(frame, /PromotePublishPrivacySection/)
+  assert.match(frame, /hideRows/)
   assert.match(frame, /PROMOTE_PLATFORM_FRAME_SCROLL_HEIGHT_PX/)
   assert.match(frame, /overflowAnchor:\s*'none'/)
   assert.match(card, /scrollToPromoteFieldInFrame/)
