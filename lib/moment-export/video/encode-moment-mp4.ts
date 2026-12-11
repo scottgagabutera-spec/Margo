@@ -244,6 +244,7 @@ export async function encodeMargoMomentMp4(
         line.snippetStart!,
         line.snippetEnd!,
         signal,
+        moment.catalogPlaybackResolve ?? undefined,
       ),
     ])
     artworkImage = art
